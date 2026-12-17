@@ -1,13 +1,27 @@
 // Student: one course, Canvas "modules" style: chapters with their pages.
 import { h, add, levelLabel } from '../../ui.js';
-import { paths, loadCourseTree, coverStyle, progressBar, progressRing, stats, nextPage, statusIcon, KINDS } from '../../course/data.js';
+import { paths, loadCourseTree, coverStyle, progressBar, progressRing, stats, nextPage, statusIcon, KINDS, pyqInfo } from '../../course/data.js';
 
 export default async function course(root, { params, session }) {
   const P = paths(session);
-  const tree = await loadCourseTree(params.id, P.preview ? null : session.user.id);
+  const [tree, pyq] = await Promise.all([loadCourseTree(params.id, P.preview ? null : session.user.id), pyqInfo(params.id)]);
+  const totalPoints = (pyq.points.quiz_points || 0) + (pyq.points.practice_points || 0);
   const { course: c, chapters, pages, progress } = tree;
   const s = stats(pages, progress);
   const next = nextPage(pages, progress);
+
+  function pyqRow(ch) {
+    const n = pyq.counts[ch.id] || 0;
+    if (!n) return null;
+    const best = pyq.points.best[ch.id]; const pr = pyq.points.practice[ch.id];
+    return h('div', { class: 'pyq-row' },
+      h('a', { class: 'pyq-btn', href: P.practice(ch.id) },
+        h('span', { class: 'pyq-icon' }, '📝'),
+        h('span', h('strong', 'Practice PYQs'), h('small', pr ? `${pr.correct} of ${n} right so far` : `${n} past paper MCQs`))),
+      h('a', { class: 'pyq-btn quiz', href: P.quiz(ch.id) },
+        h('span', { class: 'pyq-icon' }, '🏆'),
+        h('span', h('strong', `Topic quiz · ${Math.min(20, n)} Qs`), h('small', best ? `Best ${best.score}/${best.total} · ${best.points} pts` : 'Shuffled questions · earn points'))));
+  }
 
   add(root,
     P.preview ? h('div', { class: 'preview-banner' }, '👀 Student preview. Progress is not saved. ',
@@ -22,7 +36,8 @@ export default async function course(root, { params, session }) {
           c.subtitle ? h('p', { class: 'course-hero-sub' }, c.subtitle) : null,
           next ? h('a', { class: 'btn hero-btn', href: P.page(next.id) }, s.done ? `Continue: ${next.title} →` : 'Start the course →')
             : pages.length ? h('span', { class: 'hero-done' }, '🏆 Course complete!') : null)),
-      h('div', { class: 'course-hero-ring' }, progressRing(s.pct, 110), h('div', { class: 'small' }, `${s.done}/${s.total} pages`))),
+      h('div', { class: 'course-hero-ring' }, progressRing(s.pct, 110), h('div', { class: 'small' }, `${s.done}/${s.total} pages`),
+        Object.keys(pyq.counts).length ? h('div', { class: 'points-pill', title: 'Quiz points (best quiz per chapter) + practice points' }, `⭐ ${totalPoints} points`) : null)),
     c.description ? h('section', { class: 'card' }, h('p', { class: 'pre', style: { margin: 0 } }, c.description)) : null,
     chapters.length ? h('div', { class: 'modules' }, chapters.map((ch, i) => {
       const cs = stats(ch.pages, progress);
@@ -40,7 +55,8 @@ export default async function course(root, { params, session }) {
             h('span', { class: 'kind-icon', title: KINDS[p.kind]?.label }, KINDS[p.kind]?.icon || '📄'),
             h('span', { class: 'module-page-title' }, p.title, P.preview && !p.published ? h('span', { class: 'badge warn' }, 'Draft') : null),
             p.minutes ? h('span', { class: 'muted small' }, `${p.minutes} min`) : null))))
-          : h('p', { class: 'muted small', style: { padding: '0 1rem 1rem' } }, P.preview ? 'No pages yet.' : 'Coming soon 🚀'));
+          : h('p', { class: 'muted small', style: { padding: '0 1rem 1rem' } }, P.preview ? 'No pages yet.' : 'Coming soon 🚀'),
+        pyqRow(ch));
       return box;
     })) : h('div', { class: 'card empty-state' }, h('div', { class: 'empty-emoji' }, '📭'), h('p', { class: 'muted' }, 'This course has no chapters yet.')));
 }
