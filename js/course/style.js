@@ -194,8 +194,8 @@ ${S} .pd-scale{stroke:var(--ink);stroke-width:1.2}
 ${S} .pd-ground{stroke:var(--muted);stroke-width:2}
 ${S} .pd-grab{fill:transparent;stroke-width:2.5;cursor:grab;stroke-dasharray:3 3} ${S} .pd-grab-a{stroke:var(--pa)} ${S} .pd-grab-b{stroke:var(--pb)} ${S} .pd-grab:active{cursor:grabbing}
 ${S} .pd-ctrls{display:flex;flex-wrap:wrap;gap:.5em 1.2em;align-items:center;margin:.7em 0 .2em;font-size:.88em}
-${S} .pd-slider{display:grid;grid-template-columns:auto minmax(5em,1fr) auto;align-items:center;gap:.55em;flex:1 1 19em;min-width:min(100%,17em)}
-${S} .pd-sl-name{color:var(--muted);white-space:nowrap}
+${S} .pd-slider{display:grid;grid-template-columns:auto minmax(5em,1fr) auto;align-items:center;gap:.55em;flex:1 1 21em;min-width:min(100%,19em)}
+${S} .pd-sl-name{color:var(--muted);max-width:9.5em;line-height:1.25}
 ${S} .pd-slider input{width:100%;accent-color:var(--accent);margin:0}
 ${S} .pd-slider output{font-weight:700;min-width:5.5em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 ${S} .pd-btn{font:inherit;font-size:.95em;padding:.35em .9em;border-radius:99px;border:1px solid var(--line);background:var(--panel-solid,#111836);color:var(--ink);cursor:pointer}
