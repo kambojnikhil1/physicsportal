@@ -1,0 +1,262 @@
+// Universal content style: one set of rules (fonts, headings, images,
+// callouts...) that every course page follows. Admin edits it on the
+// "Course style" page; it is stored in portal_settings('content_style').
+import { sb } from '../supa.js';
+
+export const FONTS = [
+  { name: 'Space Grotesk', kind: 'Modern, techy' },
+  { name: 'Inter', kind: 'Clean, very readable' },
+  { name: 'Poppins', kind: 'Friendly, rounded' },
+  { name: 'Outfit', kind: 'Geometric' },
+  { name: 'Lexend', kind: 'Designed for easy reading' },
+  { name: 'Sora', kind: 'Futuristic' },
+  { name: 'Manrope', kind: 'Modern sans' },
+  { name: 'Nunito', kind: 'Soft, rounded' },
+  { name: 'Atkinson Hyperlegible', kind: 'Extra legible' },
+  { name: 'Orbitron', kind: 'Sci-fi (headings only)' },
+  { name: 'Exo 2', kind: 'Sci-fi' },
+  { name: 'Merriweather', kind: 'Classic serif' },
+  { name: 'Roboto Slab', kind: 'Slab serif' },
+];
+
+export const COLOR_OPTIONS = [
+  { value: 'gradient', label: 'Glow gradient' },
+  { value: 'accent', label: 'Accent colour' },
+  { value: 'accent2', label: 'Second accent' },
+  { value: 'ink', label: 'Text colour' },
+  { value: 'custom', label: 'Custom colour' },
+];
+
+export const DEFAULT_STYLE = {
+  headingFont: 'Space Grotesk',
+  bodyFont: 'Inter',
+  applyToPortal: true,      // use the same fonts in the whole portal
+  baseSize: 17,             // px
+  lineHeight: 1.7,
+  width: 'medium',          // narrow | medium | wide
+  h1Size: 2.3, h1Color: 'gradient', h1Custom: '#38bdf8',
+  h2Size: 1.6, h2Color: 'accent', h2Custom: '#a78bfa', h2Deco: 'bar',   // none | bar | underline | glow
+  h3Size: 1.22, h3Color: 'ink', h3Custom: '#fbbf24', h3Upper: false,
+  imageRadius: 14, imageShadow: true, imageFrame: false,                // frame = white card behind diagrams
+  calloutStyle: 'glass',    // glass | solid | bar
+  keyTerm: 'highlight',     // highlight | underline | pill
+  tableStyle: 'striped',    // striped | lined | boxed
+};
+
+const WIDTHS = { narrow: '720px', medium: '860px', wide: '1080px' };
+
+let current = { ...DEFAULT_STYLE };
+export const getStyle = () => current;
+
+function colorOf(mode, custom) {
+  if (mode === 'accent') return 'var(--accent)';
+  if (mode === 'accent2') return 'var(--accent-2)';
+  if (mode === 'ink') return 'var(--ink)';
+  if (mode === 'custom') return /^#[0-9a-f]{3,8}$/i.test(custom || '') ? custom : 'var(--accent)';
+  return null; // gradient
+}
+
+function headingRule(sel, mode, custom, extra = '') {
+  const c = colorOf(mode, custom);
+  return c
+    ? `${sel}{color:${c};${extra}}`
+    : `${sel}{background:linear-gradient(90deg,var(--ink) 15%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;${extra}}`;
+}
+
+const fam = (f, fallback = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif') => `"${String(f).replace(/"/g, '')}",${fallback}`;
+
+export function fontsHref(style = current) {
+  const names = [...new Set([style.headingFont, style.bodyFont])].filter((n) => FONTS.some((f) => f.name === n));
+  if (!names.length) return null;
+  return `https://fonts.googleapis.com/css2?${names.map((n) => `family=${n.replace(/ /g, '+')}:wght@400;500;600;700`).join('&')}&display=swap`;
+}
+
+// CSS for page content. scope: '.pp-content' (inside the portal) or 'body' (inside a sandboxed page frame).
+export function contentCss(input = current, scope = '.pp-content') {
+  const s = { ...DEFAULT_STYLE, ...(input || {}) };
+  const S = scope;
+  const r = Number(s.imageRadius) || 0;
+  const h2Deco = {
+    none: '',
+    bar: `padding-left:.7em;border-left:4px solid var(--accent);`,
+    underline: `padding-bottom:.25em;border-bottom:2px solid color-mix(in srgb,var(--accent) 45%,transparent);`,
+    glow: `text-shadow:0 0 18px color-mix(in srgb,var(--accent) 45%,transparent);`,
+  }[s.h2Deco] || '';
+  const callout = {
+    glass: `background:color-mix(in srgb,var(--c) 11%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);`,
+    solid: `background:color-mix(in srgb,var(--c) 22%,var(--panel-solid,#111836));border:1px solid transparent;`,
+    bar: `background:var(--raised,rgba(255,255,255,.04));border:1px solid var(--line);border-left:5px solid var(--c);`,
+  }[s.calloutStyle] || '';
+  const keyTerm = {
+    highlight: `background:linear-gradient(transparent 55%,color-mix(in srgb,var(--accent) 35%,transparent) 55%);font-weight:600;`,
+    underline: `border-bottom:2px dotted var(--accent);font-weight:600;`,
+    pill: `background:var(--accent-soft);color:var(--accent);padding:0 .4em;border-radius:99px;font-weight:600;`,
+  }[s.keyTerm] || '';
+  const table = {
+    striped: `${S} tbody tr:nth-child(odd) td{background:var(--raised,rgba(255,255,255,.04))}`,
+    lined: `${S} td,${S} th{border-bottom:1px solid var(--line)}`,
+    boxed: `${S} td,${S} th{border:1px solid var(--line)}`,
+  }[s.tableStyle] || '';
+
+  return `
+${S}{font-family:${fam(s.bodyFont)};font-size:${Number(s.baseSize) || 17}px;line-height:${Number(s.lineHeight) || 1.7};color:var(--ink);max-width:${WIDTHS[s.width] || WIDTHS.medium};margin:0 auto;overflow-wrap:break-word}
+${S}::after{content:"";display:block;clear:both}
+${S} .pp-callout,${S} .pp-formula,${S} .pp-example,${S} .pp-quiz,${S} .pp-poll,${S} details.pp-reveal,${S} table,${S} .pp-cards,${S} .pp-cols,${S} blockquote,${S} pre{display:flow-root}
+${S} table{display:table}
+${S} .pp-cols{display:grid}
+${S} .pp-cards{display:grid}
+${S} h1,${S} h2,${S} h3,${S} h4{font-family:${fam(s.headingFont)};line-height:1.2;letter-spacing:-.015em;margin:1.4em 0 .55em}
+${S} > :first-child{margin-top:0}
+${headingRule(`${S} h1`, s.h1Color, s.h1Custom, `font-size:${s.h1Size}em;font-weight:700;`)}
+${headingRule(`${S} h2`, s.h2Color, s.h2Custom, `font-size:${s.h2Size}em;font-weight:700;${h2Deco}`)}
+${headingRule(`${S} h3`, s.h3Color, s.h3Custom, `font-size:${s.h3Size}em;font-weight:600;${s.h3Upper ? 'text-transform:uppercase;letter-spacing:.06em;' : ''}`)}
+${S} h4{font-size:1.05em}
+${S} p{margin:0 0 .9em}
+${S} a{color:var(--accent);text-underline-offset:3px}
+${S} ul,${S} ol{padding-left:1.4em;margin:0 0 1em}
+${S} li{margin:.25em 0}
+${S} li::marker{color:var(--accent)}
+${S} hr{border:0;height:1px;margin:2em 0;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+${S} blockquote{margin:1.2em 0;padding:.6em 1.1em;border-left:4px solid var(--accent-2);background:var(--raised,rgba(255,255,255,.04));border-radius:0 10px 10px 0;font-style:italic}
+${S} code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--accent-soft);padding:.1em .35em;border-radius:5px}
+${S} pre{background:rgba(0,0,0,.35);color:#e7ecff;padding:1em;border-radius:10px;overflow:auto;font-size:.88em}
+${S} pre code{background:none;padding:0}
+${S} sub,${S} sup{line-height:0}
+${S} table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.95em}
+${S} th{background:var(--accent-soft);color:var(--ink);text-align:left;font-weight:700}
+${S} td,${S} th{padding:.5em .75em;vertical-align:top}
+${table}
+${S} .pp-key{${keyTerm}}
+${S} img{max-width:100%;height:auto;border-radius:${r}px;${s.imageShadow ? 'box-shadow:0 10px 30px rgba(0,0,0,.28);' : ''}${s.imageFrame ? 'background:#fff;padding:8px;' : ''}}
+${S} figure{margin:1.2em 0}
+${S} figure img{display:block;width:100%}
+${S} figcaption{font-size:.85em;color:var(--muted);text-align:center;margin-top:.5em}
+${S} .pp-fig{width:100%}
+${S} .pp-img-left{float:left;margin:.3em 1.4em .8em 0;max-width:60%}
+${S} .pp-img-right{float:right;margin:.3em 0 .8em 1.4em;max-width:60%}
+${S} .pp-img-center{margin-left:auto;margin-right:auto}
+${S} .pp-img-full{width:100% !important}
+${S} .pp-img-frame img{background:#fff;padding:8px}
+${S} .pp-embed{position:relative;width:100%;margin:1.3em auto;border-radius:${Math.max(r, 10)}px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--line),0 12px 34px rgba(0,0,0,.3)}
+${S} .pp-embed::before{content:"";display:block;padding-top:56.25%}
+${S} .pp-embed.pp-ratio-43::before{padding-top:75%}
+${S} .pp-embed.pp-ratio-tall::before{padding-top:100%}
+${S} .pp-embed iframe,${S} .pp-embed video{position:absolute;inset:0;width:100%;height:100%;border:0}
+${S} .pp-embed.pp-sim{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),0 0 30px color-mix(in srgb,var(--accent) 25%,transparent)}
+${S} .pp-embed-label{font-size:.8em;font-weight:700;color:var(--accent);margin:-.6em 0 1.2em;text-align:center;letter-spacing:.04em;text-transform:uppercase}
+${S} .pp-callout{--c:var(--info,#60a5fa);${callout}border-radius:14px;padding:.9em 1.15em;margin:1.2em 0}
+${S} .pp-callout > :last-child{margin-bottom:0}
+${S} .pp-callout-title{font-family:${fam(s.headingFont)};font-weight:700;color:var(--c);margin:0 0 .35em !important;font-size:1.02em}
+${S} .pp-tip{--c:#38bdf8} ${S} .pp-exam{--c:#fbbf24} ${S} .pp-warn{--c:#fb7185} ${S} .pp-real{--c:#34d399} ${S} .pp-fact{--c:#c084fc} ${S} .pp-def{--c:#60a5fa}
+${S} .pp-formula{text-align:center;margin:1.4em auto;padding:1.1em 1.4em;border-radius:16px;font-size:1.25em;max-width:34em;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--accent) 16%,transparent),transparent 75%),var(--raised,rgba(255,255,255,.04));border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+${S} .pp-formula small{display:block;font-size:.62em;color:var(--muted);margin-top:.5em}
+${S} .pp-example{border:1px dashed color-mix(in srgb,var(--accent-2) 60%,transparent);border-radius:14px;padding:1em 1.2em;margin:1.3em 0}
+${S} .pp-example-title{font-family:${fam(s.headingFont)};font-weight:700;color:var(--accent-2);margin:0 0 .4em !important}
+${S} ol.pp-steps{list-style:none;counter-reset:st;padding-left:0}
+${S} ol.pp-steps > li{counter-increment:st;position:relative;padding-left:2.6em;margin:.7em 0}
+${S} ol.pp-steps > li::before{content:counter(st);position:absolute;left:0;top:-.05em;width:1.8em;height:1.8em;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.9em;background:var(--accent);color:var(--accent-ink,#04111f)}
+${S} .pp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4em;margin:1em 0}
+${S} .pp-cols > div > :last-child{margin-bottom:0}
+@media (max-width:640px){${S} .pp-cols{grid-template-columns:1fr} ${S} .pp-img-left,${S} .pp-img-right{float:none;max-width:100%;width:100% !important;margin:1em 0}}
+${S} details.pp-reveal{margin:1em 0;border:1px solid var(--line);border-radius:12px;background:var(--raised,rgba(255,255,255,.04));overflow:hidden}
+${S} details.pp-reveal > summary{cursor:pointer;padding:.7em 1em;font-weight:700;color:var(--accent);list-style:none}
+${S} details.pp-reveal > summary::before{content:"👀 ";}
+${S} details.pp-reveal[open] > summary{border-bottom:1px solid var(--line)}
+${S} details.pp-reveal > :not(summary){padding:0 1em}
+${S} details.pp-reveal > :nth-child(2){padding-top:.8em}
+${S} .pp-quiz,${S} .pp-poll{margin:1.4em 0;padding:1.1em 1.2em;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,transparent),color-mix(in srgb,var(--accent-2) 8%,transparent))}
+${S} .pp-quiz::before{content:"⚡ Quick check";display:block;font-size:.75em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:.4em}
+${S} .pp-poll::before{content:"📊 Class poll";display:block;font-size:.75em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-2);margin-bottom:.4em}
+${S} .pp-q{font-weight:600;margin:0 0 .7em !important}
+${S} .pp-options{list-style:none;padding:0;margin:0;display:grid;gap:.5em}
+${S} .pp-options > li{position:relative;margin:0;padding:.6em .9em .6em 2.6em;border:1px solid var(--line);border-radius:11px;background:var(--panel-solid,#111836);cursor:pointer;transition:transform .12s,border-color .12s,background .12s;counter-increment:opt}
+${S} .pp-options{counter-reset:opt}
+${S} .pp-options > li::before{content:counter(opt,upper-alpha);position:absolute;left:.75em;top:.55em;width:1.45em;height:1.45em;border-radius:50%;display:grid;place-items:center;font-size:.8em;font-weight:800;background:var(--accent-soft);color:var(--accent)}
+${S} .pp-options > li:hover{border-color:var(--accent);transform:translateX(3px)}
+${S} .pp-options > li.pp-correct{border-color:#22c55e;background:color-mix(in srgb,#22c55e 18%,var(--panel-solid,#111836))}
+${S} .pp-options > li.pp-correct::before{content:"✓";background:#22c55e;color:#fff}
+${S} .pp-options > li.pp-wrong{border-color:#ef4444;background:color-mix(in srgb,#ef4444 15%,var(--panel-solid,#111836));animation:pp-shake .35s}
+${S} .pp-options > li.pp-wrong::before{content:"✗";background:#ef4444;color:#fff}
+${S} .pp-answered .pp-options > li{cursor:default;transform:none}
+${S} .pp-explain{display:none;margin:.8em 0 0 !important;padding:.6em .9em;border-radius:10px;background:var(--raised,rgba(255,255,255,.04));font-size:.95em}
+${S} .pp-answered .pp-explain{display:block}
+${S} .pp-explain::before{content:"💡 ";}
+${S} .pp-retry{margin-top:.7em;font:inherit;font-size:.85em;padding:.35em .9em;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--accent);cursor:pointer}
+${S} .pp-poll .pp-options > li::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--pct,0%);background:color-mix(in srgb,var(--accent-2) 22%,transparent);border-radius:11px;transition:width .5s;z-index:0}
+${S} .pp-poll .pp-options > li > *{position:relative;z-index:1}
+${S} .pp-poll .pp-options > li.pp-mine{border-color:var(--accent-2)}
+${S} .pp-poll-pct{float:right;font-weight:700;color:var(--accent-2);position:relative;z-index:1}
+${S} .pp-poll-note{font-size:.8em;color:var(--muted);margin-top:.6em}
+${S} .pp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1em;margin:1.2em 0}
+${S} .pp-flip{perspective:900px;min-height:150px;cursor:pointer;margin:0}
+${S} .pp-flip-inner{position:relative;width:100%;height:100%;min-height:150px;transition:transform .55s;transform-style:preserve-3d}
+${S} .pp-flip.pp-flipped .pp-flip-inner{transform:rotateY(180deg)}
+${S} .pp-front,${S} .pp-back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;padding:1em;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+${S} .pp-front{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,var(--panel-solid,#111836)),var(--panel-solid,#111836));font-family:${fam(s.headingFont)};font-weight:700;font-size:1.1em}
+${S} .pp-front::after{content:"tap to flip ↻";position:absolute;bottom:.6em;font-size:.65em;font-weight:500;color:var(--muted)}
+${S} .pp-back{background:var(--panel-solid,#111836);transform:rotateY(180deg)}
+${S} .pp-front > :last-child,${S} .pp-back > :last-child{margin-bottom:0}
+${S} .pp-hero{position:relative;overflow:hidden;border-radius:20px;padding:1.6em 1.6em 1.4em;margin:0 0 1.5em;background:radial-gradient(circle at 85% 20%,color-mix(in srgb,var(--accent-2) 35%,transparent),transparent 55%),radial-gradient(circle at 10% 90%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 55%),var(--panel-solid,#111836);border:1px solid var(--line)}
+${S} .pp-hero h1{margin:0 0 .3em}
+${S} .pp-hero + *{margin-top:.4em}
+${S} .pp-hero p{margin:0;color:var(--muted);font-size:1.05em}
+${S} .pp-badge{display:inline-block;font-size:.75em;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.2em .7em;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-bottom:.6em}
+@keyframes pp-shake{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+`;
+}
+
+// Theme variables to copy into a sandboxed page frame so it matches the portal.
+export const THEME_VARS = ['--bg', '--panel', '--panel-solid', '--raised', '--ink', '--muted', '--line', '--accent', '--accent-2', '--accent-ink', '--accent-soft', '--good', '--bad', '--warn', '--info'];
+export function themeVarsCss() {
+  const cs = getComputedStyle(document.documentElement);
+  const vars = THEME_VARS.map((v) => `${v}:${cs.getPropertyValue(v).trim()}`).join(';');
+  return `:root{${vars};color-scheme:${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}}`;
+}
+
+function ensureFontLink(style) {
+  const href = fontsHref(style);
+  let link = document.getElementById('pp-content-fonts');
+  if (!href) { link?.remove(); return; }
+  if (!link) { link = document.createElement('link'); link.id = 'pp-content-fonts'; link.rel = 'stylesheet'; document.head.append(link); }
+  if (link.getAttribute('href') !== href) link.href = href;
+}
+
+// Put the style into the portal page (for .pp-content) and, if chosen, use the fonts everywhere.
+export function applyStyle(style = current) {
+  current = { ...DEFAULT_STYLE, ...(style || {}) };
+  ensureFontLink(current);
+  let el = document.getElementById('pp-content-style');
+  if (!el) { el = document.createElement('style'); el.id = 'pp-content-style'; document.head.append(el); }
+  el.textContent = contentCss(current, '.pp-content');
+  const root = document.documentElement.style;
+  if (current.applyToPortal) {
+    root.setProperty('--font-display', fam(current.headingFont));
+    root.setProperty('--font', fam(current.bodyFont));
+  } else {
+    root.removeProperty('--font-display');
+    root.removeProperty('--font');
+  }
+  document.dispatchEvent(new CustomEvent('contentstylechange', { detail: current }));
+}
+
+// Load once after sign in. Fails quietly if the courses migration has not been run yet.
+export async function loadStyle() {
+  try {
+    const { data, error } = await sb.from('portal_settings').select('value').eq('key', 'content_style').maybeSingle();
+    if (error) throw error;
+    applyStyle(data?.value || {});
+  } catch (e) {
+    console.warn('Content style not loaded:', e.message || e);
+    applyStyle(DEFAULT_STYLE);
+  }
+  return current;
+}
+
+export async function saveStyle(style) {
+  const value = { ...DEFAULT_STYLE, ...style };
+  const { data: u } = await sb.auth.getUser();
+  const { error } = await sb.from('portal_settings').upsert({ key: 'content_style', value, updated_at: new Date().toISOString(), updated_by: u?.user?.id });
+  if (error) throw new Error(error.message);
+  applyStyle(value);
+  return value;
+}
