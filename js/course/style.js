@@ -172,6 +172,9 @@ ${S} .pp-lab:fullscreen,${S} .pp-lab.pp-lab-max{position:fixed;inset:0;z-index:9
 ${S} .pp-lab:fullscreen .pp-lab-frame,${S} .pp-lab.pp-lab-max .pp-lab-frame{flex:1;height:auto !important}
 ${S} .pp-lab > p{margin:0;padding:1.4em 1em;text-align:center;font-weight:700}
 ${S} .pp-lab > p small{display:block;font-weight:500;opacity:.75}
+${S} .pp-task{margin:1.3em 0;border:2px dashed color-mix(in srgb,var(--accent) 55%,transparent);border-radius:${Math.max(r, 10)}px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
+${S} .pp-task > p{margin:0;padding:1.2em 1em;text-align:center;font-weight:700}
+${S} .pp-task > p small{display:block;font-weight:500;opacity:.75}
 ${S} .pp-embed-label{font-size:.8em;font-weight:700;color:var(--accent);margin:-.6em 0 1.2em;text-align:center;letter-spacing:.04em;text-transform:uppercase}
 ${S} .pp-callout{--c:var(--info,#60a5fa);${callout}border-radius:14px;padding:.9em 1.15em;margin:1.2em 0}
 ${S} .pp-callout > :last-child{margin-bottom:0}

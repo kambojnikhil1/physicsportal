@@ -37,7 +37,7 @@ export default async function page(root, { params, session }) {
   drawOutline();
 
   // ----- Content -----
-  const content = renderContent(pg.content, { pageId: pg.id, preview: P.preview });
+  const content = renderContent(pg.content, { pageId: pg.id, preview: P.preview, title: pg.title });
   const doneBtn = h('button', { class: 'btn done-btn' });
   const drawDone = () => {
     const done = progress.get(pg.id)?.status === 'done';

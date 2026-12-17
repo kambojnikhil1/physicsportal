@@ -9,6 +9,7 @@ import { LEVELS } from '../../config.js';
 import { planCourse, cleanCanvasHtml, fileKey } from '../../course/canvas.js';
 import { optimizeImage } from '../../course/images.js';
 import { KINDS } from '../../course/data.js';
+import { writtenTask } from '../../course/blocks.js';
 
 const FFLATE = new URL('../../../vendor/fflate-0.8.2.js', import.meta.url).href;
 const MB = (n) => `${(n / 1048576).toFixed(1)} MB`;
@@ -170,7 +171,12 @@ export default async function canvasImport(root, { session }) {
         return itemId.has(`${t}/${id}`) ? `#/me/pages/${itemId.get(`${t}/${id}`)}` : null;
       },
     };
-    for (const r of pgRows) { r.content = cleanCanvasHtml(r._pg.html, ctx); delete r._pg; }
+    for (const r of pgRows) {
+      r.content = cleanCanvasHtml(r._pg.html, ctx);
+      // Canvas written assignments (exam-style questions) get an answer box students submit in.
+      if (r._pg.task) r.content += writtenTask({ title: 'Your answers', marks: r._pg.task.marks, key: 'main' }).replace(/<p><br><\/p>$/, '');
+      delete r._pg;
+    }
 
     // 3. Chapters (with past-paper topics when migration 0007 is in), then pages.
     try {
