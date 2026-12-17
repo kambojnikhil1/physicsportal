@@ -1,0 +1,57 @@
+{
+  "id": "igcse-sec4-revision",
+  "version": 1,
+  "patch": true,
+  "title": "Summary & Revision flashcards for Sec 4 (IGCSE 2)",
+  "match": [
+    "Sec 4 Physics (IGCSE 2)",
+    "Secondary-4-Physics",
+    "Sec 4 Physics"
+  ],
+  "description": "Adds or upgrades the Summary & Revision page in each chapter of Sec 4 Physics (IGCSE 2): animated flashcards with extra detail on every term, plus quick test-yourself cards. Existing Summary & Revision pages are replaced in place (student progress kept); chapters without one get a new page just before the Exam-style Questions.",
+  "levels": [],
+  "icon": "🃏",
+  "color": "violet",
+  "chapters": [
+    {
+      "dir": "4-1-simple-phenomena-of-magnetism",
+      "title": "4.1 Simple Phenomena of Magnetism",
+      "match": "4.1"
+    },
+    {
+      "dir": "4-2-electrical-quantities",
+      "title": "4.2 Electrical Quantities",
+      "match": "4.2"
+    },
+    {
+      "dir": "4-3-electrical-circuits-and-safety",
+      "title": "4.3 Electrical Circuits and Safety",
+      "match": "4.3"
+    },
+    {
+      "dir": "4-4-electromagnetic-effects",
+      "title": "4.4 Electromagnetic Effects",
+      "match": "4.4"
+    },
+    {
+      "dir": "5-1-the-nuclear-model-of-the-atom",
+      "title": "5.1 The Nuclear Model of the Atom",
+      "match": "5.1"
+    },
+    {
+      "dir": "5-2-radioactivity",
+      "title": "5.2 Radioactivity",
+      "match": "5.2"
+    },
+    {
+      "dir": "6-1-the-earth-and-the-solar-system",
+      "title": "6.1 The Earth and the Solar System",
+      "match": "6.1"
+    },
+    {
+      "dir": "6-2-stars-and-the-universe",
+      "title": "6.2 Stars and the Universe",
+      "match": "6.2"
+    }
+  ]
+}

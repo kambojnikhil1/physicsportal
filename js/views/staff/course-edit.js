@@ -6,6 +6,7 @@ import { TEMPLATES } from '../../course/blocks.js';
 import { courseForm } from './courses.js';
 import { SIMS } from '../../../sims/catalog.js';
 import { planSims, applyPlan, newPageTitle } from '../../course/place-sims.js';
+import { topicsForCourse } from '../../course/syllabus.js';
 
 export default async function courseEdit(root, { params, session, query }) {
   let tree;
@@ -49,12 +50,15 @@ export default async function courseEdit(root, { params, session, query }) {
   let syllabus = null;
   async function pickTopics(ch) {
     syllabus = syllabus || await q(sb.from('chapters').select('code, name, block, sort_order').order('sort_order'));
+    const topics = topicsForCourse(tree.course.levels, syllabus);
+    const alevel = topics.some((c) => /^A/.test(c.code));
     const cur = new Set([...(ch.syllabus_codes || []), ...(ch.syllabus_code ? [ch.syllabus_code] : [])]);
-    const blocks = [...new Set(syllabus.map((c) => c.block || 'Other'))];
+    const blocks = [...new Set(topics.map((c) => c.block || 'Other'))];
     const form = h('form', { class: 'stack' },
       h('p', { class: 'muted small' }, 'Students get “Practice PYQs” and a 20-question “Topic quiz” using past paper MCQs from the topics you tick.'),
+      alevel ? h('p', { class: 'muted small' }, 'Cambridge AS & A Level Physics (9702) topics. Practice appears for students once 9702 past-paper questions tagged with these topics are in the question bank.') : null,
       h('div', { class: 'topic-pick' }, blocks.map((b) => h('fieldset', h('legend', b),
-        syllabus.filter((c) => (c.block || 'Other') === b).map((c) => h('label', { class: 'check' },
+        topics.filter((c) => (c.block || 'Other') === b).map((c) => h('label', { class: 'check' },
           h('input', { type: 'checkbox', name: c.code, checked: cur.has(c.code) }), h('strong', c.code), ' ', c.name))))),
       h('div', { class: 'actions' }, h('button', { class: 'btn' }, 'Save topics')));
     const m = modal(`Past paper topics for “${ch.title}”`, form, { wide: true });
