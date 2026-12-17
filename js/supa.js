@@ -3,9 +3,27 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, USERNAME_EMAIL_DOMAIN } from './config
 
 export const configured = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_ANON_KEY.startsWith('YOUR-');
 
+// Opened from a "reset your password" email? Read before the client below
+// takes the tokens out of the address bar. The link comes back as
+// <site>?reset=1#access_token=...&type=recovery (or #error=... if it expired).
+export const recovery = {
+  pending: typeof location !== 'undefined'
+    && (new URLSearchParams(location.search).get('reset') === '1' || /[#&]type=recovery\b/.test(location.hash)),
+  failed: typeof location !== 'undefined' && /[#&]error_code=/.test(location.hash)
+    ? decodeURIComponent((location.hash.match(/error_description=([^&]*)/) || [])[1] || '').replace(/\+/g, ' ') || 'The link did not work.'
+    : '',
+};
+
+// Where the reset email sends people back to (must be listed in Supabase >
+// Authentication > URL Configuration > Redirect URLs).
+export const resetRedirect = () => `${location.origin}${location.pathname}?reset=1`;
+
 export const sb = configured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } })
   : null;
+
+// True for the made-up addresses behind username logins (no real inbox).
+export const isUsernameEmail = (email) => String(email || '').toLowerCase().endsWith(`@${USERNAME_EMAIL_DOMAIN}`);
 
 // "nikhil" -> "nikhil@students.example.com"; real emails pass through.
 export function loginEmail(idOrEmail) {

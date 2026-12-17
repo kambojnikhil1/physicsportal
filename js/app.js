@@ -1,7 +1,7 @@
-import { sb, configured, q, PROFILE_COLS } from './supa.js';
-import { h, clear, errorToast } from './ui.js';
+import { sb, configured, q, PROFILE_COLS, recovery } from './supa.js';
+import { h, clear, errorToast, toast } from './ui.js';
 import { PORTAL_NAME } from './config.js';
-import { renderLogin, renderNotConfigured } from './views/login.js';
+import { renderLogin, renderNotConfigured, renderNewPassword } from './views/login.js';
 import { renderLanding } from './views/home.js';
 import * as theme from './theme.js';
 import * as notices from './notices.js';
@@ -166,7 +166,9 @@ function showPublic(message) {
 }
 
 async function router() {
-  if (!session.profile) { if (!session.user && configured) showPublic(); return; }
+  // (recovery.pending: the new-password screen is up; the client clearing the
+  // token from the address bar must not replace it with the homepage.)
+  if (!session.profile) { if (!session.user && configured && !recovery.pending) showPublic(); return; }
   const path = (location.hash.slice(1) || '').split('?')[0] || home().slice(1);
   // Public links (#/sims, #/practice) open the logged-in version.
   const pub = path.match(/^\/(sims|practice)(\/.*)?$/);
@@ -224,7 +226,25 @@ async function onSession(s) {
     session.user = null; session.profile = null;
     notices.stop(); flags.stopStaff();
     theme.setUser(null);
+    if (recovery.pending) {
+      // Reset link that expired or was already used.
+      recovery.pending = false;
+      cleanResetUrl();
+      renderLogin(app, `That reset link did not work${recovery.failed ? ` (${recovery.failed})` : ''}. Ask for a new one below.`, { forgot: true });
+      return;
+    }
     showPublic();
+    return;
+  }
+  if (recovery.pending) {
+    // Arrived from a "reset your password" email: new password first.
+    notices.stop(); flags.stopStaff();
+    session.user = null; session.profile = null;
+    renderNewPassword(app, {
+      email: s.user.email,
+      onDone: () => { recovery.pending = false; cleanResetUrl(); onSession(s); setTimeout(() => toast('Password changed. You are logged in.'), 300); },
+      onCancel: () => { recovery.pending = false; cleanResetUrl(); logout(); },
+    });
     return;
   }
   if (session.user?.id === s.user.id && session.profile) return;
@@ -254,6 +274,11 @@ export async function logout() {
   renderLanding(app);
 }
 
+// Drop ?reset=1 (and any token leftovers) from the address bar.
+function cleanResetUrl() {
+  history.replaceState(null, '', location.pathname + (location.hash.startsWith('#/') ? location.hash : ''));
+}
+
 async function start() {
   theme.apply();
   if (!configured) { renderNotConfigured(app); return; }
@@ -262,6 +287,7 @@ async function start() {
   await onSession(data.session);
   sb.auth.onAuthStateChange((event, s) => {
     if (event === 'SIGNED_OUT') onSession(null);
+    else if (event === 'PASSWORD_RECOVERY' && !recovery.pending) { recovery.pending = true; setTimeout(() => onSession(s), 0); }
     else if (event === 'SIGNED_IN') setTimeout(() => onSession(s), 0);  // avoid deadlock inside the callback
   });
 }

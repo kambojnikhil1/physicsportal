@@ -1,4 +1,4 @@
-import { sb, q, imageUrl } from '../../supa.js';
+import { sb, q, rpc, imageUrl } from '../../supa.js';
 import {
   h, clear, card, pageHead, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, DIFFICULTY, badge, debounce, add } from '../../ui.js';
@@ -15,19 +15,23 @@ export async function loadLookups() {
   return { chapters, papers };
 }
 
+const NO_SQL = /bulk_update_questions|question_tags|Could not find the function|schema cache/i;
+const sqlHint = (e) => (NO_SQL.test(e.message) ? new Error('Run SQL 0021 (supabase/migrations/0021_insights.sql) in Supabase to switch this on.') : e);
+
 // Shared filter bar + paged list. Used here and in the test builder.
-// opts: {onPick(question) -> adds to a test, pickedIds:Set, admin}
+// opts: {onPick(question) -> adds to a test, pickedIds:Set, admin,
+//        bulk: true -> tick boxes and bulk actions (admin question bank)}
 export function questionBrowser(look, opts = {}) {
-  const f = { text: '', paper: '', chapter: '', type: '', difficulty: '', level: '', active: 'true' };
+  const f = { text: '', paper: '', chapter: '', type: '', difficulty: '', level: '', active: 'true', tag: '' };
   let page = 0;
+  let lastCount = 0;
+  let pageIds = [];
+  const chosen = new Set();
   const listBox = h('div');
   const pager = h('div', { class: 'pager' });
+  const bulkBar = h('div', { class: 'bulk-bar', hidden: true });
 
-  async function run() {
-    clear(listBox).append(h('div', { class: 'loading' }, 'Loading…'));
-    let qry = sb.from('questions')
-      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, images, is_active, question_number, mark_scheme, explanation, shuffle_choices, dup_key, paper:papers(code)', { count: 'exact' })
-      .order('created_at', { ascending: false }).order('source_ref').order('question_number');
+  function applyFilters(qry) {
     if (f.paper) qry = qry.eq('paper_id', f.paper);
     if (f.chapter) qry = qry.eq('chapter_code', f.chapter);
     if (f.type) qry = qry.eq('type', f.type);
@@ -43,8 +47,21 @@ export function questionBrowser(look, opts = {}) {
       const t = `%${f.text.replace(/[%,()]/g, ' ')}%`;
       qry = /^\d{4}\//.test(f.text) ? qry.ilike('source_ref', t) : qry.ilike('stem', t);
     }
+    if (f.tag === '__none') qry = qry.eq('tags', '{}');
+    else if (f.tag) qry = qry.contains('tags', [f.tag]);
+    return qry;
+  }
+
+  async function run() {
+    clear(listBox).append(h('div', { class: 'loading' }, 'Loading…'));
+    const qry = applyFilters(sb.from('questions')
+      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, images, is_active, question_number, mark_scheme, explanation, shuffle_choices, dup_key, tags, paper:papers(code)', { count: 'exact' })
+      .order('created_at', { ascending: false }).order('source_ref').order('question_number'));
     const { data, error, count } = await qry.range(page * PAGE, page * PAGE + PAGE - 1);
     if (error) { errorToast(error); return; }
+    lastCount = count || 0;
+    pageIds = data.map((r) => r.id);
+    drawBulk();
     clear(listBox);
     if (!data.length) listBox.append(h('div', { class: 'empty' }, 'No questions match.'));
     const nodes = new Map(data.map((row) => [row.id, rowNode(row)]));
@@ -67,7 +84,11 @@ export function questionBrowser(look, opts = {}) {
 
   function rowNode(row) {
     const picked = opts.pickedIds?.has(row.id);
-    return h('div', { class: `q-row ${row.is_active ? '' : 'inactive'}` },
+    const tick = opts.bulk ? h('input', { type: 'checkbox', class: 'q-row-tick', checked: chosen.has(row.id), 'aria-label': 'Select question',
+      onclick: (e) => e.stopPropagation(),
+      onchange: (e) => { if (e.target.checked) chosen.add(row.id); else chosen.delete(row.id); e.target.closest('.q-row').classList.toggle('chosen', e.target.checked); drawBulk(); } }) : null;
+    return h('div', { class: `q-row ${row.is_active ? '' : 'inactive'} ${chosen.has(row.id) ? 'chosen' : ''}` },
+      tick,
       h('div', { class: 'q-row-main', onclick: () => opts.onOpen ? opts.onOpen(row, run) : null },
         h('div', { class: 'q-row-meta' },
           badge(row.type === 'mcq' ? 'MCQ' : 'Structured', row.type === 'mcq' ? 'info' : 'warn'),
@@ -77,11 +98,109 @@ export function questionBrowser(look, opts = {}) {
           h('span', { class: 'muted small' }, row.source_ref || row.paper?.code || ''),
           h('span', { class: 'muted small' }, `${row.marks} mk`),
           row.images?.length ? h('span', { class: 'muted small' }, '🖼') : null,
-          row.is_active ? null : badge('Hidden', 'bad')),
+          row.is_active ? null : badge('Hidden', 'bad'),
+          (row.tags || []).map((t) => h('button', { type: 'button', class: 'tag-chip', title: `Show only “${t}”`,
+            onclick: (e) => { e.stopPropagation(); tagInput.value = t; f.tag = t; page = 0; run(); } }, `#${t}`))),
         h('div', { class: 'q-row-text' }, snippet(row.stem))),
       opts.onPick ? h('button', { class: `btn small ${picked ? 'ghost' : ''}`, disabled: picked || null, onclick: (e) => {
         e.stopPropagation(); opts.onPick(row); e.target.disabled = true; e.target.textContent = 'Added'; e.target.classList.add('ghost');
       } }, picked ? 'Added' : '+ Add') : null);
+  }
+
+  // ---------- Tag filter ----------
+  const tagList = h('datalist', { id: `tags-${Math.random().toString(36).slice(2)}` });
+  const tagInput = h('input', { type: 'search', placeholder: 'Tag', list: tagList.id, class: 'tag-filter', 'aria-label': 'Filter by tag',
+    // Picking from the list (or clearing) filters at once; a typed tag filters on Enter.
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); f.tag = e.target.value.trim(); page = 0; run(); } },
+    oninput: debounce((e) => { const v = e.target.value.trim(); if ((!v || knownTags.has(v)) && v !== f.tag) { f.tag = v; page = 0; run(); } }, 300) });
+  const knownTags = new Set();
+  const loadTags = () => rpc('question_tags').then((tags) => {
+    knownTags.clear();
+    clear(tagList).append([h('option', { value: '__none' }, 'No tags'), ...(tags || []).map((t) => { knownTags.add(t.tag); return h('option', { value: t.tag }, `${t.tag} (${t.n})`); })]);
+    knownTags.add('__none');
+  }).catch(() => { /* before SQL 0021: free-typed tags still filter */ });
+  loadTags();
+
+  // ---------- Bulk actions (admin) ----------
+  function drawBulk() {
+    if (!opts.bulk) return;
+    const onPage = pageIds.filter((id) => chosen.has(id)).length;
+    bulkBar.hidden = false;
+    clear(bulkBar).append(
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pageIds.length > 0 && onPage === pageIds.length,
+        indeterminate: onPage > 0 && onPage < pageIds.length, disabled: !pageIds.length || null,
+        onchange: (e) => {
+          pageIds.forEach((id) => (e.target.checked ? chosen.add(id) : chosen.delete(id)));
+          listBox.querySelectorAll('.q-row-tick').forEach((t) => { t.checked = e.target.checked; t.closest('.q-row').classList.toggle('chosen', e.target.checked); });
+          drawBulk();
+        } }), 'This page'),
+      chosen.size ? h('strong', `${chosen.size} selected`) : h('span', { class: 'muted small' }, 'Tick questions to change many at once'),
+      lastCount > chosen.size && lastCount <= 5000 ? h('button', { type: 'button', class: 'link small', onclick: selectAllMatching }, `Select all ${lastCount} matching`) : null,
+      chosen.size ? h('button', { type: 'button', class: 'link small', onclick: () => { chosen.clear(); run(); } }, 'Clear') : null,
+      h('span', { class: 'bulk-grow' }),
+      chosen.size ? [
+        h('button', { type: 'button', class: 'btn ghost small', onclick: () => bulk({ is_active: false }, 'Hidden') }, 'Hide'),
+        h('button', { type: 'button', class: 'btn ghost small', onclick: () => bulk({ is_active: true }, 'Shown') }, 'Show'),
+        select([{ value: '', label: 'More changes…' }, { value: 'chapter', label: 'Set chapter' }, { value: 'difficulty', label: 'Set difficulty' },
+          { value: 'level', label: 'Set level' }, { value: 'add_tag', label: 'Add a tag' }, { value: 'remove_tag', label: 'Remove a tag' }], '',
+        { class: 'small-select', onchange: (e) => { const v = e.target.value; e.target.value = ''; if (v) bulkDialog(v); } }),
+      ] : null);
+  }
+
+  async function selectAllMatching() {
+    try {
+      const ids = await q(applyFilters(sb.from('questions').select('id')).range(0, 4999));
+      ids.forEach((r) => chosen.add(r.id));
+      run();
+    } catch (e) { errorToast(e); }
+  }
+
+  async function bulk(changes, done) {
+    const n = chosen.size;
+    if (changes.is_active === false && !(await confirmBox(`Hide ${n} question(s)? Hidden questions stay in existing tests but cannot be added to new ones or practised.`, { okText: 'Hide' }))) return false;
+    try {
+      const changed = await rpc('bulk_update_questions', { p_ids: [...chosen], p_changes: changes });
+      toast(`${done}: ${changed} question${changed === 1 ? '' : 's'}`);
+      if ('add_tags' in changes || 'remove_tags' in changes) loadTags();
+      run();
+      return true;
+    } catch (e) { errorToast(sqlHint(e)); return false; }
+  }
+
+  function bulkDialog(kind) {
+    let input; let title; let make;
+    if (kind === 'chapter') {
+      title = 'Set chapter';
+      input = select([{ value: '', label: '— no chapter —' }, ...look.chapters.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }))], '');
+      make = () => [{ chapter_code: input.value || null }, 'Chapter set'];
+    } else if (kind === 'difficulty') {
+      title = 'Set difficulty';
+      input = select([{ value: '', label: '— not set —' }, { value: '1', label: 'Easy' }, { value: '2', label: 'Medium' }, { value: '3', label: 'Hard' }], '2');
+      make = () => [{ difficulty: input.value ? Number(input.value) : null }, 'Difficulty set'];
+    } else if (kind === 'level') {
+      title = 'Set level';
+      input = select(levelOptions('— no level —'), '');
+      make = () => [{ level: input.value || null }, 'Level set'];
+    } else {
+      const adding = kind === 'add_tag';
+      title = adding ? 'Add a tag' : 'Remove a tag';
+      input = h('input', { list: tagList.id, placeholder: 'e.g. needs-figure, revision, hard', required: true, maxlength: 60 });
+      make = () => {
+        const tags = input.value.split(',').map((t) => t.trim()).filter((t) => t && t !== '__none');
+        if (!tags.length) { toast('Type a tag', 'err'); return null; }
+        return [adding ? { add_tags: tags } : { remove_tags: tags }, adding ? 'Tag added' : 'Tag removed'];
+      };
+    }
+    const form = h('form', { class: 'stack', onsubmit: async (e) => {
+      e.preventDefault();
+      const m2 = make(); if (!m2) return;
+      if (await bulk(...m2)) m.close();
+    } },
+    h('p', { class: 'muted' }, `Applies to the ${chosen.size} selected question(s).`),
+    field(title, input, kind.endsWith('tag') ? 'Several tags: separate with commas.' : null),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Apply')));
+    const m = modal(title, form);
+    input.focus();
   }
 
   const set = (k) => (e) => { f[k] = e.target.value; page = 0; run(); };
@@ -92,17 +211,18 @@ export function questionBrowser(look, opts = {}) {
     select([{ value: '', label: 'Any type' }, { value: 'mcq', label: 'MCQ' }, { value: 'structured', label: 'Structured' }], '', { onchange: set('type') }),
     select([{ value: '', label: 'Any difficulty' }, { value: 1, label: 'Easy' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Hard' }], '', { onchange: set('difficulty') }),
     select([{ value: '', label: 'Any level' }, ...levelOptions().slice(1), { value: 'none', label: 'No level set' }], '', { onchange: set('level') }),
+    h('span', { class: 'tag-filter-wrap' }, tagInput, tagList),
     opts.admin ? select([{ value: 'true', label: 'Visible' }, { value: 'false', label: 'Hidden' }, { value: '', label: 'Visible + hidden' }], 'true', { onchange: set('active') }) : null);
 
   run();
-  return { el: h('div', bar, listBox, pager), refresh: run };
+  return { el: h('div', bar, bulkBar, listBox, pager), refresh: run };
 }
 
 export default async function questions(root, { session, query }) {
   const admin = session.profile.role === 'admin';
   const look = await loadLookups();
 
-  const browser = questionBrowser(look, { admin, onOpen: (row, refresh) => preview(row, refresh) });
+  const browser = questionBrowser(look, { admin, bulk: admin, onOpen: (row, refresh) => preview(row, refresh) });
 
   function preview(row, refresh) {
     const body = h('div', { class: 'stack' },

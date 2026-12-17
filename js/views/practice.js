@@ -45,11 +45,17 @@ export default async function practice(root, { session, query }) {
     if (st.levels.length) cat = await rpc('practice_catalog', { p_levels: st.levels });
   }
 
+  // Mistakes from graded tests + weak topics (SQL 0021). Optional: Practice works without it.
+  let review = null;
+  const loadReview = () => rpc('practice_test_review').then((r) => { review = r; }).catch(() => { review = null; });
+  if (!staff) await loadReview();
+
   const ui = h('div', { class: 'practice-app' });
   add(root, ui);
 
   // ---------- Setup screen ----------
   function setup() {
+    if (st.filter === 'test_wrong' && !review?.tested) st.filter = 'all';
     savePrefs(uid, st);
     const s = cat.stats || {};
     const chapters = cat.chapters || [];
@@ -73,6 +79,8 @@ export default async function practice(root, { session, query }) {
       quickBtn('🔁', 'Fix my mistakes', s.to_redo ? `${s.to_redo} to try again` : 'Nothing to fix yet', () => run({ ...st, kind: 'mcq', chapters: [], years: [], papers: [], diff: '', filter: 'wrong', order: 'random', count: 500 }, 'Fix my mistakes'), !s.to_redo),
       quickBtn('🆕', 'Something new', 'Questions you have not tried', () => run({ ...st, kind: 'mcq', chapters: [], years: [], papers: [], diff: '', filter: 'new', order: 'random', count: 20 }, 'Something new')),
       quickBtn('✍️', 'Written question', 'Exam-style, with mark scheme', () => run({ ...st, kind: 'written', chapters: [], years: [], papers: [], diff: '', filter: 'new', order: 'random', count: 10 }, 'Written practice')));
+
+    const fromTests = testsSection();
 
     // Builder
     const kindTabs = h('div', { class: 'px-seg', role: 'tablist' },
@@ -132,15 +140,18 @@ export default async function practice(root, { session, query }) {
 
     const opts = h('div', { class: 'px-options' },
       labeled('Difficulty', select([{ value: '', label: 'Any' }, { value: '1', label: 'Easy' }, { value: '2', label: 'Medium' }, { value: '3', label: 'Hard' }], st.diff, { onchange: (e) => { st.diff = e.target.value; } })),
-      labeled('Show', select(st.kind === 'mcq'
-        ? [{ value: 'all', label: 'All questions' }, { value: 'new', label: 'Not tried yet' }, { value: 'wrong', label: 'Got wrong last time' }, { value: 'right', label: 'Got right before' }]
-        : [{ value: 'all', label: 'All questions' }, { value: 'new', label: 'Not done yet' }, { value: 'wrong', label: 'Lost marks last time' }], st.filter, { onchange: (e) => { st.filter = e.target.value; } })),
+      labeled('Show', select([
+        ...(st.kind === 'mcq'
+          ? [{ value: 'all', label: 'All questions' }, { value: 'new', label: 'Not tried yet' }, { value: 'wrong', label: 'Got wrong last time' }, { value: 'right', label: 'Got right before' }]
+          : [{ value: 'all', label: 'All questions' }, { value: 'new', label: 'Not done yet' }, { value: 'wrong', label: 'Lost marks last time' }]),
+        ...(review?.tested ? [{ value: 'test_wrong', label: 'Lost marks in my tests' }] : []),
+      ], st.filter, { onchange: (e) => { st.filter = e.target.value; } })),
       labeled('Order', select([{ value: 'random', label: 'Shuffled' }, { value: 'paper', label: 'Paper order' }], st.order, { onchange: (e) => { st.order = e.target.value; } })),
       labeled('How many', select([{ value: 10, label: '10' }, { value: 20, label: '20' }, { value: 40, label: '40' }, { value: 500, label: 'All' }], st.count, { onchange: (e) => { st.count = Number(e.target.value); } })));
 
     const startBtn = h('button', { type: 'button', class: 'btn px-start', onclick: () => run({ ...st }) }, '▶ Start practice');
 
-    clear(ui).append(hero, quick,
+    clear(ui).append(hero, quick, fromTests,
       h('section', { class: 'card px-builder' },
         h('div', { class: 'px-builder-head' }, h('h2', { class: 'card-title' }, '🧭 Build your own practice'), kindTabs),
         h('div', { class: 'px-row' }, h('div', { class: 'px-label' }, 'Level'), levelChips),
@@ -149,6 +160,37 @@ export default async function practice(root, { session, query }) {
         h('div', { class: 'px-start-row' },
           h('span', { class: 'muted small' }, 'Questions that are in a test you are taking stay hidden until the test is over.'), startBtn)),
       staff ? h('p', { class: 'muted small' }, '👩‍🏫 Teacher view: this is what students see. Your own answers here are saved like a student’s, only for you.') : null);
+  }
+
+  // "From your tests": questions lost in graded tests (once results are out)
+  // and the weakest topics across tests and practice.
+  function testsSection() {
+    if (!review || !review.tested) return null;
+    const mcqN = review.mcq || 0; const wN = review.written || 0;
+    const weak = review.weak_topics || [];
+    const runTests = (kind) => run({ ...st, kind, levels: [], chapters: [], years: [], papers: [], diff: '', filter: 'test_wrong', order: 'paper', count: 500 },
+      kind === 'mcq' ? 'Mistakes from my tests' : 'Written mistakes from my tests');
+    return h('section', { class: 'card px-tests' },
+      h('div', { class: 'px-builder-head' }, h('h2', { class: 'card-title' }, '📝 From your tests'),
+        h('span', { class: 'muted small' }, 'Questions you lost marks on in marked tests. Get one right here and it comes off the list.')),
+      h('div', { class: 'px-tests-grid' },
+        h('div', { class: 'px-tests-fix' },
+          mcqN + wN ? [
+            h('div', { class: 'px-tests-count' }, h('strong', String(mcqN + wN)), h('span', `to fix from ${review.tested} test question${review.tested === 1 ? '' : 's'}`)),
+            h('div', { class: 'actions' },
+              h('button', { type: 'button', class: 'btn', disabled: !mcqN || null, onclick: () => runTests('mcq') }, `🔘 ${mcqN} MCQ${mcqN === 1 ? '' : 's'}`),
+              h('button', { type: 'button', class: wN ? 'btn ghost' : 'btn ghost dim', disabled: !wN || null, onclick: () => runTests('written') }, `✍️ ${wN} written`)),
+          ] : h('div', { class: 'px-tests-count' }, h('strong', '🎉'), h('span', 'Nothing left to fix from your tests.'))),
+        weak.length ? h('div', { class: 'px-weak' },
+          h('div', { class: 'px-label' }, 'Topics to work on'),
+          weak.slice(0, 5).map((t) => h('div', { class: 'px-weak-row' },
+            h('div', { class: 'px-weak-name' }, h('span', { class: 'px-topic-code' }, t.code), ' ', t.name,
+              h('div', { class: 'muted small' }, [
+                t.n_test ? `tests ${Math.round(t.test_score * 100)}% (${t.n_test} Q)` : null,
+                t.n_practice ? `practice ${Math.round(t.practice_score * 100)}% (${t.n_practice} Q)` : null,
+              ].filter(Boolean).join(' · '))),
+            h('span', { class: 'px-bar wide' }, h('span', { style: { width: `${Math.round(t.score * 100)}%` } })),
+            h('button', { type: 'button', class: 'btn small', onclick: () => run({ ...st, kind: 'mcq', levels: [], by: 'topic', chapters: [t.code], years: [], papers: [], diff: '', filter: 'all', order: 'random', count: 20 }, `Weak topic · ${t.name}`) }, 'Practise')))) : null));
   }
 
   async function setLevels(levels) {
@@ -187,8 +229,8 @@ export default async function practice(root, { session, query }) {
 
   function empty(title, filter) {
     clear(ui).append(backBar(title),
-      h('div', { class: 'card empty-state' }, h('div', { class: 'empty-emoji' }, filter === 'wrong' ? '🎉' : '🔭'),
-        h('p', { class: 'muted' }, filter === 'wrong' ? 'Nothing to fix here. Nice work!' : filter === 'new' ? 'You have tried every question that matches. Pick “All questions” to go again.' : 'No questions match these choices. Try fewer filters.'),
+      h('div', { class: 'card empty-state' }, h('div', { class: 'empty-emoji' }, filter === 'wrong' || filter === 'test_wrong' ? '🎉' : '🔭'),
+        h('p', { class: 'muted' }, filter === 'wrong' ? 'Nothing to fix here. Nice work!' : filter === 'test_wrong' ? 'No test mistakes left to fix for these choices. Nice work!' : filter === 'new' ? 'You have tried every question that matches. Pick “All questions” to go again.' : 'No questions match these choices. Try fewer filters.'),
         h('button', { type: 'button', class: 'btn', onclick: setup }, 'Change my choices')));
   }
 
@@ -200,6 +242,7 @@ export default async function practice(root, { session, query }) {
 
   async function refreshAndSetup() {
     try { cat = await rpc('practice_catalog', { p_levels: st.levels }); } catch (_) { /* keep old */ }
+    if (!staff) await loadReview();
     setup();
     window.scrollTo(0, 0);
   }
@@ -231,7 +274,8 @@ export default async function practice(root, { session, query }) {
         qq.paper ? h('span', `📄 ${qq.paper}${qq.question_number ? ` · Q${qq.question_number}` : ''}`) : null,
         qq.chapter_name ? h('span', `📚 ${qq.chapter_name}`) : null,
         qq.difficulty ? h('span', { class: `px-diff d${qq.difficulty}` }, DIFF[qq.difficulty]) : null,
-        qq.mine && !r ? h('span', { class: 'muted' }, `last time ${qq.mine.correct ? '✓ right' : '✗ wrong'}`) : null);
+        qq.mine && !r ? h('span', { class: 'muted' }, `last time ${qq.mine.correct ? '✓ right' : '✗ wrong'}`) : null,
+        fromTestChip(qq));
       const node = renderQuestion({ ...qq, answer: r?.answer }, {
         number: i + 1, answer: r?.choice || '', showKey: !!r, disabled: !!r, seed: uid,
         flag: flagButton(qq, { place: 'practice', label: pxLabel(qq, i) }),
@@ -297,7 +341,8 @@ export default async function practice(root, { session, query }) {
       const meta = h('div', { class: 'px-meta' },
         qq.paper ? h('span', `📄 ${qq.paper}${qq.question_number ? ` · Q${qq.question_number}` : ''}`) : null,
         qq.chapter_name ? h('span', `📚 ${qq.chapter_name}`) : null,
-        qq.difficulty ? h('span', { class: `px-diff d${qq.difficulty}` }, DIFF[qq.difficulty]) : null);
+        qq.difficulty ? h('span', { class: `px-diff d${qq.difficulty}` }, DIFF[qq.difficulty]) : null,
+        fromTestChip(qq));
       const qnode = renderQuestion(qq, { number: i + 1, flag: flagButton(qq, { place: 'practice', label: pxLabel(qq, i) }) });
       const box = h('section', { class: 'wt px-written' });
       clear(stage).append(meta, qnode, box);
@@ -403,7 +448,15 @@ export default async function practice(root, { session, query }) {
   else if (goQ === 'mistakes') ui.querySelectorAll('.px-quick-btn')[1]?.click();
   else if (goQ === 'new') ui.querySelectorAll('.px-quick-btn')[2]?.click();
   else if (goQ === 'written') ui.querySelectorAll('.px-quick-btn')[3]?.click();
+  else if (goQ === 'tests') ui.querySelector('.px-tests .btn:not([disabled])')?.click();
   else if (chQ) run({ ...st });
+}
+
+// "In Unit test 3: 0/1" on questions that came from a graded test.
+function fromTestChip(qq) {
+  const t = qq.from_test;
+  if (!t) return null;
+  return h('span', { class: 'px-from-test', title: 'Your mark on this question in that test' }, `📝 ${t.test || 'Test'}: ${fmtNum(t.got)}/${fmtNum(t.out_of)}`);
 }
 
 export function schemeView(scheme, qq) {

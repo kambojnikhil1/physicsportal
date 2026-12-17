@@ -119,6 +119,44 @@ setting: existing courses are open to both; untick General to keep one for BW.
 General students see courses, simulators, notices, requests, profile and help,
 but not the test results area (that is for BW classes).
 
+## Forgot password (teachers and admins)
+
+The login card has a **Forgot password?** link. It emails a reset link to
+accounts with a real email address. Students with a username have no inbox,
+so their teacher still resets them (Users / My students). Set this up once:
+
+1. Supabase > **Authentication > URL Configuration**: set **Site URL** to
+   `https://kambojnikhil1.github.io/physicsportal/` and add
+   `https://kambojnikhil1.github.io/physicsportal/**` under **Redirect URLs**.
+   Without this the link opens the wrong page.
+2. Supabase > **Authentication > Emails > SMTP Settings**: add your own email
+   sender (Gmail, Brevo, Resend, Zoho…). Supabase's built-in sender only
+   delivers to members of your Supabase team, and only a few emails an hour,
+   so teachers will not get the link until this is set.
+3. (Optional) **Authentication > Emails > Templates > Reset password**: change
+   the wording. Keep `{{ .ConfirmationURL }}` as the link.
+
+The link works once and expires after an hour (Supabase default). The person
+picks a new password and is logged straight in.
+
+## Question insights (SQL 0021)
+
+Run `supabase/migrations/0021_insights.sql` once in the SQL Editor. It switches on:
+
+- **Question bank** (admin): tick questions (or "Select all N matching") and
+  hide / show them, set chapter, difficulty or level, or add / remove tags.
+  The tag box filters the bank by tag (also in the test builder); click a
+  `#tag` on any question to filter by it.
+- **Practice** (students): a **From your tests** panel with the questions
+  they lost marks on in graded tests and their weakest topics. A test question
+  only appears once that test's full report is released to the student, and it
+  drops off once they get it right in Practice.
+
+**Question analysis** on each assignment page (Results > an assignment) needs
+no SQL: per question, the class's % of marks, how many chose each MCQ letter,
+who lost marks, a by-topic table, CSV export, and a warning when more
+students chose one wrong letter than the key (often a wrong key).
+
 ## Who can do what
 
 | | Admin | Teacher | Student |
