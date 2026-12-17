@@ -47,9 +47,10 @@ export default async function home(root, { session }) {
   const finished = list.flatMap((a) => a.done).filter((x) => x.max_score);
   const avg = finished.length ? finished.reduce((s, x) => s + Number(x.score || 0) / Number(x.max_score), 0) / finished.length : null;
 
-  add(root, 
+  add(root,
     pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results',
       h('a', { class: 'btn ghost', href: '#/simulators' }, 'Simulators'),
+      finished.length ? h('a', { class: 'btn ghost', href: '#/practice?mistakes=1' }, 'Review mistakes') : null,
       h('a', { class: 'btn', href: '#/practice' }, 'Practice')),
     h('div', { class: 'stats' },
       stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),

@@ -65,7 +65,7 @@ export default async function users(root, { session }) {
   const picked = (box) => [...box.querySelectorAll('input:checked')].map((i) => i.value);
 
   function addUser() {
-    const pw = randomPassword(6);
+    const pw = randomPassword(10);
     const bp = batchPicker();
     const result = h('div');
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
@@ -120,7 +120,7 @@ export default async function users(root, { session }) {
           full_name: col(r, 'full_name') || col(r, 'name'),
           username: col(r, 'username'), email: col(r, 'email'),
           role: col(r, 'role') || 'student', student_code: col(r, 'student_code') || col(r, 'code'),
-          password: col(r, 'password') || randomPassword(6),
+          password: col(r, 'password') || randomPassword(10),
           batch_ids: b ? [b.id] : [],
           _class: cls, _classFound: !cls || !!b,
         };
@@ -204,7 +204,7 @@ export default async function users(root, { session }) {
   }
 
   function resetPw(p) {
-    const pw = randomPassword(6);
+    const pw = randomPassword(10);
     const input = h('input', { value: pw, minlength: 6, required: true });
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();

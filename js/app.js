@@ -3,6 +3,7 @@ import { h, clear, errorToast } from './ui.js';
 import { PORTAL_NAME } from './config.js';
 import { renderLogin, renderNotConfigured } from './views/login.js';
 import { siteFooter } from './views/footer.js';
+import { staffNotificationBell } from './views/flag.js';
 import * as theme from './theme.js';
 
 const app = document.getElementById('app');
@@ -86,7 +87,9 @@ function shell() {
   const nav = h('nav', { class: 'nav', id: 'nav' },
     NAV[role].map(([href, label]) => h('a', { href, 'data-href': href }, label)));
   const menuBtn = h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('open') }, '☰');
+  const bell = STAFF.includes(role) ? staffNotificationBell() : null;
   const userMenu = h('div', { class: 'user-chip' },
+    bell ? bell.el : null,
     h('a', { href: role === 'student' ? '#/me/account' : '#/staff/account', class: 'user-name', title: 'Account' },
       session.profile.full_name || session.user.email,
       h('span', { class: `role-tag ${role}` }, role)),
@@ -104,7 +107,7 @@ function publicShell(path) {
     h('a', { class: 'brand', href: '#/' }, h('span', { class: 'logo' }, h('span', '⚛')), PORTAL_NAME),
     h('nav', { class: 'public-nav' },
       h('a', { class: `btn ghost small ${path === '/practice' ? 'active-pill' : ''}`, href: '#/practice' }, 'Practice'),
-      h('a', { class: `btn ghost small ${path.startsWith('/simulators') ? 'active-pill' : ''}`, href: '#/simulators' }, 'Simulators'),
+      h('a', { class: `btn ghost small ${path.startsWith('/simulators') ? 'active-pill' : ''}`, href: '#/simulators' }, 'All Simulators (12)'),
       theme.toggleButton(),
       h('a', { class: 'btn small', href: '#/' }, 'Log in')));
   const main = h('main', { class: 'main public-main', id: 'main' });
@@ -122,9 +125,10 @@ function highlightNav(path) {
 }
 
 let renderToken = 0;
-async function router() {
-  const rawPath = (location.hash.slice(1) || '').split('?')[0];
-  const path = rawPath || (session.profile ? home().slice(1) : '/');
+export async function router() {
+  const hashPath = (location.hash.slice(1) || '').split('?')[0];
+  const cleanPathname = location.pathname !== '/' && match(location.pathname) ? location.pathname : '';
+  const path = hashPath || cleanPathname || (session.profile ? home().slice(1) : '/');
   const m = match(path);
 
   if (!session.profile) {

@@ -2,6 +2,7 @@ import { sb, q, rpc } from '../../supa.js';
 import { h, card, pageHead, fmtDate, fmtNum, scoreText, statusBadge, toast, errorToast, confirmBox, add } from '../../ui.js';
 import { renderQuestion } from '../../render.js';
 import { assignDialog } from './test-edit.js';
+import { router } from '../../app.js';
 
 export default async function attemptReview(root, { params, session }) {
   const id = params.id;
@@ -39,7 +40,7 @@ export default async function attemptReview(root, { params, session }) {
     for (const qq of missing) scores[qq.id] = 0;
     try {
       await q(sb.from('attempts').update({ item_scores: scores, status: 'marked' }).eq('id', id));
-      toast('Marks saved'); location.reload();
+      toast('Marks saved'); router();
     } catch (e) { errorToast(e); }
   }
 

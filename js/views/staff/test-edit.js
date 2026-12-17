@@ -1,10 +1,11 @@
-import { sb, q } from '../../supa.js';
+import { sb, q, rpc } from '../../supa.js';
 import {
   h, clear, card, pageHead, table, modal, field, select, toast, errorToast, confirmBox, badge,
   levelLabel, fmtDate, fmtNum, toLocalInput, fromLocalInput, DIFFICULTY, add } from '../../ui.js';
 import { renderQuestion, snippet } from '../../render.js';
 import { loadLookups, questionBrowser } from './questions.js';
 import { testSettingsFields, readTestSettings, REVEAL_OPTS } from './tests.js';
+import { router } from '../../app.js';
 
 export default async function testEdit(root, { params, session }) {
   const id = params.id;
@@ -23,7 +24,7 @@ export default async function testEdit(root, { params, session }) {
 
   async function loadItems() {
     const rows = await q(sb.from('test_questions')
-      .select('question_id, position, marks, question:questions(id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme)')
+      .select('question_id, position, marks, question:questions(id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, explanation)')
       .eq('test_id', id).order('position'));
     items = rows;
     drawItems();
@@ -51,8 +52,15 @@ export default async function testEdit(root, { params, session }) {
   }
 
   async function renumber() {
-    await Promise.all(items.map((it, i) => (it.position === i + 1 ? null
-      : q(sb.from('test_questions').update({ position: i + 1 }).eq('test_id', id).eq('question_id', it.question_id)).then(() => { it.position = i + 1; }))));
+    const qids = items.map((it) => it.question_id);
+    if (!qids.length) return;
+    try {
+      await rpc('renumber_test_questions', { p_test_id: id, p_question_ids: qids });
+      items.forEach((it, i) => { it.position = i + 1; });
+    } catch (_) {
+      await Promise.all(items.map((it, i) => (it.position === i + 1 ? null
+        : q(sb.from('test_questions').update({ position: i + 1 }).eq('test_id', id).eq('question_id', it.question_id)).then(() => { it.position = i + 1; }))));
+    }
   }
   async function move(i, d) {
     [items[i], items[i + d]] = [items[i + d], items[i]];
@@ -74,7 +82,7 @@ export default async function testEdit(root, { params, session }) {
     } catch (e) { errorToast(e); }
   }
 
-  // Random set from chapters
+  // Random set from chapters (lightweight ID scan first, then fetch picked items)
   function addRandom() {
     const chosen = h('div', { class: 'check-list tall' }, look.chapters.map((c) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: c.code }), `${c.code} ${c.name}`)));
     const n = h('input', { type: 'number', min: 1, max: 60, value: 10 });
@@ -83,15 +91,19 @@ export default async function testEdit(root, { params, session }) {
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();
       const codes = [...chosen.querySelectorAll('input:checked')].map((i) => i.value);
-      let qry = sb.from('questions').select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme').eq('is_active', true).limit(1000);
+      let qry = sb.from('questions').select('id').eq('is_active', true).limit(1000);
       if (codes.length) qry = qry.in('chapter_code', codes);
       if (type.value) qry = qry.eq('type', type.value);
       if (diff.value) qry = qry.eq('difficulty', Number(diff.value));
       try {
-        const pool = (await q(qry)).filter((x) => !items.some((it) => it.question_id === x.id));
+        const existing = new Set(items.map((it) => it.question_id));
+        const pool = (await q(qry)).map((x) => x.id).filter((qid) => !existing.has(qid));
         for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-        const pick = pool.slice(0, Number(n.value));
-        if (!pick.length) return toast('No questions match those choices', 'err');
+        const pickIds = pool.slice(0, Number(n.value));
+        if (!pickIds.length) return toast('No questions match those choices', 'err');
+        const pick = await q(sb.from('questions')
+          .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, explanation')
+          .in('id', pickIds));
         await q(sb.from('test_questions').insert(pick.map((x, i) => ({ test_id: id, question_id: x.id, position: items.length + i + 1 }))));
         pick.forEach((x) => { items.push({ question_id: x.id, position: items.length + 1, marks: null, question: x }); browserPicked.add(x.id); });
         drawItems(); toast(`Added ${pick.length} questions`); m.close();
@@ -146,7 +158,7 @@ export default async function testEdit(root, { params, session }) {
   function editSettings() {
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();
-      try { await q(sb.from('tests').update(readTestSettings(form)).eq('id', id)); toast('Saved'); m.close(); location.reload(); } catch (err) { errorToast(err); }
+      try { await q(sb.from('tests').update(readTestSettings(form)).eq('id', id)); toast('Saved'); m.close(); router(); } catch (err) { errorToast(err); }
     } }, ...testSettingsFields(test),
     h('div', { class: 'actions split' },
       h('button', { class: 'btn ghost danger-text', type: 'button', onclick: async () => {

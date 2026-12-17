@@ -1,34 +1,66 @@
 // Practice mode: available to anyone without signing up or logging in.
 // When logged out, nothing is saved to the server; progress stays in memory
 // for as long as the visitor remains on the website.
-import { h, clear, card, pageHead, select, field, badge, stat, levelLabel, levelOptions, toast, add } from '../ui.js';
+import { sb, configured, q, rpc } from '../supa.js';
+import { h, clear, card, pageHead, select, badge, stat, levelLabel, levelOptions, toast, add } from '../ui.js';
 import { renderQuestion } from '../render.js';
 import { loadPublicBank, shuffle } from '../public-bank.js';
+import { flagQuestionButton } from './flag.js';
 
 // In-memory session state (survives route navigation during the current website visit).
 const state = {
-  filters: { level: '', chapter: '', type: '', difficulty: '', count: '10' },
+  filters: { level: '', chapter: '', type: '', difficulty: '', count: '10', mistakesOnly: false },
   deck: [],
   idx: 0,
   answers: {},      // qid -> 'B' | text
-  checked: {},      // qid -> true | false (null/undefined if unchecked)
+  checked: {},      // qid -> true | false
   selfMarked: {},   // qid -> true | false (for structured questions)
+  missedIds: new Set(),
   streak: 0,
   bestStreak: 0,
   finished: false,
 };
 
+async function loadStudentMistakes(session) {
+  const missed = new Set(state.missedIds);
+  if (!session?.user?.id || !configured || !sb) return missed;
+  try {
+    const attempts = await q(sb.from('attempts')
+      .select('id, item_scores')
+      .eq('student_id', session.user.id)
+      .neq('status', 'in_progress')
+      .order('submitted_at', { ascending: false })
+      .limit(20));
+    const papers = await Promise.all(attempts.slice(0, 8).map((a) => rpc('get_attempt_paper', { p_attempt: a.id }).catch(() => null)));
+    for (const p of papers) {
+      if (!p?.revealed || !p.questions) continue;
+      for (const qq of p.questions) {
+        const awarded = Number(p.attempt?.item_scores?.[qq.id] ?? 0);
+        const maxM = Number(qq.marks ?? 1);
+        if (awarded < maxM) missed.add(qq.id);
+      }
+    }
+  } catch (_) { /* ignore */ }
+  return missed;
+}
+
 export default async function practice(root, { session, query }) {
   const bank = await loadPublicBank(session);
   const isGuest = !session?.profile;
 
-  // Allow deep-linking e.g. #/practice?level=igcse1&chapter=P1
   if (query.get('level') !== null) state.filters.level = query.get('level');
   if (query.get('chapter') !== null) state.filters.chapter = query.get('chapter');
+  if (query.get('mistakes') === '1') {
+    state.filters.mistakesOnly = true;
+    state.missedIds = await loadStudentMistakes(session);
+  } else if (query.get('mistakes') === '0') {
+    state.filters.mistakesOnly = false;
+  }
 
   function matchingQuestions() {
     const f = state.filters;
     return bank.questions.filter((qq) => {
+      if (f.mistakesOnly && !state.missedIds.has(qq.id)) return false;
       if (f.level) {
         const ch = bank.chapters.find((c) => c.code === qq.chapter_code);
         const matchesLevel = qq.level === f.level || (ch?.levels || []).includes(f.level);
@@ -55,7 +87,9 @@ export default async function practice(root, { session, query }) {
     draw();
   }
 
-  if (!state.deck.length) startSet(true);
+  if (!state.deck.length || query.get('mistakes') === '1' || query.get('chapter') !== null || query.get('level') !== null) {
+    startSet(true);
+  }
 
   const arena = h('div');
 
@@ -83,6 +117,8 @@ export default async function practice(root, { session, query }) {
     state.checked[qq.id] = true;
     if (!alreadyChecked && qq.type === 'mcq') {
       const ok = String(state.answers[qq.id] || '').toUpperCase() === String(qq.answer || '').toUpperCase();
+      if (!ok) state.missedIds.add(qq.id);
+      else state.missedIds.delete(qq.id);
       state.streak = ok ? state.streak + 1 : 0;
       if (state.streak > state.bestStreak) state.bestStreak = state.streak;
     }
@@ -103,7 +139,9 @@ export default async function practice(root, { session, query }) {
     );
 
     if (!state.deck.length) {
-      arena.append(card(null, h('div', { class: 'empty' }, 'No questions match your selected filters. Try broadening the chapter or level.')));
+      arena.append(card(null, h('div', { class: 'empty' }, state.filters.mistakesOnly
+        ? 'No missed questions recorded yet in this session or your revealed tests.'
+        : 'No questions match your selected filters. Try broadening the chapter or level.')));
       return;
     }
 
@@ -122,6 +160,10 @@ export default async function practice(root, { session, query }) {
           if (isOk) b.ok++;
         }
       }
+      const weakest = [...byChapter.entries()]
+        .filter(([, b]) => b.checked > 0 && b.ok < b.checked)
+        .sort((a, b) => (a[1].ok / a[1].checked) - (b[1].ok / b[1].checked))[0];
+
       arena.append(card('Practice session summary',
         h('p', null, `You checked ${checkedCount} of ${state.deck.length} questions and got ${correctCount} right (${acc}). Best streak: ${state.bestStreak}.`),
         h('div', { class: 'stack small-gap' }, [...byChapter.entries()].map(([code, b]) => {
@@ -131,7 +173,9 @@ export default async function practice(root, { session, query }) {
             h('div', { class: 'muted small' }, `${b.ok}/${b.checked || b.total} correct`));
         })),
         h('div', { class: 'actions', style: { marginTop: '1rem' } },
-          h('button', { class: 'btn', onclick: () => startSet() }, 'Practice a new set'),
+          h('button', { class: 'btn', onclick: () => { state.filters.mistakesOnly = false; startSet(); } }, 'Practice a new set'),
+          state.missedIds.size ? h('button', { class: 'btn ghost', onclick: () => { state.filters.mistakesOnly = true; startSet(); } }, `Retry missed (${state.missedIds.size})`) : null,
+          weakest ? h('button', { class: 'btn ghost', onclick: () => { state.filters.chapter = weakest[0]; state.filters.mistakesOnly = false; startSet(); } }, `Drill ${weakest[0]}`) : null,
           h('button', { class: 'btn ghost', onclick: () => { state.finished = false; draw(); } }, 'Review questions'))));
       return;
     }
@@ -183,12 +227,19 @@ export default async function practice(root, { session, query }) {
               class: `btn small ${state.selfMarked[qq.id] === true ? '' : 'ghost'}`,
               onclick: () => {
                 if (state.selfMarked[qq.id] !== true) { state.streak++; if (state.streak > state.bestStreak) state.bestStreak = state.streak; }
-                state.selfMarked[qq.id] = true; draw();
+                state.selfMarked[qq.id] = true;
+                state.missedIds.delete(qq.id);
+                draw();
               },
             }, '✓ Got it'),
             h('button', {
               class: `btn small ${state.selfMarked[qq.id] === false ? 'danger' : 'ghost'}`,
-              onclick: () => { state.selfMarked[qq.id] = false; state.streak = 0; draw(); },
+              onclick: () => {
+                state.selfMarked[qq.id] = false;
+                state.missedIds.add(qq.id);
+                state.streak = 0;
+                draw();
+              },
             }, '✗ Needs review'))
         : null,
       h('div', { class: 'actions split' },
@@ -196,7 +247,8 @@ export default async function practice(root, { session, query }) {
           h('button', { class: 'btn ghost', disabled: state.idx === 0 || null, onclick: () => { state.idx--; draw(); } }, '‹ Previous'),
           !isChecked
             ? h('button', { class: 'btn', onclick: () => checkCurrent(qq) }, isMcq ? 'Check answer' : 'Reveal mark scheme')
-            : null),
+            : null,
+          flagQuestionButton(qq, { session, number: state.idx + 1, context: 'practice' })),
         state.idx < state.deck.length - 1
           ? h('button', { class: 'btn', onclick: () => { state.idx++; draw(); } }, 'Next ›')
           : h('button', { class: 'btn', onclick: () => { state.finished = true; draw(); } }, 'Finish set')),
@@ -204,6 +256,18 @@ export default async function practice(root, { session, query }) {
 
     arena.append(nav, qCard);
   }
+
+  const mistakesChk = h('input', {
+    type: 'checkbox',
+    checked: state.filters.mistakesOnly,
+    onchange: async (e) => {
+      state.filters.mistakesOnly = e.target.checked;
+      if (state.filters.mistakesOnly && session?.user?.id) {
+        state.missedIds = await loadStudentMistakes(session);
+      }
+      startSet();
+    },
+  });
 
   const filterBar = h('div', { class: 'filters' },
     select([{ value: '', label: 'All levels' }, ...levelOptions().slice(1)], state.filters.level, {
@@ -221,6 +285,7 @@ export default async function practice(root, { session, query }) {
     select([{ value: '5', label: '5 questions' }, { value: '10', label: '10 questions' }, { value: '20', label: '20 questions' }, { value: 'all', label: 'All matching' }], state.filters.count, {
       onchange: (e) => { state.filters.count = e.target.value; startSet(); },
     }),
+    h('label', { class: 'check inline small' }, mistakesChk, 'Missed only'),
     h('button', { class: 'btn ghost small', type: 'button', onclick: () => startSet() }, 'Shuffle new set'),
   );
 
@@ -228,8 +293,8 @@ export default async function practice(root, { session, query }) {
     pageHead('Practice Questions',
       isGuest
         ? 'No account needed — practice physics questions with instant checking while you are on the site.'
-        : 'Self-paced practice across chapters with instant answers and explanations.',
-      h('a', { class: 'btn ghost', href: '#/simulators' }, 'Open Simulators')),
+        : 'Self-paced practice across chapters, including review of your missed questions.',
+      h('a', { class: 'btn ghost', href: '#/simulators' }, 'All Simulators (12)')),
     isGuest
       ? h('div', { class: 'note small', style: { marginBottom: '1rem' } },
           'Guest practice mode: your answers stay in memory while you browse the site and are not saved to any account. ',

@@ -1,8 +1,9 @@
 import { rpc } from '../../supa.js';
 import { h, clear, toast, errorToast, confirmBox, add } from '../../ui.js';
 import { renderQuestion } from '../../render.js';
+import { flagQuestionButton } from '../flag.js';
 
-export default async function takeTest(root, { params }) {
+export default async function takeTest(root, { params, session }) {
   const id = params.id;
   const paper = await rpc('get_attempt_paper', { p_attempt: id });
   if (paper.attempt.status !== 'in_progress') { location.replace(`#/me/attempts/${id}`); return; }
@@ -36,7 +37,9 @@ export default async function takeTest(root, { params }) {
         onType: (text) => { answers[qq.id] = text; changed(); drawNav(); },
       }),
       h('div', { class: 'actions split' },
-        h('button', { class: 'btn ghost', disabled: current === 0 || null, onclick: () => { current--; draw(); } }, '‹ Previous'),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn ghost', disabled: current === 0 || null, onclick: () => { current--; draw(); } }, '‹ Previous'),
+          flagQuestionButton(qq, { session, testId: paper.test.id, attemptId: id, testTitle: paper.test.title, number: current + 1, context: 'test' })),
         current < qs.length - 1
           ? h('button', { class: 'btn', onclick: () => { current++; draw(); } }, 'Next ›')
           : h('button', { class: 'btn', onclick: () => submit(false) }, 'Finish & submit')));

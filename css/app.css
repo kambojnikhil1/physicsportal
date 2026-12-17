@@ -450,6 +450,32 @@ button.option:hover:not(:disabled) { box-shadow: var(--glow); }
 .footer-gen-link { font-size: .8rem; color: var(--muted); text-decoration: underline dotted; }
 .footer-gen-link:hover { color: var(--accent); }
 
+/* ---------- Notifications, Bulk Actions, Simulator Catalog & Flags ---------- */
+.notif-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; text-decoration: none !important; font-size: 1.15rem; }
+.notif-bell.has-alerts { color: var(--warn); }
+.notif-badge { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px;
+  background: var(--bad); color: #fff; font-size: .68rem; font-weight: 700; display: inline-grid; place-items: center; line-height: 1; }
+.note.warn-note { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+
+.bulk-bar { display: none; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem .85rem; margin-bottom: .75rem;
+  border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--accent); }
+.bulk-bar select { width: auto; max-width: 220px; padding: .35rem .55rem; font-size: .85rem; }
+.q-row-check { flex: 0 0 auto; cursor: pointer; }
+
+.sim-catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: .9rem; }
+.sim-card { display: flex; flex-direction: column; gap: .45rem; padding: .95rem 1rem; border-radius: 12px; background: var(--raised);
+  border: 1px solid var(--line); transition: border-color .15s, transform .15s, box-shadow .15s; }
+.sim-card:hover { border-color: var(--accent); box-shadow: var(--glow); transform: translateY(-1px); }
+.sim-card h3 { margin: .15rem 0 0; font-size: 1rem; font-family: var(--font-display); }
+.sim-card p { margin: 0 0 auto; }
+.sim-card-head { display: flex; gap: .35rem; flex-wrap: wrap; }
+.sim-card-head .badge { margin-left: 0; }
+.home-sim-strip { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .9rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+
+.flag-btn { color: var(--muted); font-weight: 500; }
+.flag-btn:hover { color: var(--warn); }
+.ws-layout { margin: .65rem 0; padding: .6rem .8rem; border: 1px dashed var(--line); border-radius: 8px; background: var(--raised); }
+
 @media (max-width: 860px) {
   .home-hero-grid, .sim-grid { grid-template-columns: 1fr; }
 }

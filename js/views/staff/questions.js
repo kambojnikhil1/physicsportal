@@ -3,29 +3,83 @@ import {
   h, clear, card, pageHead, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, DIFFICULTY, badge, debounce, add } from '../../ui.js';
 import { renderQuestion, snippet } from '../../render.js';
+import { invalidateBankCache } from '../../public-bank.js';
+import { openFlagModal } from '../flag.js';
 
 const PAGE = 25;
+let lookupCache = null;
 
-export async function loadLookups() {
+export function invalidateLookups() {
+  lookupCache = null;
+}
+
+export async function loadLookups(force = false) {
+  if (lookupCache && !force) return lookupCache;
   const [chapters, papers] = await Promise.all([
     q(sb.from('chapters').select('*').order('sort_order')),
     q(sb.from('papers').select('id, code, title, year, session').order('year', { ascending: false }).order('code')),
   ]);
-  return { chapters, papers };
+  lookupCache = { chapters, papers };
+  return lookupCache;
 }
 
 // Shared filter bar + paged list. Used here and in the test builder.
-// opts: {onPick(question) -> adds to a test, pickedIds:Set, admin}
+// opts: {onPick(question) -> adds to a test, pickedIds:Set, admin, bulkSelect:boolean}
 export function questionBrowser(look, opts = {}) {
-  const f = { text: '', paper: '', chapter: '', type: '', difficulty: '', level: '', active: 'true' };
+  const f = { text: '', tag: '', paper: '', chapter: '', type: '', difficulty: '', level: '', active: 'true' };
   let page = 0;
+  let lastRows = [];
+  const selectedIds = new Set();
   const listBox = h('div');
   const pager = h('div', { class: 'pager' });
+  const bulkBar = h('div', { class: 'bulk-bar' });
+
+  function drawBulkBar() {
+    if (!opts.admin || !opts.bulkSelect) return;
+    clear(bulkBar);
+    if (!selectedIds.size) {
+      bulkBar.style.display = 'none';
+      return;
+    }
+    bulkBar.style.display = 'flex';
+    const chapSel = select([{ value: '', label: 'Set chapter…' }, ...look.chapters.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }))], '', {
+      onchange: async (e) => {
+        if (!e.target.value) return;
+        await applyBulk({ chapter_code: e.target.value }, `Chapter set to ${e.target.value}`);
+      },
+    });
+    const diffSel = select([{ value: '', label: 'Set difficulty…' }, { value: 1, label: 'Easy' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Hard' }], '', {
+      onchange: async (e) => {
+        if (!e.target.value) return;
+        await applyBulk({ difficulty: Number(e.target.value) }, `Difficulty updated`);
+      },
+    });
+    bulkBar.append(
+      h('strong', { class: 'small' }, `${selectedIds.size} selected`),
+      chapSel,
+      diffSel,
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => applyBulk({ is_active: true }, 'Marked visible') }, 'Show'),
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => applyBulk({ is_active: false }, 'Hidden') }, 'Hide'),
+      h('button', { class: 'link small', type: 'button', onclick: () => { selectedIds.clear(); drawBulkBar(); listBox.querySelectorAll('.q-row-check').forEach((c) => { c.checked = false; }); } }, 'Clear'),
+    );
+  }
+
+  async function applyBulk(patch, msg) {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    try {
+      await q(sb.from('questions').update(patch).in('id', ids));
+      invalidateBankCache();
+      toast(`${msg} (${ids.length})`);
+      selectedIds.clear();
+      run();
+    } catch (err) { errorToast(err); }
+  }
 
   async function run() {
     clear(listBox).append(h('div', { class: 'loading' }, 'Loading…'));
     let qry = sb.from('questions')
-      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, images, is_active, question_number, mark_scheme, explanation, paper:papers(code)', { count: 'exact' })
+      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, tags, images, is_active, question_number, mark_scheme, explanation, paper:papers(code)', { count: 'exact' })
       .order('created_at', { ascending: false }).order('source_ref').order('question_number');
     if (f.paper) qry = qry.eq('paper_id', f.paper);
     if (f.chapter) qry = qry.eq('chapter_code', f.chapter);
@@ -38,17 +92,27 @@ export function questionBrowser(look, opts = {}) {
       qry = codes.length ? qry.or(`level.eq.${f.level},chapter_code.in.(${codes.join(',')})`) : qry.eq('level', f.level);
     }
     if (f.active) qry = qry.eq('is_active', f.active === 'true');
+    if (f.tag) qry = qry.contains('tags', [f.tag]);
     if (f.text) {
       const t = `%${f.text.replace(/[%,()]/g, ' ')}%`;
       qry = /^\d{4}\//.test(f.text) ? qry.ilike('source_ref', t) : qry.ilike('stem', t);
     }
     const { data, error, count } = await qry.range(page * PAGE, page * PAGE + PAGE - 1);
     if (error) { errorToast(error); return; }
+    lastRows = data;
     clear(listBox);
     if (!data.length) listBox.append(h('div', { class: 'empty' }, 'No questions match.'));
     for (const row of data) listBox.append(rowNode(row));
+    drawBulkBar();
     clear(pager).append(
       h('span', { class: 'muted small' }, `${count} question${count === 1 ? '' : 's'}`),
+      opts.admin && opts.bulkSelect && data.length
+        ? h('button', { class: 'link small', type: 'button', onclick: () => {
+            lastRows.forEach((r) => selectedIds.add(r.id));
+            listBox.querySelectorAll('.q-row-check').forEach((c) => { c.checked = true; });
+            drawBulkBar();
+          } }, 'Select page')
+        : null,
       h('button', { class: 'btn ghost small', disabled: page === 0 || null, onclick: () => { page--; run(); } }, '‹ Prev'),
       h('span', { class: 'small' }, `Page ${page + 1} of ${Math.max(1, Math.ceil(count / PAGE))}`),
       h('button', { class: 'btn ghost small', disabled: (page + 1) * PAGE >= count || null, onclick: () => { page++; run(); } }, 'Next ›'));
@@ -56,8 +120,24 @@ export function questionBrowser(look, opts = {}) {
 
   function rowNode(row) {
     const picked = opts.pickedIds?.has(row.id);
+    const chk = opts.admin && opts.bulkSelect
+      ? h('input', {
+          type: 'checkbox',
+          class: 'q-row-check',
+          checked: selectedIds.has(row.id),
+          onclick: (e) => e.stopPropagation(),
+          onchange: (e) => {
+            if (e.target.checked) selectedIds.add(row.id);
+            else selectedIds.delete(row.id);
+            drawBulkBar();
+          },
+          'aria-label': `Select ${row.source_ref || 'question'}`,
+        })
+      : null;
+
     return h('div', { class: `q-row ${row.is_active ? '' : 'inactive'}` },
-      h('div', { class: 'q-row-main', onclick: () => opts.onOpen ? opts.onOpen(row, run) : null },
+      chk,
+      h('div', { class: 'q-row-main', onclick: () => (opts.onOpen ? opts.onOpen(row, run) : null) },
         h('div', { class: 'q-row-meta' },
           badge(row.type === 'mcq' ? 'MCQ' : 'Structured', row.type === 'mcq' ? 'info' : 'warn'),
           row.chapter_code ? badge(row.chapter_code) : null,
@@ -66,6 +146,7 @@ export function questionBrowser(look, opts = {}) {
           h('span', { class: 'muted small' }, row.source_ref || row.paper?.code || ''),
           h('span', { class: 'muted small' }, `${row.marks} mk`),
           row.images?.length ? h('span', { class: 'muted small' }, '🖼') : null,
+          ...(row.tags || []).slice(0, 2).map((t) => badge(`#${t}`)),
           row.is_active ? null : badge('Hidden', 'bad')),
         h('div', { class: 'q-row-text' }, snippet(row.stem))),
       opts.onPick ? h('button', { class: `btn small ${picked ? 'ghost' : ''}`, disabled: picked || null, onclick: (e) => {
@@ -76,6 +157,7 @@ export function questionBrowser(look, opts = {}) {
   const set = (k) => (e) => { f[k] = e.target.value; page = 0; run(); };
   const bar = h('div', { class: 'filters' },
     h('input', { type: 'search', placeholder: 'Search text or paper ref', oninput: debounce((e) => { f.text = e.target.value.trim(); page = 0; run(); }, 350) }),
+    h('input', { type: 'search', placeholder: 'Filter by tag', style: { flex: '0 1 140px' }, oninput: debounce((e) => { f.tag = e.target.value.trim(); page = 0; run(); }, 350) }),
     select([{ value: '', label: 'All papers' }, ...look.papers.map((p) => ({ value: p.id, label: p.code }))], '', { onchange: set('paper') }),
     select([{ value: '', label: 'All chapters' }, ...look.chapters.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }))], '', { onchange: set('chapter') }),
     select([{ value: '', label: 'Any type' }, { value: 'mcq', label: 'MCQ' }, { value: 'structured', label: 'Structured' }], '', { onchange: set('type') }),
@@ -84,35 +166,23 @@ export function questionBrowser(look, opts = {}) {
     opts.admin ? select([{ value: 'true', label: 'Visible' }, { value: 'false', label: 'Hidden' }, { value: '', label: 'Visible + hidden' }], 'true', { onchange: set('active') }) : null);
 
   run();
-  return { el: h('div', bar, listBox, pager), refresh: run };
+  return { el: h('div', bar, bulkBar, listBox, pager), refresh: run };
 }
 
 export default async function questions(root, { session }) {
   const admin = session.profile.role === 'admin';
   const look = await loadLookups();
 
-  const browser = questionBrowser(look, { admin, onOpen: (row, refresh) => preview(row, refresh) });
+  const browser = questionBrowser(look, { admin, bulkSelect: admin, onOpen: (row, refresh) => preview(row, refresh) });
 
   function preview(row, refresh) {
     const body = h('div', { class: 'stack' },
       h('p', { class: 'muted small' }, [row.source_ref, row.paper?.code, row.chapter_code && look.chapters.find((c) => c.code === row.chapter_code)?.name].filter(Boolean).join(' · ')),
       renderQuestion(row, { showKey: true, schemeOpen: true }),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn ghost', onclick: () => flag(row) }, 'Flag a problem'),
+        h('button', { class: 'btn ghost', onclick: () => openFlagModal(row, { session, context: 'bank' }) }, '⚑ Flag a problem'),
         admin ? h('button', { class: 'btn', onclick: () => { m.close(); editQuestion(row, refresh); } }, 'Edit') : null));
     const m = modal('Question', body, { wide: true });
-  }
-
-  function flag(row) {
-    const ta = h('textarea', { rows: 4, required: true, placeholder: 'What is wrong? (answer key, typo, missing figure, wrong chapter…)' });
-    const form = h('form', { class: 'stack', onsubmit: async (e) => {
-      e.preventDefault();
-      try {
-        await q(sb.from('requests').insert({ kind: 'question', question_id: row.id, subject: row.source_ref || 'Question', message: ta.value.trim(), created_by: session.user.id }));
-        toast('Flag sent to the requests queue'); m.close();
-      } catch (err) { errorToast(err); }
-    } }, ta, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Send flag')));
-    const m = modal('Flag this question', form);
   }
 
   async function editQuestion(row, refresh) {
@@ -131,6 +201,8 @@ export default async function questions(root, { session }) {
         const level = lvl.value || null;
         await q(sb.from('questions').update({ level }).in('chapter_code', codes));
         await q(sb.from('chapters').update({ levels: level ? [level] : [] }).in('code', codes));
+        invalidateLookups();
+        invalidateBankCache();
         toast(`Level set for ${codes.length} chapter(s)`); m.close(); browser.refresh();
       } catch (err) { errorToast(err); }
     } },
@@ -140,7 +212,7 @@ export default async function questions(root, { session }) {
     const m = modal('Set level by chapter', form, { wide: true });
   }
 
-  add(root, 
+  add(root,
     pageHead('Question bank', admin ? 'Browse, add and edit questions, answers, figures, chapters and difficulty.' : 'Browse questions. Use “Flag a problem” to report an issue.',
       admin ? h('button', { class: 'btn ghost', onclick: bulkLevel }, 'Set level by chapter') : null,
       admin ? h('button', { class: 'btn', onclick: () => editQuestion(null) }, '+ New question') : null),
@@ -238,12 +310,13 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
     try {
       if (isNew) await q(sb.from('questions').insert(row));
       else await q(sb.from('questions').update(row).eq('id', qn.id));
+      invalidateBankCache();
       toast('Question saved'); m.close(); onSaved?.();
     } catch (err) { errorToast(err); }
   }
   async function del() {
     if (!(await confirmBox('Delete this question permanently? If it is used in a test, hide it instead.', { danger: true, okText: 'Delete' }))) return;
-    try { await q(sb.from('questions').delete().eq('id', qn.id)); toast('Deleted'); m.close(); onSaved?.(); } catch (err) {
+    try { await q(sb.from('questions').delete().eq('id', qn.id)); invalidateBankCache(); toast('Deleted'); m.close(); onSaved?.(); } catch (err) {
       errorToast(/foreign key|violates/i.test(err.message) ? new Error('This question is used in a test. Untick “Visible” to hide it instead.') : err);
     }
   }

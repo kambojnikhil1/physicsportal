@@ -6,8 +6,9 @@ import {
   h, clear, card, pageHead, select, field, badge, levelLabel, levelOptions,
   DIFFICULTY, toast, errorToast, fmtNum, add,
 } from '../ui.js';
-import { renderQuestion } from '../render.js';
+import { renderQuestion, inlineHtml } from '../render.js';
 import { loadPublicBank, shuffle } from '../public-bank.js';
+import { flagQuestionButton } from './flag.js';
 
 export default async function generator(root, { session }) {
   const bank = await loadPublicBank(session);
@@ -137,13 +138,16 @@ export default async function generator(root, { session }) {
           qq.difficulty ? badge(DIFFICULTY[qq.difficulty]) : null,
           qq.source_ref ? h('span', { class: 'muted small' }, qq.source_ref) : null),
         h('div', { class: 'row-actions' },
+          flagQuestionButton(qq, { session, number: i + 1, context: 'generator', label: '⚑ Flag' }),
           h('button', { class: 'icon-btn', type: 'button', title: 'Move up', disabled: i === 0 || null, onclick: () => { [selected[i], selected[i - 1]] = [selected[i - 1], selected[i]]; drawSheet(); } }, '↑'),
           h('button', { class: 'icon-btn', type: 'button', title: 'Move down', disabled: i === selected.length - 1 || null, onclick: () => { [selected[i], selected[i + 1]] = [selected[i + 1], selected[i]]; drawSheet(); } }, '↓'),
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => swapQuestion(i) }, 'Swap'),
           h('button', { class: 'icon-btn', type: 'button', title: 'Remove', onclick: () => { selected.splice(i, 1); drawSheet(); } }, '✕'))),
       renderQuestion(qq, { number: i + 1, showKey: false }),
       linesChk.checked && qq.type === 'structured'
-        ? h('div', { class: 'ws-lines' }, Array.from({ length: Math.min(8, Math.max(3, Math.ceil(Number(qq.marks || 2) * 1.5))) }, () => h('div', { class: 'ws-line' })))
+        ? (qq.answer_layout
+            ? h('div', { class: 'ws-layout pre small', html: inlineHtml(qq.answer_layout) })
+            : h('div', { class: 'ws-lines' }, Array.from({ length: Math.min(8, Math.max(3, Math.ceil(Number(qq.marks || 2) * 1.5))) }, () => h('div', { class: 'ws-line' }))))
         : null,
     ));
 

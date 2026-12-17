@@ -1,6 +1,7 @@
 import { sb, q, rpc } from '../../supa.js';
 import { h, card, pageHead, fmtDate, scoreText, statusBadge, modal, field, select, toast, errorToast, REQUEST_KINDS, add } from '../../ui.js';
 import { renderQuestion } from '../../render.js';
+import { flagQuestionButton } from '../flag.js';
 
 export function requestDialog(session, preset = {}) {
   const kinds = REQUEST_KINDS.filter((k) => !preset.kinds || preset.kinds.includes(k.value));
@@ -14,7 +15,7 @@ export function requestDialog(session, preset = {}) {
         kind: kind.value, subject: subject.value.trim() || null, message: msg.value.trim(), created_by: session.user.id,
         attempt_id: preset.attemptId || null, test_id: preset.testId || null, question_id: preset.questionId || null, paper_id: preset.paperId || null,
       }));
-      toast('Sent to your teacher'); m.close(); preset.onDone?.();
+      toast('Sent to your teacher'); m.close(); document.dispatchEvent(new CustomEvent('flagschanged')); preset.onDone?.();
     } catch (err) { errorToast(err); }
   } }, field('Type', kind), field('Title', subject), field('Message', msg),
   h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Send')));
@@ -44,7 +45,8 @@ export default async function attempt(root, { params, session }) {
     paper.revealed ? null : card(null, h('p', { class: 'muted' }, 'Correct answers will be shown after the deadline.')),
     h('div', { class: 'stack' }, paper.questions.map((qq, i) => h('div', { class: 'review-q' },
       renderQuestion(qq, { number: i + 1, answer: a.answers?.[qq.id] ?? (qq.type === 'mcq' ? null : ''), showKey: paper.revealed, awarded: scores[qq.id] }),
-      h('div', { class: 'actions' },
-        h('button', { class: 'link small', onclick: () => requestDialog(session, { kinds: ['question', 'marking'], kind: 'question', attemptId: id, questionId: qq.id, testId: paper.test.id, subject: `${paper.test.title} · Q${i + 1}`, title: `Question ${i + 1}` }) }, 'Flag this question'))))),
+      h('div', { class: 'actions split' },
+        flagQuestionButton(qq, { session, attemptId: id, testId: paper.test.id, testTitle: paper.test.title, number: i + 1, context: 'review', label: '⚑ Flag question error' }),
+        h('button', { class: 'link small', onclick: () => requestDialog(session, { kinds: ['marking', 'score_review'], kind: 'marking', attemptId: id, questionId: qq.id, testId: paper.test.id, subject: `${paper.test.title} · Q${i + 1}`, title: `Marking review · Q${i + 1}` }) }, 'Request marking review'))))),
   );
 }

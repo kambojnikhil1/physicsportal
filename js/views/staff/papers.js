@@ -3,7 +3,7 @@ import {
   h, clear, card, pageHead, table, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, debounce, badge, DIFFICULTY, add } from '../../ui.js';
 import { renderQuestion } from '../../render.js';
-import { loadLookups, questionEditor } from './questions.js';
+import { loadLookups, invalidateLookups, questionEditor } from './questions.js';
 
 export default async function papers(root, { session }) {
   const admin = session.profile.role === 'admin';
@@ -14,7 +14,7 @@ export default async function papers(root, { session }) {
   let text = '';
 
   async function load() {
-    look = await loadLookups();
+    look = await loadLookups(true);
     rows = await q(sb.from('papers').select('*, questions(count)').order('year', { ascending: false, nullsFirst: false }).order('code'));
     counts = {};
     for (const r of rows) counts[r.id] = r.questions?.[0]?.count || 0;
@@ -43,6 +43,7 @@ export default async function papers(root, { session }) {
       };
       try {
         if (p) await q(sb.from('papers').update(row).eq('id', p.id)); else await q(sb.from('papers').insert(row));
+        invalidateLookups();
         toast('Saved'); m.close(); load();
       } catch (err) { errorToast(err); }
     } },
@@ -67,7 +68,7 @@ export default async function papers(root, { session }) {
 
   async function delPaper(p) {
     if (!(await confirmBox(`Delete paper ${p.code}? Its questions stay in the bank, unlinked from the paper.`, { danger: true, okText: 'Delete' }))) return;
-    try { await q(sb.from('papers').delete().eq('id', p.id)); toast('Deleted'); document.querySelector('.modal-back')?.remove(); load(); } catch (e) { errorToast(e); }
+    try { await q(sb.from('papers').delete().eq('id', p.id)); invalidateLookups(); toast('Deleted'); document.querySelector('.modal-back')?.remove(); load(); } catch (e) { errorToast(e); }
   }
 
   async function openPaper(p) {
