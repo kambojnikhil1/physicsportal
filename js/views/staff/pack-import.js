@@ -172,7 +172,7 @@ export default async function packImport(root, { session }) {
         }
         say(`✓ ${st.label}`);
       }
-      say(`Done: ${updated} pages updated, ${added} added.`, 'good');
+      say(`Done: ${updated} pages updated, ${added} added. Reopen this page and it moves to “Already imported”.`, 'good');
       say(h('span', {}, '→ ', h('a', { href: `#/staff/courses/${plan.course}` }, 'Open the course in the course builder')), 'good');
       toast('Import finished');
     } catch (err) { say(`✗ ${err.message}`, 'bad'); errorToast(err); } finally { btn.disabled = false; }
@@ -183,16 +183,47 @@ export default async function packImport(root, { session }) {
     try { await choose(checkPack(JSON.parse(await f.text()))); } catch (err) { errorToast(err); }
   } });
 
+  // What is already in the portal? Pages carry data-pack="<id>@<version>" (added by build-packs).
+  // Packs imported before that marker existed are recognised by their flashcard question cards.
+  const count = async (build) => { const { count: n, error } = await build(sb.from('course_pages').select('id', { count: 'exact', head: true })); return error ? 0 : n || 0; };
+  async function status(p) {
+    const ver = p.version || 1;
+    const current = await count((x) => x.like('content', `%data-pack=_${p.id}@${ver}_%`));
+    if (current >= p.pages) return 'done';
+    const any = current || await count((x) => x.like('content', `%data-pack=_${p.id}@%`));
+    if (any) return 'update';
+    if (p.patch) {
+      const names = [p.title, ...(p.match || [])].map(norm);
+      const target = existing.find((x) => names.some((n) => norm(x.title).includes(n)));
+      if (target && await count((x) => x.eq('course_id', target.id).like('content', '%pp-qcard%')) >= p.pages) return 'done';
+      return 'new';
+    }
+    const course = existing.find((x) => norm(x.title) === norm(p.title));
+    if (!course) return 'new';
+    return (await count((x) => x.eq('course_id', course.id).like('content', '%pp-qcard%'))) ? 'done' : 'update';
+  }
+  const states = await Promise.all(index.map((p) => status(p).catch(() => 'new')));
+  const row = (p, st) => h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' } },
+    h('div', {}, h('strong', `${p.icon || '📘'} ${p.title} `),
+      st === 'update' ? badge('Update available', 'warn') : st === 'done' ? badge('Imported', 'good') : p.patch ? badge('Adds pages to an existing course') : null,
+      h('div', { class: 'muted small' }, `${p.chapters} chapters · ${p.pages} pages · version ${p.version || 1} · ${p.updated || ''}`)),
+    h('button', { class: st === 'done' ? 'btn ghost' : 'btn', onclick: async () => {
+      try { await choose(checkPack(await (await fetch(`${base}${p.file}`, { cache: 'no-cache' })).json())); } catch (err) { errorToast(err); }
+    } }, st === 'update' ? 'Update' : st === 'done' ? 'Import again' : 'Choose'));
+  const fresh = index.filter((_, i) => states[i] === 'new');
+  const updates = index.filter((_, i) => states[i] === 'update');
+  const done = index.filter((_, i) => states[i] === 'done');
+
   add(root,
     pageHead('Import a course pack', 'Ready-made courses (chapters and pages with notes, interactive diagrams and quick checks). They arrive as drafts so you can check them first.',
       h('a', { class: 'btn ghost', href: '#/staff/courses' }, '← Courses')),
+    updates.length ? card('Updates available', h('p', { class: 'muted small' }, 'A newer version of a pack you imported. Updating replaces those pages and keeps student progress and your own pages.'),
+      h('div', { class: 'stack' }, updates.map((p) => row(p, 'update')))) : null,
     card('Ready-made courses',
-      index.length ? h('div', { class: 'stack' }, index.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' } },
-        h('div', {}, h('strong', `${p.icon || '📘'} ${p.title} `), p.patch ? badge('Adds pages to an existing course') : existing.some((x) => norm(x.title) === norm(p.title)) ? badge('In the portal', 'good') : null,
-          h('div', { class: 'muted small' }, `${p.chapters} chapters · ${p.pages} pages · updated ${p.updated || ''}`)),
-        h('button', { class: 'btn ghost', onclick: async () => {
-          try { await choose(checkPack(await (await fetch(`${base}${p.file}`, { cache: 'no-cache' })).json())); } catch (err) { errorToast(err); }
-        } }, 'Choose')))) : h('p', { class: 'muted' }, 'No ready-made packs found.')),
+      fresh.length ? h('div', { class: 'stack' }, fresh.map((p) => row(p, 'new')))
+        : h('p', { class: 'muted' }, index.length ? '✓ Everything here is already in the portal. New packs and updates will appear here.' : 'No ready-made packs found.'),
+      done.length ? h('details', { style: { marginTop: '1rem' } }, h('summary', { class: 'small muted' }, `Already imported (${done.length})`),
+        h('div', { class: 'stack', style: { marginTop: '.6rem' } }, done.map((p) => row(p, 'done')))) : null),
     card('Or upload a pack file', h('div', { class: 'field' }, fileInput)),
     optionsBox, log);
 }
