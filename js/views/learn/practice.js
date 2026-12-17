@@ -3,6 +3,7 @@ import { sb, q, rpc } from '../../supa.js';
 import { h, add, clear, errorToast, select } from '../../ui.js';
 import { paths, coverStyle } from '../../course/data.js';
 import { renderQuestion, shownLabel } from '../../render.js';
+import { flagButton } from '../../flags.js';
 import { confetti } from '../../course/widgets.js';
 
 const DIFF = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
@@ -55,6 +56,7 @@ export default async function practice(root, { params, session }) {
       qq.mine && !r ? ` · last time: ${qq.mine.correct ? '✓ right' : '✗ wrong'}` : '');
     const node = renderQuestion({ ...qq, answer: r?.answer }, {
       number: i + 1, answer: r?.choice || '', showKey: !!r, disabled: !!r, seed: session.user.id,
+      flag: flagButton(qq, { place: 'pyq', label: `${ch.title} · ${qq.paper ? `${qq.paper}${qq.question_number ? ` Q${qq.question_number}` : ''}` : `Q${i + 1}`}` }),
       onPick: r ? null : async (label) => {
         try {
           const res = await rpc('pyq_check', { p_chapter: ch.id, p_question: qq.id, p_choice: label });

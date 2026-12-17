@@ -3,6 +3,7 @@ import {
   h, clear, card, pageHead, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, DIFFICULTY, badge, debounce, add } from '../../ui.js';
 import { renderQuestion, snippet, noShuffleReason } from '../../render.js';
+import { flagDialog, countsFor } from '../../flags.js';
 
 const PAGE = 25;
 
@@ -46,7 +47,17 @@ export function questionBrowser(look, opts = {}) {
     if (error) { errorToast(error); return; }
     clear(listBox);
     if (!data.length) listBox.append(h('div', { class: 'empty' }, 'No questions match.'));
-    for (const row of data) listBox.append(rowNode(row));
+    const nodes = new Map(data.map((row) => [row.id, rowNode(row)]));
+    for (const n of nodes.values()) listBox.append(n);
+    // Student reports on these questions (migration 0019): a ⚑ badge with the open count.
+    countsFor([...nodes.keys()]).then((counts) => {
+      for (const [id, c] of counts) {
+        nodes.get(id)?.querySelector('.q-row-meta')?.append(h('a', {
+          class: `badge flag-count ${c.open ? 'bad' : ''}`, href: `#/staff/flags?q=${id}`, onclick: (e) => e.stopPropagation(),
+          title: `${c.open} open report(s), ${c.total} in total`,
+        }, `⚑ ${c.open ? c.open : c.total}${c.open ? ' open' : ''}`));
+      }
+    });
     clear(pager).append(
       h('span', { class: 'muted small' }, `${count} question${count === 1 ? '' : 's'}`),
       h('button', { class: 'btn ghost small', disabled: page === 0 || null, onclick: () => { page--; run(); } }, '‹ Prev'),
@@ -87,7 +98,7 @@ export function questionBrowser(look, opts = {}) {
   return { el: h('div', bar, listBox, pager), refresh: run };
 }
 
-export default async function questions(root, { session }) {
+export default async function questions(root, { session, query }) {
   const admin = session.profile.role === 'admin';
   const look = await loadLookups();
 
@@ -103,17 +114,7 @@ export default async function questions(root, { session }) {
     const m = modal('Question', body, { wide: true });
   }
 
-  function flag(row) {
-    const ta = h('textarea', { rows: 4, required: true, placeholder: 'What is wrong? (answer key, typo, missing figure, wrong chapter…)' });
-    const form = h('form', { class: 'stack', onsubmit: async (e) => {
-      e.preventDefault();
-      try {
-        await q(sb.from('requests').insert({ kind: 'question', question_id: row.id, subject: row.source_ref || 'Question', message: ta.value.trim(), created_by: session.user.id }));
-        toast('Flag sent to the requests queue'); m.close();
-      } catch (err) { errorToast(err); }
-    } }, ta, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Send flag')));
-    const m = modal('Flag this question', form);
-  }
+  const flag = (row) => flagDialog(row, { place: 'bank', label: row.source_ref || row.paper?.code || 'Question bank' });
 
   async function editQuestion(row, refresh) {
     const full = row?.id ? await q(sb.from('questions').select('*').eq('id', row.id).single()) : null;
@@ -145,6 +146,15 @@ export default async function questions(root, { session }) {
       admin ? h('button', { class: 'btn ghost', onclick: bulkLevel }, 'Set level by chapter') : null,
       admin ? h('button', { class: 'btn', onclick: () => editQuestion(null) }, '+ New question') : null),
     card(null, browser.el));
+
+  // Opened from a report: #/staff/questions?q=<id> (admin: &edit=1 opens the editor).
+  const openId = query?.get('q');
+  if (openId) {
+    try {
+      const row = await q(sb.from('questions').select('*, paper:papers(code)').eq('id', openId).single());
+      if (admin && query.get('edit') === '1') editQuestion(row); else preview(row, browser.refresh);
+    } catch (e) { errorToast(e); }
+  }
 }
 
 // ---------- Editor (admin) ----------
