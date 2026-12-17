@@ -1,5 +1,7 @@
 // Student: one course, Canvas "modules" style: chapters with their pages.
 import { h, add, levelLabel } from '../../ui.js';
+import { sb, q } from '../../supa.js';
+import { exportMenu } from '../../course/export.js';
 import { paths, loadCourseTree, coverStyle, progressBar, progressRing, stats, nextPage, statusIcon, KINDS, pyqInfo } from '../../course/data.js';
 
 export default async function course(root, { params, session }) {
@@ -9,6 +11,18 @@ export default async function course(root, { params, session }) {
   const { course: c, chapters, pages, progress } = tree;
   const s = stats(pages, progress);
   const next = nextPage(pages, progress);
+
+  // Whole chapter as one HTML file / PDF (pages the viewer can open, in order).
+  async function chapterSpec(ch, i) {
+    const rows = await q(sb.from('course_pages').select('id, title, kind, minutes, content, sort_order, created_at').eq('chapter_id', ch.id).order('sort_order').order('created_at'));
+    if (!rows.length) throw new Error('This chapter has no pages to export yet.');
+    return {
+      title: /^\s*\d/.test(ch.title) ? ch.title : `${i + 1}. ${ch.title}`,
+      crumbs: c.title,
+      subtitle: ch.summary || `${rows.length} page${rows.length === 1 ? '' : 's'}`,
+      pages: rows.map((p) => ({ title: p.title, kind: KINDS[p.kind] ? `${KINDS[p.kind].icon} ${KINDS[p.kind].label}` : '', minutes: p.minutes, html: p.content })),
+    };
+  }
 
   function pyqRow(ch) {
     const n = pyq.counts[ch.id] || 0;
@@ -56,7 +70,8 @@ export default async function course(root, { params, session }) {
             h('span', { class: 'module-page-title' }, p.title, P.preview && !p.published ? h('span', { class: 'badge warn' }, 'Draft') : null),
             p.minutes ? h('span', { class: 'muted small' }, `${p.minutes} min`) : null))))
           : h('p', { class: 'muted small', style: { padding: '0 1rem 1rem' } }, P.preview ? 'No pages yet.' : 'Coming soon 🚀'),
-        pyqRow(ch));
+        pyqRow(ch),
+        ch.pages.length ? h('div', { class: 'module-export' }, exportMenu(() => chapterSpec(ch, i), { label: 'Export chapter' })) : null);
       return box;
     })) : h('div', { class: 'card empty-state' }, h('div', { class: 'empty-emoji' }, '📭'), h('p', { class: 'muted' }, 'This course has no chapters yet.')));
 }

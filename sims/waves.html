@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waves lab</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  .wa-stage { height: 330px; }
+  :root.fs .wa-stage { height: 50vh; min-height: 330px; }
+  .wa-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
+  .wa-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .wa-pick { display: flex; gap: 6px; align-items: center; }
+  .wa-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
+  .wa-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, el = SK.el;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var L = 2.0, NS = 120, DX = L / NS;                       // string: 2 m long, 120 segments
+  var TENSION = { low: 0.8, high: 1.6, x: pick([1.0, 1.2, 1.4]) };   // wave speed on the string (m/s)
+  var MYST_F = pick([262, 330, 392, 440, 523, 587, 659]);  // mystery note (Hz)
+  var MISSIONS = [
+    { id: 'speed', title: 'Mystery string', text: 'Choose the mystery tension. Use the ruler to measure the wavelength and read the frequency. Wave speed v = f × λ.', points: 10,
+      answer: { unit: 'm/s', check: function (v) { return SK.close(v, TENSION.x, 0.07) || 'Not quite. Measure one whole wavelength (crest to crest) in metres, then v = f λ.'; } } },
+    { id: 'standing', title: 'Standing wave', text: 'Fix the far end and find a frequency that makes a big standing wave, with still points (nodes) and big loops.', points: 10 },
+    { id: 'diffract', title: 'Spread it out', text: 'In the ripple tank, send waves through a gap. Make the gap about the same size as the wavelength, so the waves spread out the most.', points: 10 },
+    { id: 'pitch', title: 'Match the note', text: 'Play the mystery note, then move the frequency slider until your sound has the same pitch.', points: 10 }
+  ];
+
+  var S = { tab: 'string', f: 1.0, A: 5, tension: 'low', end: 'fixed', damp: 0.1, mode: 'osc', t: 0, sinceChange: 0, watch: 0, watchOn: false,
+    rmode: 'gap', lam: 2, gap: 3, sep: 4, rt: 0, held: 0,
+    sf: 440, samp: 0.6, play: false, phase: 0 };
+  var y = new Float64Array(NS + 1), y0 = new Float64Array(NS + 1), yn = new Float64Array(NS + 1);
+
+  var app = document.getElementById('app');
+  var stage = el('canvas', { class: 'sk-stage wa-stage', role: 'img', 'aria-label': 'Waves' });
+  var meters = el('div', { class: 'wa-meters', 'aria-live': 'off' });
+  var help = el('p', { class: 'sk-help' });
+  var controls = el('div');
+  var missions;
+
+  // ---------- String: the wave equation, step by step ----------
+  function stepString(dt) {
+    var c = TENSION[S.tension], r2 = Math.pow(c * dt / DX, 2), d = S.damp * 0.6 * dt;
+    S.t += dt; S.sinceChange += dt; if (S.watchOn) S.watch += dt;
+    var drive;
+    if (S.mode === 'osc') drive = S.A / 100 * Math.sin(2 * Math.PI * S.f * S.t);
+    else drive = S.pulseT !== undefined && S.t - S.pulseT < 0.25 ? S.A / 100 * Math.sin(Math.PI * (S.t - S.pulseT) / 0.25) : 0;
+    yn[0] = drive;
+    for (var i = 1; i < NS; i++) yn[i] = (2 * y[i] - y0[i] * (1 - d) + r2 * (y[i + 1] - 2 * y[i] + y[i - 1])) / (1 + d);
+    if (S.end === 'fixed') yn[NS] = 0;
+    else if (S.end === 'loose') yn[NS] = yn[NS - 1];
+    else { var k = (c * dt - DX) / (c * dt + DX); yn[NS] = y[NS - 1] + k * (yn[NS - 1] - y[NS]); }   // no end: the wave leaves
+    for (i = 0; i <= NS; i++) { y0[i] = y[i]; y[i] = yn[i]; }
+    // Standing wave check: fixed end, driving near a natural frequency n v / 2L (n ≥ 2), for long enough
+    if (missions && S.mode === 'osc' && S.end === 'fixed' && S.damp <= 0.3 && S.sinceChange > 8) {
+      var n = Math.round(S.f * 2 * L / c);
+      if (n >= 2 && Math.abs(S.f - n * c / (2 * L)) < 0.04 * S.f) missions.complete('standing', 100, stage);
+    }
+  }
+  // ---------- Ripple tank: waves added up from their sources ----------
+  var GW = 180, GH = 108, CM = 6;                  // grid cells, cells per cm (tank 30 cm × 18 cm)
+  var off = document.createElement('canvas'); off.width = GW; off.height = GH;
+  var octx = off.getContext('2d'), img = octx.createImageData(GW, GH);
+  function rippleField() {
+    var k = 2 * Math.PI / S.lam, w = 2 * Math.PI * 6 / S.lam, t = S.rt, data = img.data;
+    var bx = 10, src = [];
+    if (S.rmode === 'one') src = [[4, 9]];
+    if (S.rmode === 'two') src = [[4, 9 - S.sep / 2], [4, 9 + S.sep / 2]];
+    var gapPts = [];
+    if (S.rmode === 'gap') { var m = Math.max(3, Math.round(S.gap * 3)); for (var q = 0; q < m; q++) gapPts.push(9 - S.gap / 2 + (q + 0.5) * S.gap / m); }
+    var th1 = 35 * Math.PI / 180, lam2 = S.lam * 0.6, k2 = 2 * Math.PI / lam2, th2 = Math.asin(Math.sin(th1) * 0.6), x0 = 15;
+    for (var j = 0; j < GH; j++) for (var i = 0; i < GW; i++) {
+      var x = i / CM, yy = j / CM, v = 0;
+      if (S.rmode === 'gap') {
+        if (x < bx) v = Math.cos(k * x - w * t);
+        else if (x < bx + 0.4) v = Math.abs(yy - 9) < S.gap / 2 ? Math.cos(k * x - w * t) : 0;
+        else { for (var g = 0; g < gapPts.length; g++) { var r = Math.hypot(x - bx, yy - gapPts[g]); v += Math.cos(k * (r + bx) - w * t) / Math.sqrt(r + 0.6); } v *= 1.6 / gapPts.length * Math.sqrt(Math.min(gapPts.length, 6)); }
+      } else if (S.rmode === 'refr') {
+        if (x < x0) v = Math.cos(k * (x * Math.cos(th1) + yy * Math.sin(th1)) - w * t);
+        else v = Math.cos(k * x0 * Math.cos(th1) + k2 * ((x - x0) * Math.cos(th2)) + k * yy * Math.sin(th1) - w * t);
+      } else {
+        for (var s = 0; s < src.length; s++) { var r2 = Math.hypot(x - src[s][0], yy - src[s][1]); v += Math.cos(k * r2 - w * t) / Math.sqrt(r2 * 0.5 + 0.6); }
+      }
+      var o = (j * GW + i) * 4, b = Math.max(-1.6, Math.min(1.6, v)) / 1.6;
+      data[o] = 20 + 60 * (b + 1); data[o + 1] = 70 + 80 * (b + 1); data[o + 2] = 130 + 62 * (b + 1); data[o + 3] = 255;
+      if (S.rmode === 'gap' && x >= bx && x < bx + 0.5 && Math.abs(yy - 9) >= S.gap / 2) { data[o] = 148; data[o + 1] = 163; data[o + 2] = 184; }
+      if (S.rmode === 'refr' && x >= x0) { data[o] = data[o] * 0.8; data[o + 1] = data[o + 1] * 0.9; }
+    }
+    octx.putImageData(img, 0, 0);
+  }
+
+  var loop = SK.loop(function (dt) {
+    if (S.tab === 'string') stepString(dt);
+    else if (S.tab === 'ripple') {
+      S.rt += dt;
+      if (S.rmode === 'gap' && S.gap <= S.lam * 1.2) { S.held += dt; if (S.held > 3 && missions) missions.complete('diffract', 100, stage); } else S.held = 0;
+    } else S.phase += dt;
+  }, draw, { dt: 1 / 240 });
+
+  // ---------- Controls ----------
+  var tabs = SK.tabs([{ value: 'string', label: 'Wave on a string' }, { value: 'ripple', label: 'Ripple tank' }, { value: 'sound', label: 'Sound' }], 'string', function (t) { setTab(t); });
+  function sel(id, label, opts, value, onChange) {
+    var s = el('select', { id: id });
+    opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: o[0] === value ? '' : null }, o[1])); });
+    s.addEventListener('change', function () { onChange(s.value); });
+    return el('span', { class: 'wa-pick' }, el('label', { for: id }, label), s);
+  }
+  function changed() { S.sinceChange = 0; }
+  var sF = SK.slider({ label: 'Frequency', min: 0.2, max: 3, step: 0.05, value: S.f, decimals: 2, unit: 'Hz', onInput: function (v) { S.f = v; changed(); } });
+  var sA = SK.slider({ label: 'Amplitude', min: 1, max: 10, step: 0.5, value: S.A, decimals: 1, unit: 'cm', onInput: function (v) { S.A = v; changed(); } });
+  var sD = SK.slider({ label: 'Damping', min: 0, max: 1, step: 0.05, value: S.damp, decimals: 2, format: function (v) { return +v === 0 ? 'none' : (+v).toFixed(2); }, onInput: function (v) { S.damp = v; changed(); } });
+  var sSp = SK.slider({ label: 'Slow motion', min: 0.25, max: 1, step: 0.25, value: 1, decimals: 2, format: function (v) { return +v === 1 ? 'normal' : '×' + v; }, onInput: function (v) { loop.speed = v; } });
+  var watchBtn = SK.button('⏱ Start timer', function () { S.watchOn = !S.watchOn; watchBtn.textContent = S.watchOn ? '⏱ Stop timer' : '⏱ Start timer'; }, '');
+  var sLam = SK.slider({ label: 'Wavelength', min: 1, max: 4, step: 0.25, value: S.lam, decimals: 2, unit: 'cm', onInput: function (v) { S.lam = v; } });
+  var sGap = SK.slider({ label: 'Gap width', min: 1, max: 12, step: 0.5, value: S.gap, decimals: 1, unit: 'cm', onInput: function (v) { S.gap = v; } });
+  var sSep = SK.slider({ label: 'Source separation', min: 2, max: 10, step: 0.5, value: S.sep, decimals: 1, unit: 'cm', onInput: function (v) { S.sep = v; } });
+  var sSF = SK.slider({ label: 'Frequency', min: 100, max: 1000, step: 1, value: S.sf, decimals: 0, unit: 'Hz', onInput: function (v) { S.sf = v; if (S.play) SK.sound.hum(v, S.samp); } });
+  var sSA = SK.slider({ label: 'Loudness (amplitude)', min: 0.1, max: 1, step: 0.05, value: S.samp, decimals: 2, format: function (v) { return Math.round(v * 100) + '%'; }, onInput: function (v) { S.samp = v; if (S.play) SK.sound.hum(S.sf, v); } });
+  var playBtn = SK.button('🔈 Play my sound', function () {
+    S.play = !S.play; playBtn.textContent = S.play ? '🔇 Stop my sound' : '🔈 Play my sound'; playBtn.classList.toggle('on', S.play);
+    if (S.play) { if (!SK.sound.on) SK.toast('Turn the sound on first (🔊 at the top)'); SK.sound.hum(S.sf, S.samp); } else SK.sound.hum(null);
+  }, '');
+
+  function setTab(t) {
+    if (S.play) { S.play = false; SK.sound.hum(null); playBtn.textContent = '🔈 Play my sound'; playBtn.classList.remove('on'); }
+    S.tab = t; tabs.set(t); var rows = [];
+    if (t === 'string') {
+      help.textContent = 'The oscillator on the left shakes the end of the string up and down. The wave carries energy along the string, but each bit of string only moves up and down (a transverse wave). Use the ruler (in cm) and the timer.';
+      rows.push(el('div', { class: 'sk-row' }, sF, sA));
+      rows.push(el('div', { class: 'sk-row' },
+        sel('wa-mode', 'Source', [['osc', 'Oscillate'], ['pulse', 'Single pulse']], S.mode, function (v) { S.mode = v; changed(); }),
+        sel('wa-tension', 'Tension', [['low', 'Low'], ['high', 'High'], ['x', 'Mystery']], S.tension, function (v) { S.tension = v; resetString(); }),
+        sel('wa-end', 'Far end', [['fixed', 'Fixed'], ['loose', 'Loose'], ['none', 'No end']], S.end, function (v) { S.end = v; changed(); }), sD));
+      rows.push(el('div', { class: 'sk-row' }, SK.button('〰 Send a pulse', function () { S.mode = 'pulse'; document.getElementById('wa-mode').value = 'pulse'; S.pulseT = S.t; }, ''),
+        watchBtn, SK.button('↺ Reset timer', function () { S.watch = 0; }, ''), SK.button('↺ Flatten string', resetString, ''), sSp));
+      if (missions) missions.setActive('speed');
+    } else if (t === 'ripple') {
+      help.textContent = 'A ripple tank seen from above: bright lines are crests. Waves spread out (diffract) as they pass through a gap, most when the gap is about one wavelength wide. Waves slow down in shallow water, so the wavelength gets shorter and the waves change direction (refraction).';
+      var modeSel = sel('wa-rmode', 'Show', [['gap', 'Waves through a gap'], ['one', 'One dipper'], ['two', 'Two dippers (interference)'], ['refr', 'Into shallow water (refraction)']], S.rmode, function (v) { S.rmode = v; setTab('ripple'); });
+      rows.push(el('div', { class: 'sk-row' }, modeSel, sLam));
+      if (S.rmode === 'gap') rows.push(el('div', { class: 'sk-row' }, sGap));
+      if (S.rmode === 'two') rows.push(el('div', { class: 'sk-row' }, sSep));
+      if (missions) missions.setActive('diffract');
+    } else {
+      help.textContent = 'The loudspeaker cone pushes and pulls on the air, making compressions (particles close together) and rarefactions (far apart) that travel out at about 340 m/s: a longitudinal wave. Higher frequency → higher pitch and shorter wavelength. Bigger amplitude → louder.';
+      rows.push(el('div', { class: 'sk-row' }, sSF, sSA));
+      rows.push(el('div', { class: 'sk-row' }, playBtn,
+        SK.button('🎵 Play the mystery note', function () { if (!SK.sound.on) SK.toast('Turn the sound on first (🔊 at the top)'); var was = S.play; if (was) SK.sound.hum(null); SK.sound.tone(MYST_F, 1.2, 'sine', 0.25); if (was) setTimeout(function () { if (S.play) SK.sound.hum(S.sf, S.samp); }, 1300); }, ''),
+        SK.button('✔ Check my match', function () {
+          var e = (S.sf - MYST_F) / MYST_F;
+          if (Math.abs(e) <= 0.025) { if (missions) missions.complete('pitch', 100, stage); }
+          else { SK.sound.buzz(); SK.toast(e < 0 ? 'Not yet: the mystery note is higher' : 'Not yet: the mystery note is lower'); }
+        }, '')));
+      if (missions) missions.setActive('pitch');
+    }
+    controls.replaceChildren.apply(controls, rows);
+    loop.start();
+  }
+  function resetString() { y.fill(0); y0.fill(0); yn.fill(0); S.t = 0; changed(); }
+
+  // ---------- Drawing ----------
+  function draw() {
+    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
+    ctx.clearRect(0, 0, w, h);
+    if (S.tab === 'string') drawString(ctx, w, h, ink, dim);
+    else if (S.tab === 'ripple') drawRipple(ctx, w, h, ink, dim);
+    else drawSound(ctx, w, h, ink, dim);
+    meterDraw();
+  }
+  function drawString(ctx, w, h, ink, dim) {
+    var l = 60, r = w - 40, mid = h * 0.45, sx = (r - l) / L, sy = Math.min(9, (h * 0.45 - 20) / 12);   // px per cm
+    // Reference line, ruler
+    ctx.strokeStyle = SK.color('--line'); ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(l, mid); ctx.lineTo(r, mid); ctx.stroke(); ctx.setLineDash([]);
+    var ry = h - 46;
+    ctx.fillStyle = 'rgba(250,204,21,.16)'; ctx.fillRect(l, ry, r - l, 26);
+    ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (var cm = 0; cm <= 200; cm += 2) { var x = l + cm / 100 * sx, len = cm % 20 === 0 ? 12 : cm % 10 === 0 ? 8 : 4; ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x, ry + len); ctx.stroke(); if (cm % 20 === 0) ctx.fillText(String(cm), x, ry + 13); }
+    ctx.textAlign = 'right'; ctx.fillText('cm', l - 6, ry + 4);
+    // Vertical scale (cm)
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (var v = -10; v <= 10; v += 5) { var yy = mid - v * sy; ctx.fillRect(l - 14, yy, 6, 1); ctx.fillText(String(v), l - 18, yy); }
+    // Oscillator and the far end
+    ctx.fillStyle = '#475569'; ctx.fillRect(4, mid - 40, 40, 80); ctx.fillStyle = '#94a3b8'; ctx.fillRect(40, mid - y[0] * 100 * sy - 5, l - 40, 10);
+    if (S.end === 'fixed') { ctx.fillStyle = dim; ctx.fillRect(r, mid - 50, 10, 100); }
+    else if (S.end === 'loose') { ctx.strokeStyle = dim; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(r + 6, mid - 60); ctx.lineTo(r + 6, mid + 60); ctx.stroke(); ctx.strokeStyle = SK.color('--c3'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r + 6, mid - y[NS] * 100 * sy, 7, 0, 7); ctx.stroke(); }
+    else { ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('…', r + 4, mid); }
+    // The string, as beads
+    ctx.strokeStyle = SK.color('--c1'); ctx.lineWidth = 2; ctx.beginPath();
+    for (var i = 0; i <= NS; i++) { var px = l + i * DX * sx, py = mid - y[i] * 100 * sy; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.stroke();
+    for (i = 0; i <= NS; i += 4) { ctx.fillStyle = i % 20 === 0 ? SK.color('--c2') : SK.color('--c1'); ctx.beginPath(); ctx.arc(l + i * DX * sx, mid - y[i] * 100 * sy, i % 20 === 0 ? 4.5 : 3, 0, 7); ctx.fill(); }
+  }
+  function drawRipple(ctx, w, h, ink, dim) {
+    rippleField();
+    var sc = Math.min((w - 20) / GW, (h - 30) / GH), dw = GW * sc, dh = GH * sc, ox = (w - dw) / 2, oy = 6;
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(off, ox, oy, dw, dh);
+    ctx.strokeStyle = dim; ctx.lineWidth = 2; ctx.strokeRect(ox, oy, dw, dh);
+    // 1 cm scale bar
+    var cmPx = CM * sc; ctx.fillStyle = ink; ctx.fillRect(ox + 8, oy + dh + 8, cmPx * 5, 3);
+    ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('5 cm', ox + 12 + cmPx * 5, oy + dh + 3);
+    if (S.rmode === 'refr') { ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('deep', ox + 7 * cmPx, oy + 6); ctx.fillText('shallow', ox + 22 * cmPx, oy + 6); }
+    if (S.rmode === 'one' || S.rmode === 'two') { ctx.fillStyle = '#fbbf24'; (S.rmode === 'one' ? [9] : [9 - S.sep / 2, 9 + S.sep / 2]).forEach(function (yy) { ctx.beginPath(); ctx.arc(ox + 4 * cmPx, oy + yy * cmPx, 4, 0, 7); ctx.fill(); }); }
+  }
+  function drawSound(ctx, w, h, ink, dim) {
+    var top = 20, bh = h * 0.55, mid = top + bh / 2, l = 70, r = w - 20, metres = 2.0, sx = (r - l) / metres;
+    var lam = 340 / S.sf, k = 2 * Math.PI / lam, vis = 1.2 + S.sf / 400;   // slowed-down animation
+    var ph = S.phase * vis * 2 * Math.PI;
+    // Speaker
+    var cone = Math.sin(ph) * 6 * S.samp;
+    ctx.fillStyle = '#334155'; ctx.fillRect(8, mid - 30, 28, 60);
+    ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.moveTo(36, mid - 22); ctx.lineTo(52 + cone, mid - 44); ctx.lineTo(52 + cone, mid + 44); ctx.lineTo(36, mid + 22); ctx.closePath(); ctx.fill();
+    // Air particles: displaced along the direction of travel
+    ctx.fillStyle = SK.color('--c1');
+    for (var j = 0; j < 9; j++) for (var i = 0; i < 70; i++) {
+      var x0 = (i + (j % 2) * 0.5) / 70 * metres, d = Math.sin(k * x0 - ph) * 0.1 * S.samp;
+      ctx.beginPath(); ctx.arc(l + (x0 - d) * sx, top + 8 + j * (bh - 16) / 8, 2.2, 0, 7); ctx.fill();
+    }
+    // Wavelength marker
+    if (lam < metres) {
+      var c0 = ((ph / k) % lam + lam) % lam, xA = l + c0 * sx, xB = xA + lam * sx;
+      if (xB > r) { xA -= lam * sx; xB -= lam * sx; }
+      if (xA >= l) { ctx.strokeStyle = SK.color('--c3'); ctx.fillStyle = SK.color('--c3'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xA, top + bh + 6); ctx.lineTo(xB, top + bh + 6); ctx.stroke(); ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('λ = ' + SK.fmt(lam, 2) + ' m', (xA + xB) / 2, top + bh + 9); }
+    }
+    // Oscilloscope trace (what a microphone records)
+    var oy = top + bh + 30, oh = h - oy - 8;
+    ctx.fillStyle = '#052e16'; ctx.fillRect(l, oy, r - l, oh);
+    ctx.strokeStyle = 'rgba(74,222,128,.25)'; ctx.lineWidth = 1; for (var g = 1; g < 10; g++) { ctx.beginPath(); ctx.moveTo(l + g * (r - l) / 10, oy); ctx.lineTo(l + g * (r - l) / 10, oy + oh); ctx.stroke(); }
+    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.beginPath();
+    var cycles = S.sf / 100;   // time base: 10 ms across the screen
+    for (var q = 0; q <= 300; q++) { var xx = l + q / 300 * (r - l), yy = oy + oh / 2 - Math.sin(q / 300 * cycles * 2 * Math.PI + ph * 0.3) * (oh / 2 - 6) * S.samp; q ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+    ctx.stroke();
+    ctx.fillStyle = dim; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('1 ms / div', l - 4, oy + oh / 2);
+  }
+  function meterDraw() {
+    var parts = [];
+    if (S.tab === 'string') {
+      parts.push(el('span', null, 'frequency ', el('span', { class: 'wa-big' }, SK.fmt(S.f, 2) + ' Hz')));
+      parts.push(el('span', null, 'timer ', el('span', { class: 'wa-big' }, SK.fmt(S.watch, 2) + ' s')));
+      if (S.tension !== 'x') parts.push(el('span', null, 'wave speed ', el('b', null, TENSION[S.tension] + ' m/s')));
+      else parts.push(el('span', { class: 'wa-tag' }, 'Mystery tension: speed unknown'));
+    } else if (S.tab === 'ripple') {
+      parts.push(el('span', null, 'wavelength ', el('span', { class: 'wa-big' }, SK.fmt(S.lam, 2) + ' cm')));
+      if (S.rmode === 'gap') { parts.push(el('span', null, 'gap ', el('span', { class: 'wa-big' }, SK.fmt(S.gap, 1) + ' cm'))); parts.push(el('span', { class: 'wa-tag' }, S.gap <= S.lam * 1.2 ? 'Gap ≈ wavelength: lots of spreading' : S.gap > 3 * S.lam ? 'Wide gap: little spreading' : 'Some spreading')); }
+      if (S.rmode === 'refr') parts.push(el('span', { class: 'wa-tag' }, 'Shallow water: slower, shorter wavelength, bends towards the normal'));
+      if (S.rmode === 'two') parts.push(el('span', { class: 'wa-tag' }, 'Calm lines: crest meets trough and they cancel'));
+    } else {
+      parts.push(el('span', null, 'frequency ', el('span', { class: 'wa-big' }, S.sf + ' Hz')));
+      parts.push(el('span', null, 'wavelength ', el('span', { class: 'wa-big' }, SK.fmt(340 / S.sf, 2) + ' m')));
+      parts.push(el('span', null, 'speed of sound in air ', el('b', null, '340 m/s')));
+    }
+    meters.replaceChildren.apply(meters, parts);
+  }
+
+  SK.host.connect('waves').then(function () {
+    missions = SK.missions(MISSIONS);
+    app.append(
+      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🌊 Waves lab'), tabs, SK.sound.button()),
+      el('div', { class: 'sk-card' }, stage, meters), help, controls, missions.el);
+    var t = SK.host.preset.tab;
+    setTab(t === 'ripple' || t === 'sound' ? t : 'string');
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
+    document.addEventListener('sk-theme', draw);
+    document.addEventListener('visibilitychange', function () { if (document.hidden && S.play) SK.sound.hum(null); });
+  });
+})();
+</script>
+</body>
+</html>

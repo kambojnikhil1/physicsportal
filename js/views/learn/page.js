@@ -4,6 +4,7 @@ import { h, add, errorToast, toast } from '../../ui.js';
 import { paths, loadCourseTree, progressBar, stats, statusIcon, setProgress, KINDS, coverStyle } from '../../course/data.js';
 import { renderContent } from '../../course/content.js';
 import { confetti } from '../../course/widgets.js';
+import { exportMenu } from '../../course/export.js';
 
 export default async function page(root, { params, session }) {
   const P = paths(session);
@@ -141,7 +142,12 @@ export default async function page(root, { params, session }) {
       h('article', { class: 'learn-main' },
         h('div', { class: 'learn-top' },
           h('div', { class: 'crumbs' }, h('a', { href: P.course(c.id) }, c.title), ' › ', chapter?.title || ''),
-          h('div', { class: 'learn-tools' }, menuBtn, outBtn, fsBtn)),
+          h('div', { class: 'learn-tools' }, menuBtn, outBtn, fsBtn, exportMenu(() => ({
+            title: pg.title,
+            crumbs: [c.title, chapter?.title].filter(Boolean).join(' › '),
+            subtitle: [KINDS[pg.kind] ? `${KINDS[pg.kind].icon} ${KINDS[pg.kind].label}` : '', pg.minutes ? `⏱ ${pg.minutes} min` : ''].filter(Boolean).join(' · '),
+            pages: [{ title: pg.title, html: pg.content }],
+          }), { cls: 'ltool' }))),
         h('header', { class: 'page-title' },
           h('span', { class: `kind-chip ${pg.kind}` }, `${KINDS[pg.kind]?.icon || ''} ${KINDS[pg.kind]?.label || ''}`),
           pg.minutes ? h('span', { class: 'muted small' }, `⏱ ${pg.minutes} min`) : null,

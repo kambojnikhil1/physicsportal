@@ -234,7 +234,9 @@ export function enhance(root, bridge) {
     frame.setAttribute('sandbox', 'allow-scripts allow-popups');
     frame.setAttribute('allow', 'fullscreen');
     frame.setAttribute('loading', 'lazy');
-    frame.src = url.href;
+    // Exported (offline) copies carry each simulator inline: js/course/export.js.
+    var inline = window.__ppSims && window.__ppSims[sim];
+    if (inline) { frame.removeAttribute('loading'); frame.srcdoc = inline; } else frame.src = url.href;
     var head = document.createElement('div'); head.className = 'pp-lab-bar';
     var name = document.createElement('span'); name.className = 'pp-lab-name'; name.textContent = '🧪 ' + title;
     var fsBtn = document.createElement('button'); fsBtn.type = 'button'; fsBtn.className = 'pp-lab-fs'; fsBtn.textContent = '⛶ Full screen';
