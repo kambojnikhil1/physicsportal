@@ -1176,7 +1176,7 @@ D['potential-divider'] = (wrap) => {
 
 // 11.1 Rutherford α-scattering: deflection depends on how close the α-particle passes the nucleus.
 D['alpha-scattering'] = (wrap) => {
-  const W = 720; const svg = svgBox(wrap, W, 280);
+  const W = 720; const svg = svgBox(wrap, W, 300);
   const c = controls(wrap);
   const b = slider(c, { label: 'Aim (distance from centre line)', min: 0, max: 100, step: 2, value: num(wrap, 'b', 20), unit: 'units' }, draw);
   const many = toggle(c, 'Fire a whole beam', false, draw);
@@ -1212,6 +1212,83 @@ D['alpha-scattering'] = (wrap) => {
   draw();
 };
 
+
+// 12 Uniform circular motion: velocity tangent, acceleration to the centre.
+D['circular-motion'] = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 300);
+  const c = controls(wrap);
+  const rS = slider(c, { label: 'Radius r', min: 0.5, max: 2, step: 0.1, value: num(wrap, 'r', 1.2), unit: 'm' }, () => {});
+  const wS = slider(c, { label: 'Angular speed ω', min: 0.5, max: 4, step: 0.1, value: num(wrap, 'omega', 1.5), unit: 'rad s⁻¹' }, () => {});
+  const mS = slider(c, { label: 'Mass m', min: 0.1, max: 2, step: 0.1, value: num(wrap, 'm', 0.5), unit: 'kg' }, () => {});
+  const cut = button(c, '✂ Cut the string', () => { cutAt = lastT; });
+  const reset = button(c, '↺ Reset', () => { cutAt = null; });
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const cx = 200; const cy = 150; const k = 68; let cutAt = null; let lastT = 0; let theta = 0; let prev = 0;
+  animate(wrap, (t) => {
+    const dt = Math.min(0.05, t - prev); prev = t; lastT = t;
+    clear(layer);
+    const r = rS.value; const w = wS.value; const m = mS.value; const v = w * r; const a = w * w * r;
+    el('circle', { cx, cy, r: r * k, class: 'pd-line pd-muted', 'stroke-dasharray': '4 5', fill: 'none' }, layer);
+    el('circle', { cx, cy, r: 4, class: 'pd-fill-ink' }, layer);
+    let px; let py; let vx; let vy;
+    if (cutAt === null) {
+      theta += w * dt * 0.6;
+      px = cx + r * k * Math.cos(theta); py = cy - r * k * Math.sin(theta);
+      vx = -Math.sin(theta); vy = -Math.cos(theta);
+      el('line', { x1: cx, y1: cy, x2: px, y2: py, class: 'pd-line pd-ink' }, layer);
+      arrow(svg, layer, px, py, px + (cx - px) * 0.45, py + (cy - py) * 0.45, 'b', { class: 'pd-line pd-b pd-thick' });
+    } else {
+      const th0 = theta; const tt = (t - cutAt) * 0.6; const sx = cx + r * k * Math.cos(th0); const sy = cy - r * k * Math.sin(th0);
+      vx = -Math.sin(th0); vy = -Math.cos(th0);
+      px = sx + vx * v * k * tt; py = sy + vy * v * k * tt;
+      el('line', { x1: sx, y1: sy, x2: px, y2: py, class: 'pd-line pd-c', 'stroke-dasharray': '3 4' }, layer);
+      if (px < -50 || px > W + 50 || py < -50 || py > 350) cutAt = null;
+    }
+    arrow(svg, layer, px, py, px + vx * 30 * Math.min(2, v / 2 + 0.5), py + vy * 30 * Math.min(2, v / 2 + 0.5), 'a', { class: 'pd-line pd-a pd-thick' });
+    el('circle', { cx: px, cy: py, r: 9, class: 'pd-ball' }, layer);
+    el('text', { x: 430, y: 50, class: 'pd-label pd-fill-a' }, layer, `v = ωr = ${fmt(v, 2)} m s⁻¹ (tangent)`);
+    el('text', { x: 430, y: 80, class: 'pd-label pd-fill-b' }, layer, `a = ω²r = v²/r = ${fmt(a, 2)} m s⁻²`);
+    el('text', { x: 430, y: 110, class: 'pd-label' }, layer, `F = mω²r = ${fmt(m * a, 2)} N`);
+    el('text', { x: 430, y: 140, class: 'pd-tick' }, layer, `period T = 2π/ω = ${fmt((2 * Math.PI) / w, 2)} s`);
+    el('text', { x: 430, y: 200, class: 'pd-tick pd-fill-a' }, layer, 'tangent arrow = velocity v');
+    if (cutAt === null) el('text', { x: 430, y: 222, class: 'pd-tick pd-fill-b' }, layer, 'inward arrow = acceleration a and force F');
+    if (cutAt !== null) el('text', { x: 430, y: 250, class: 'pd-label pd-fill-c' }, layer, 'no centripetal force: it moves off along the tangent');
+  });
+  out([['velocity', 'always along the tangent', 'a'], ['acceleration and resultant force', 'always towards the centre', 'b']]);
+  note(wrap, 'Constant speed but changing direction, so the velocity changes and there is an acceleration towards the centre. Cut the string: with no centripetal force, the object carries on in a straight line along the tangent (Newton\'s first law). Animation slowed down.');
+};
+
+// 13 Gravitational field strength and potential around a planet.
+D['grav-field'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 270);
+  const c = controls(wrap);
+  const rS = slider(c, { label: 'Distance from centre r', min: 1, max: 6, step: 0.1, value: num(wrap, 'r', 2), unit: 'R' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const g0 = 9.81; const R = 6.37e6; const GM = g0 * R * R;
+  function draw() {
+    clear(layer);
+    const r = rS.value;
+    // field picture
+    const cx = 110; const cy = 135; const pr = 34;
+    for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; arrow(svg, layer, cx + 110 * Math.cos(a), cy + 110 * Math.sin(a), cx + (pr + 4) * Math.cos(a), cy + (pr + 4) * Math.sin(a), 'muted', { class: 'pd-line pd-muted' }); }
+    el('circle', { cx, cy, r: pr, class: 'pd-body2' }, layer);
+    el('text', { x: cx, y: cy + 4, class: 'pd-label', 'text-anchor': 'middle' }, layer, 'Earth');
+    const mx = cx + Math.min(r, 3.2) * pr; el('circle', { cx: mx, cy, r: 6, class: 'pd-fill-c' }, layer);
+    const g1 = el('g', { transform: 'translate(250,0)' }, layer); const g2 = el('g', { transform: 'translate(490,0)' }, layer);
+    const A = axes(svgProxy(svg, g1), { xmin: 0, xmax: 6, ymin: 0, ymax: 10.5, xstep: 1, xlabel: 'r / R', ylabel: 'g / N kg⁻¹', w: 180, h: 200, x: 44 });
+    el('path', { d: pathOf((x) => (x < 1 ? g0 * x : g0 / (x * x)), 0, 6, A.X, A.Y, 200), class: 'pd-curve pd-a' }, A.plotG);
+    el('circle', { cx: A.X(r), cy: A.Y(g0 / (r * r)), r: 5, class: 'pd-fill-c' }, A.plotG);
+    const B = axes(svgProxy(svg, g2), { xmin: 0, xmax: 6, ymin: -65, ymax: 0, xstep: 1, ystep: 20, xlabel: 'r / R', ylabel: 'φ / MJ kg⁻¹', w: 180, h: 200, x: 44 });
+    el('path', { d: pathOf((x) => -GM / (Math.max(x, 1) * R) / 1e6, 1, 6, B.X, B.Y, 200), class: 'pd-curve pd-b' }, B.plotG);
+    el('circle', { cx: B.X(r), cy: B.Y(-GM / (r * R) / 1e6), r: 5, class: 'pd-fill-c' }, B.plotG);
+    out([['g = GM/r²', `${fmt(g0 / (r * r), 2)} N kg⁻¹`, 'a'], ['φ = −GM/r', `${fmt(-GM / (r * R) / 1e6, 1)} MJ kg⁻¹`, 'b'], ['height above surface', `${fmt((r - 1) * 6370, 0)} km`]]);
+  }
+  note(wrap, 'Outside the planet, g falls as 1/r² (double the distance, a quarter of the field). Potential is negative everywhere and rises towards zero at infinity, falling as 1/r. The field strength is minus the gradient of the potential graph.');
+  draw();
+};
+
 // ---------- Public ------------------------------------------------------------
 export const DIAGRAMS = Object.keys(D);
 // Names shown in the composer's "Interactive diagram" list.
@@ -1241,6 +1318,8 @@ export const DIAGRAM_LABELS = {
   'internal-resistance': 'e.m.f. and internal resistance',
   'potential-divider': 'Potential divider (with LDR / thermistor)',
   'alpha-scattering': 'Rutherford α-particle scattering',
+  'circular-motion': 'Uniform circular motion (cut the string)',
+  'grav-field': 'Gravitational field strength and potential',
 };
 
 export function renderDiagrams(root) {
