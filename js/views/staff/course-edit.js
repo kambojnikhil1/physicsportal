@@ -190,6 +190,8 @@ export default async function courseEdit(root, { params, session, query }) {
     const members = batches.length ? await q(sb.from('batch_students').select('batch_id, student:profiles(id, full_name, username)').in('batch_id', batches.map((b) => b.id))) : [];
     const prog = await q(sb.from('page_progress').select('student_id, page_id, status, updated_at').eq('course_id', tree.course.id));
     let quizzes = [];
+    let sims = [];
+    try { sims = await q(sb.from('sim_progress').select('student_id, points').eq('course_id', tree.course.id)); } catch { /* 0008 not run */ }
     try { quizzes = await q(sb.from('topic_quizzes').select('student_id, chapter_id, score, total, points, submitted_at').eq('course_id', tree.course.id).not('submitted_at', 'is', null)); } catch { /* 0006 not run */ }
     const live = tree.pages.filter((p) => p.published && p.chapter.published);
     const liveIds = new Set(live.map((p) => p.id));
@@ -210,6 +212,8 @@ export default async function courseEdit(root, { params, session, query }) {
       for (const x of quizzes.filter((z) => z.student_id === r.id)) if (!best.has(x.chapter_id) || x.points > best.get(x.chapter_id).points) best.set(x.chapter_id, x);
       r.quizPts = [...best.values()].reduce((a, x) => a + x.points, 0);
       r.quizzes = quizzes.filter((z) => z.student_id === r.id).length;
+      const mine = sims.filter((z) => z.student_id === r.id);
+      r.sims = mine.length; r.simPts = mine.reduce((t, z) => t + (z.points || 0), 0);
       for (const x of best.values()) if (!r.last || x.submitted_at > r.last) r.last = x.submitted_at;
     }
     const list = [...rows.values()].sort((a, b) => b.done - a.done || String(a.full_name).localeCompare(b.full_name));
@@ -221,6 +225,7 @@ export default async function courseEdit(root, { params, session, query }) {
         { label: 'Progress', render: (r) => h('div', { style: { minWidth: '160px' } }, progressBar(live.length ? Math.round((r.done / live.length) * 100) : 0)) },
         { label: 'Pages done', render: (r) => `${r.done} / ${live.length}` },
         { label: 'Quiz points', render: (r) => (r.quizzes ? `⭐ ${r.quizPts} (${r.quizzes} quiz${r.quizzes === 1 ? '' : 'zes'})` : '—') },
+        { label: 'Sim missions', render: (r) => (r.sims ? `🚀 ${r.sims} (${r.simPts} pts)` : '—') },
         { label: 'Last active', render: (r) => (r.last ? fmtDate(r.last) : '—') },
       ], list, { empty: 'No students in these classes yet.' }));
   }

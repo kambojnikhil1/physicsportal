@@ -116,6 +116,14 @@ function zoomable(root) {
   });
 }
 
+// ---------- Built-in simulators: mission progress (migration 0008) --------
+async function simDone(pageId, sim, mission, score) {
+  return rpc('record_sim_mission', { p_sim: String(sim), p_mission: String(mission), p_score: Math.round(Number(score) || 100), p_page: pageId || null });
+}
+async function simProgress(sim) {
+  try { return (await rpc('my_sim_missions', { p_sim: String(sim) })) || []; } catch { return []; }
+}
+
 // ---------- Sandboxed frame ------------------------------------------------
 const frames = new Map(); // contentWindow -> handler
 window.addEventListener('message', (e) => {
@@ -134,7 +142,7 @@ function frameRuntime() {
     if (e.source !== parent || !e.data || !e.data.pp) return;
     var d = e.data;
     if (d.pp === 'reply' && calls[d.id]) { (d.error ? calls[d.id].reject(new Error(d.error)) : calls[d.id].resolve(d.result)); delete calls[d.id]; }
-    if (d.pp === 'vars') { var st = document.getElementById('pp-vars'); if (st) st.textContent = d.css; }
+    if (d.pp === 'vars') { var st = document.getElementById('pp-vars'); if (st) st.textContent = d.css; document.dispatchEvent(new Event('themechange')); }
   });
   function height() { send({ pp: 'height', h: Math.ceil(Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)) }); }
   window.addEventListener('load', height);
@@ -170,7 +178,10 @@ function frameRuntime() {
   if (window.renderMathInElement) {
     try { renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }, { left: '$', right: '$', display: false }], throwOnError: false }); } catch (e) { /* ignore */ }
   }
-  enhance(document.body, { vote: function (k, c) { return call('vote', [k, c]); }, results: function (k) { return call('results', [k]); } });
+  enhance(document.body, {
+    vote: function (k, c) { return call('vote', [k, c]); }, results: function (k) { return call('results', [k]); },
+    simDone: function (sim, m, score) { return call('simDone', [sim, m, score]); }, simProgress: function (sim) { return call('simProgress', [sim]); },
+  });
   height();
 }
 
@@ -212,10 +223,13 @@ function sandboxFrame(html, { pageId, preview, style }) {
     else if (d.pp === 'scroll') window.scrollTo({ top: iframe.getBoundingClientRect().top + window.scrollY + d.y - 80, behavior: 'smooth' });
     else if (d.pp === 'call') {
       try {
-        if (!pageId || preview) throw new Error('Preview: votes are not saved');
-        const [k, c] = d.args || [];
+        if (d.fn === 'simProgress' && (!pageId || preview)) { reply(d.id, []); return; }
+        if (!pageId || preview) throw new Error(d.fn === 'simDone' ? 'Preview: progress is not saved' : 'Preview: votes are not saved');
+        const [k, c, x] = d.args || [];
         if (d.fn === 'vote') reply(d.id, await rpc('poll_vote', { p_page: pageId, p_key: String(k), p_choice: Number(c) }));
         else if (d.fn === 'results') reply(d.id, await rpc('poll_results', { p_page: pageId, p_key: String(k) }));
+        else if (d.fn === 'simDone') reply(d.id, await simDone(pageId, k, c, x));
+        else if (d.fn === 'simProgress') reply(d.id, await simProgress(k));
         else throw new Error('Unknown call');
       } catch (e) { reply(d.id, null, e.message || String(e)); }
     }
@@ -251,6 +265,8 @@ export function renderContent(html, opts = {}) {
   const bridge = opts.pageId && !opts.preview ? {
     vote: (k, c) => rpc('poll_vote', { p_page: opts.pageId, p_key: String(k), p_choice: Number(c) }),
     results: (k) => rpc('poll_results', { p_page: opts.pageId, p_key: String(k) }),
+    simDone: (sim, m, score) => simDone(opts.pageId, sim, m, score),
+    simProgress: (sim) => simProgress(sim),
   } : null;
   // Links between imported pages use the student address; staff previews use theirs.
   if (location.hash.startsWith('#/staff')) {

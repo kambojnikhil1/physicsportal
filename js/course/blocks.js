@@ -82,6 +82,13 @@ export function embed(url, { kind = 'sim', ratio = '' , label = '' } = {}) {
   return `<div class="${cls}"><iframe src="${esc(src)}" allowfullscreen loading="lazy"></iframe></div>${label ? `<p class="pp-embed-label">${esc(label)}</p>` : ''}<p><br></p>`;
 }
 
+// A built-in portal simulator (sims/<id>.html); content.js/widgets.js turn it into a live frame.
+export function lab(sim, { preset = {}, missions = [] } = {}) {
+  const p = Object.keys(preset).length ? ` data-preset="${esc(JSON.stringify(preset))}"` : '';
+  const m = missions.length ? ` data-missions="${esc(missions.join(','))}"` : '';
+  return `<div class="pp-lab" data-sim="${esc(sim.id)}" data-title="${esc(sim.title)}"${p}${m}><p>${esc(sim.icon)} ${esc(sim.title)}<small>Interactive simulator · opens here for students</small></p></div><p><br></p>`;
+}
+
 export const keyTerm = (t = 'key term') => `<span class="pp-key">${esc(t)}</span>&nbsp;`;
 
 // ---------- Page templates --------------------------------------------------
