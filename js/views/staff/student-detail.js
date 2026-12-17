@@ -1,4 +1,4 @@
-import { sb, q } from '../../supa.js';
+import { sb, q, PROFILE_COLS, addEmails } from '../../supa.js';
 import {
   h, clear, card, pageHead, table, fmtDate, scoreText, statusBadge, requestKindLabel, toast, errorToast,
   levelLabel, confirmBox, stat, pct, add } from '../../ui.js';
@@ -7,7 +7,7 @@ import { activityText } from '../student/activity.js';
 export default async function studentDetail(root, { params, session }) {
   const id = params.id;
   const [p, links, attempts, comments, reqs, activity] = await Promise.all([
-    q(sb.from('profiles').select('*').eq('id', id).maybeSingle()),
+    q(sb.from('profiles').select(PROFILE_COLS).eq('id', id).maybeSingle()).then(addEmails),
     q(sb.from('batch_students').select('batch:batches(id, name, level, academic_year)').eq('student_id', id)),
     q(sb.from('attempts').select('id, status, score, max_score, attempt_no, started_at, submitted_at, test:tests(title)').eq('student_id', id).order('started_at', { ascending: false })),
     q(sb.from('comments').select('id, body, created_at, visible_to_student, attempt_id, author_id, author:profiles!comments_author_id_fkey(full_name)').eq('student_id', id).order('created_at', { ascending: false })),

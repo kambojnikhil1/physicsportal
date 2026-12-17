@@ -1,4 +1,4 @@
-import { sb, q, adminUsers } from '../../supa.js';
+import { sb, q, adminUsers, PROFILE_COLS, addEmails } from '../../supa.js';
 import {
   h, clear, card, pageHead, table, modal, field, select, formData, toast, errorToast, confirmBox,
   badge, randomPassword, parseCSV, toCSV, downloadText, debounce, levelLabel, add } from '../../ui.js';
@@ -17,7 +17,7 @@ export default async function users(root, { session }) {
 
   async function load() {
     [people, batches, links.students, links.teachers] = await Promise.all([
-      q(sb.from('profiles').select('*').order('role').order('full_name')),
+      q(sb.from('profiles').select(PROFILE_COLS).order('role').order('full_name')).then(addEmails),
       q(sb.from('batches').select('*').order('archived').order('name')),
       q(sb.from('batch_students').select('batch_id, student_id')),
       q(sb.from('batch_teachers').select('batch_id, teacher_id')),
