@@ -49,6 +49,7 @@ const routes = [
   { path: '/staff/sims/:id', view: () => import('./views/sims.js'), roles: STAFF },
   { path: '/staff/practice', view: () => import('./views/practice.js'), roles: STAFF },
   { path: '/staff/signups', view: () => import('./views/staff/signups.js'), roles: STAFF },
+  { path: '/worksheet', view: () => import('./views/worksheet.js'), roles: ['admin', 'teacher', 'student'] },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
@@ -74,13 +75,13 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Worksheets'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
-    ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
+    ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Worksheets'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
   ],
   student: [
     ['#/me', 'Home'], ['#/me/practice', 'Practice'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
@@ -154,8 +155,11 @@ function highlightNav(path) {
 let renderToken = 0;
 // Logged out: the site root shows the public homepage. Any portal link
 // (#/login, or a bookmarked #/me/...) shows the login card instead.
+// Free pages anyone can open without an account: simulators, practice, worksheets.
+const PUBLIC = /^#\/(sims|practice|worksheet)(\/|\?|$)/;
 function showPublic(message) {
   const hash = location.hash;
+  if (!message && PUBLIC.test(hash)) { import('./views/public.js').then((m) => m.renderPublic(app, hash)).catch(errorToast); return; }
   if (!message && hash.split('?')[0] === '#/signup') import('./views/signup.js').then((m) => m.renderSignup(app));
   else if (message || (hash.startsWith('#/') && hash !== '#/')) renderLogin(app, message);
   else renderLanding(app);
@@ -164,10 +168,14 @@ function showPublic(message) {
 async function router() {
   if (!session.profile) { if (!session.user && configured) showPublic(); return; }
   const path = (location.hash.slice(1) || '').split('?')[0] || home().slice(1);
+  // Public links (#/sims, #/practice) open the logged-in version.
+  const pub = path.match(/^\/(sims|practice)(\/.*)?$/);
+  if (pub) { location.replace(`${session.profile.role === 'student' ? '#/me' : '#/staff'}/${pub[1]}${pub[1] === 'sims' ? pub[2] || '' : ''}`); return; }
   const m = match(path);
   if (!m || !m.route.roles.includes(session.profile.role)
       || (isGeneralStudent() && BW_ONLY_ROUTES.test(path))) { location.replace(home()); return; }
   if (!document.getElementById('main')) shell();
+  document.querySelectorAll('.modal-back').forEach((m) => m.remove());  // a dialog never outlives its page
   highlightNav(path);
   const main = document.getElementById('main');
   const token = ++renderToken;

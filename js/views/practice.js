@@ -406,7 +406,7 @@ export default async function practice(root, { session, query }) {
   else if (chQ) run({ ...st });
 }
 
-function schemeView(scheme, qq) {
+export function schemeView(scheme, qq) {
   const wrap = h('div', { class: 'px-scheme' }, h('div', { class: 'px-scheme-head' }, '📋 Mark scheme'));
   const rows = Array.isArray(scheme?.mark_scheme) ? scheme.mark_scheme : [];
   if (rows.length) {
@@ -417,14 +417,14 @@ function schemeView(scheme, qq) {
   return wrap;
 }
 
-function ring(p, label) {
+export function ring(p, label) {
   const r = 34; const c = 2 * Math.PI * r;
   const el = h('div', { class: 'wt-ring', html: `<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="${r}" class="trk"/><circle cx="40" cy="40" r="${r}" class="fil" stroke-dasharray="${c}" stroke-dashoffset="${c}"/></svg><span>${label}</span>` });
   requestAnimationFrame(() => setTimeout(() => { const f = el.querySelector('.fil'); if (f) f.style.strokeDashoffset = String(c * (1 - p / 100)); }, 60));
   return el;
 }
 
-function cheer(el, e) {
+export function cheer(el, e) {
   import('../course/widgets.js').then((m) => {
     if (e?.clientX) { m.confetti(e.clientX, e.clientY); return; }
     const rc = (el || document.body).getBoundingClientRect();

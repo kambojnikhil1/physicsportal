@@ -5,6 +5,7 @@ import { sb } from '../supa.js';
 import { h, clear, toast, errorToast } from '../ui.js';
 import { PORTAL_NAME, TURNSTILE_SITE_KEY } from '../config.js';
 import { toggleButton, current as themePrefs } from '../theme.js';
+import { SIMS } from '../../sims/catalog.js';
 
 // ---------- Editable content -------------------------------------------
 // Change the words here; the layout picks them up automatically.
@@ -53,7 +54,7 @@ const PUZZLES = [
 ];
 
 const STEPS = [
-  ['🔑', 'Get your login', 'Your teacher gives you a username (or email) and password. There is no sign-up page.'],
+  ['🔑', 'Get your login', 'Your teacher gives you a username (or email) and password, or you sign up free and join a class with its code.'],
   ['🧭', 'Log in and look around', 'Your home page shows the tests set for your class, what is due and how you are doing.'],
   ['📚', 'Learn from the notes', 'Open your class\'s chapters to read notes, watch videos and play with simulations.'],
   ['📝', 'Take tests and practice', 'Multiple choice answers are marked instantly. Written answers are marked by your teacher.'],
@@ -63,7 +64,8 @@ const STEPS = [
 
 const FAQ = [
   ['I forgot my password. What do I do?', 'Ask your teacher to reset it. For your safety, passwords can only be reset by staff.'],
-  ['I don\'t have an account yet.', `Send a message on Telegram or Viber to ${PHONE} with your name and class, and you will be set up.`],
+  ['I don\'t have an account yet.', `You can use the simulators and practice questions without one. For your own account, press Sign up, or send a message on Telegram or Viber to ${PHONE} with your name and class.`],
+  ['Can I use the portal without an account?', 'Yes. Every simulator and the past paper practice are free to use with no sign-up. Nothing is saved, so your score is gone when you close the tab. Log in to keep scores, streaks and mission points.'],
   ['Who can see my marks?', 'Only you and your teachers. Other students can never see your results.'],
   ['Can I use the portal on my phone?', 'Yes. It works in any modern browser on phones, tablets and computers. Nothing to install.'],
   ['I think a question was marked wrong.', 'Open the attempt and raise a request (Score review). Your teacher will look at it and reply.'],
@@ -218,9 +220,23 @@ function page({ session, embedded }) {
       h('div', { class: 'hp-row' },
         h('a', { class: 'btn', href: portalHome }, ctaLabel),
         !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup' }, 'Sign up free') : null,
-        h('a', { class: 'btn ghost', href: '#hp-what', 'data-scroll': '' }, 'Start exploring ↓'))),
+        h('a', { class: 'btn ghost', href: '#hp-free', 'data-scroll': '' }, 'Try it free ↓'))),
     h('div', { class: 'hp-hero-art' }, atom(),
       ['F = ma', 'E = mc²', 'v = fλ', 'V = IR'].map((f, n) => h('span', { class: `hp-float f${n}` }, f))));
+
+  const free = section('free', '00 · Free for everyone', 'Jump straight in, no account needed',
+    h('p', { class: 'hp-lead' }, 'Play with the simulators and practise real past paper questions right now. Nothing is saved until you log in.'),
+    h('div', { class: 'hp-free' },
+      h('a', { class: 'hp-card hp-free-card', href: '#/sims' },
+        h('div', { class: 'hp-free-icon' }, '🧪'), h('h3', 'Simulators'),
+        h('p', `${SIMS.length} interactive labs and games: motion graphs, circuits, optics, waves, orbits and more. Each has missions to try.`),
+        h('div', { class: 'hp-free-tags' }, SIMS.slice(0, 6).map((x) => h('span', `${x.icon} ${x.title}`))),
+        h('span', { class: 'hp-free-go' }, 'Open the simulators →')),
+      h('a', { class: 'hp-card hp-free-card', href: '#/practice' },
+        h('div', { class: 'hp-free-icon' }, '🎯'), h('h3', 'Practice'),
+        h('p', 'Past paper questions by topic or by year. Multiple choice answers are checked instantly; written questions show the mark scheme.'),
+        h('div', { class: 'hp-free-tags' }, ['By topic', 'By year & paper', 'Easy · Medium · Hard', 'Mark schemes'].map((t) => h('span', t))),
+        h('span', { class: 'hp-free-go' }, 'Start practising →'))));
 
   const what = section('what', '01 · The big idea', 'What is physics?',
     h('p', { class: 'hp-lead' }, 'Physics is the study of matter, energy and how they interact, from the smallest particles to the whole Universe. Physicists ask “why?” and “how much?”, then test their answers with experiments and maths.'),
@@ -268,9 +284,11 @@ function page({ session, embedded }) {
 
   const footer = h('footer', { class: 'hp-footer' },
     h('span', h('span', { class: 'logo' }, '⚛'), ` ${PORTAL_NAME}`),
+    h('span', { class: 'pub-footer-links' }, h('a', { href: '#/sims' }, 'Simulators'), h('a', { href: '#/practice' }, 'Practice'),
+      h('a', { href: '#/worksheet', class: 'muted' }, 'Worksheet generator (for teachers)')),
     h('span', { class: 'muted' }, `Made with curiosity by ${TEACHER.name}`));
 
-  const body = h('div', { class: `hp ${embedded ? 'embedded' : ''}` }, hero, what, about, curious, how, faq, feedback, contact, footer);
+  const body = h('div', { class: `hp ${embedded ? 'embedded' : ''}` }, hero, free, what, about, curious, how, faq, feedback, contact, footer);
 
   // In-page links scroll smoothly instead of changing the route.
   body.addEventListener('click', (e) => {
@@ -291,8 +309,9 @@ function page({ session, embedded }) {
 
 // Logged-out landing page with its own top bar.
 export function renderLanding(root) {
-  const links = [['what', 'Physics'], ['about', 'About'], ['how', 'How it works'], ['faq', 'FAQ'], ['contact', 'Contact']];
-  const nav = h('nav', { class: 'hp-nav' }, links.map(([id, label]) => h('a', { href: `#hp-${id}` }, label)));
+  const links = [['about', 'About'], ['how', 'How it works'], ['faq', 'FAQ'], ['contact', 'Contact']];
+  const nav = h('nav', { class: 'hp-nav' }, h('a', { href: '#/sims', class: 'hp-nav-free' }, '🧪 Simulators'), h('a', { href: '#/practice', class: 'hp-nav-free' }, '🎯 Practice'),
+    links.map(([id, label]) => h('a', { href: `#hp-${id}` }, label)));
   const bar = h('header', { class: 'hp-topbar' },
     h('a', { class: 'brand', href: '#/' }, h('span', { class: 'logo' }, '⚛'), PORTAL_NAME),
     nav,

@@ -279,7 +279,7 @@ export function enhance(root, bridge) {
         var done = bridge && bridge.simProgress ? bridge.simProgress(sim).catch(function () { return []; }) : Promise.resolve([]);
         done.then(function (list) {
           var snd = null; try { snd = localStorage.getItem('pp-sim-sound'); } catch (e) { /* sandboxed page */ }
-          send({ ppsim: 'init', preset: preset, missions: missions, done: list || [], saving: !!(bridge && bridge.simDone), theme: theme(), sound: snd === null ? undefined : snd === '1' });
+          send({ ppsim: 'init', preset: preset, missions: missions, done: list || [], saving: !!(bridge && bridge.simDone && !bridge.guest), guest: !!(bridge && bridge.guest), theme: theme(), sound: snd === null ? undefined : snd === '1' });
         });
       } else if (d.ppsim === 'pref') {
         try { localStorage.setItem('pp-sim-sound', d.sound ? '1' : '0'); } catch (e) { /* sandboxed page */ }
