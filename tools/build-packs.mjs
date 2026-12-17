@@ -32,7 +32,9 @@ for (const dir of readdirSync(src).sort()) {
       const info = JSON.parse(m[1]);
       const html = raw.slice(m[0].length).replace(/>\s*\n\s*</g, '><').replace(/\n\s+/g, '\n').trim();
       if (/<script\b|<style\b|\son[a-z]+\s*=/i.test(html)) throw new Error(`${dir}/${ch.dir}/${f}: no scripts, <style> or on…= attributes (pages must stay "standard")`);
-      const page = { title: info.title, kind: info.kind || 'notes', minutes: info.minutes || null, html };
+      // Mark each page with its pack and version, so the importer can tell what is already in the portal.
+      const marked = html.replace(/^<([a-z][a-z0-9]*)/i, `<$1 data-pack="${meta.id}@${meta.version || 1}"`);
+      const page = { title: info.title, kind: info.kind || 'notes', minutes: info.minutes || null, html: marked };
       if (info.replaces) page.replaces = info.replaces; // patch packs: regex for the page to replace
       if (info.before) page.before = info.before; // patch packs: insert before the first page matching this
       return page;
@@ -47,7 +49,7 @@ for (const dir of readdirSync(src).sort()) {
   const pages = chapters.reduce((n, c) => n + c.pages.length, 0);
   if (!chapters.length) { console.log(`${meta.id}: nothing written yet, skipped`); continue; }
   writeFileSync(join(out, `${meta.id}.json`), JSON.stringify(pack));
-  index.push({ id: meta.id, file: `${meta.id}.json`, title: meta.title, icon: meta.icon, ...(meta.patch ? { patch: true } : {}), chapters: chapters.length, pages, updated: new Date().toISOString().slice(0, 10) });
+  index.push({ id: meta.id, file: `${meta.id}.json`, version: meta.version || 1, title: meta.title, icon: meta.icon, ...(meta.patch ? { patch: true, match: meta.match || [] } : {}), chapters: chapters.length, pages, updated: new Date().toISOString().slice(0, 10) });
   console.log(`${meta.id}: ${chapters.length} chapters, ${pages} pages`);
 }
 writeFileSync(join(out, 'index.json'), JSON.stringify({ packs: index }, null, 2));
