@@ -300,3 +300,27 @@ a.tb { color: var(--ink); }
 .pp-zoom-cap { color: #e7ecff; font-size: .95rem; text-align: center; max-width: 70ch; }
 .pp-zoom-x { position: absolute; top: .8rem; right: 1rem; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .1); color: #fff; font-size: 1.1rem; cursor: pointer; }
 @keyframes ppZoomIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Reading layout: hide menu / outline, full screen ---------- */
+.learn-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-bottom: .3rem; }
+.learn-top .crumbs { margin: 0; }
+.learn-tools { display: flex; gap: .3rem; flex-wrap: wrap; }
+.ltool { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: inherit; font-size: .8rem; font-weight: 600; padding: .3rem .65rem; border-radius: 99px; cursor: pointer; }
+.ltool:hover { color: var(--accent); border-color: var(--accent); }
+.ltool-icon { font-size: .95rem; line-height: 1; }
+body.learn-hide-nav .nav { display: none; }
+body.learn-hide-outline .learn { grid-template-columns: minmax(0, 1fr); }
+body.learn-hide-outline .learn-side { display: none; }
+body.learn-focus .learn-main { max-width: 1100px; margin: 0 auto; width: 100%; }
+.focus-exit { display: none; }
+body.learn-focus .topbar, body.learn-focus .nav, body.learn-focus .learn-side, body.learn-focus .ticker-slot, body.learn-focus .preview-banner, body.learn-focus .ltool:not(:last-child) { display: none !important; }
+body.learn-focus .learn { grid-template-columns: minmax(0, 1fr); }
+body.learn-focus .main { padding-top: 1rem; }
+body.learn-focus .view { max-width: 1100px; }
+body.learn-focus .focus-exit { display: inline-flex; position: fixed; top: .7rem; right: .9rem; z-index: 40; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel-solid) 85%, transparent); backdrop-filter: blur(6px); color: var(--ink); font: inherit; font-size: .85rem; font-weight: 600; padding: .4rem .9rem; border-radius: 99px; cursor: pointer; box-shadow: var(--shadow); }
+body.learn-focus .focus-exit:hover { border-color: var(--accent); color: var(--accent); }
+body.learn-focus .learn-top .ltool:last-child { display: none; }
+@media (max-width: 860px) {
+  .ltool-text { display: none; }
+  .learn-tools .ltool:first-child { display: none; } /* the menu is already a slide-out on phones */
+}

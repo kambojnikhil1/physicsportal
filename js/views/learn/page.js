@@ -67,6 +67,60 @@ export default async function page(root, { params, session }) {
     h('span', { class: 'muted small' }, dir === 'prev' ? '← Previous' : 'Next →'),
     h('strong', `${KINDS[p.kind]?.icon || ''} ${p.title}`)) : h('span'));
 
+  // ----- Layout: hide menu / outline, full screen (remembered on this device) -----
+  const LKEY = 'pp-learn-layout';
+  let layout = { menu: true, outline: true };
+  try { layout = { ...layout, ...JSON.parse(localStorage.getItem(LKEY) || '{}') }; } catch { /* ignore */ }
+  let focus = sessionStorage.getItem('pp-learn-focus') === '1';
+  const body = document.body;
+  const tool = (icon, label, title, fn) => h('button', { type: 'button', class: 'ltool', title, onclick: fn }, h('span', { class: 'ltool-icon' }, icon), h('span', { class: 'ltool-text' }, label));
+  const menuBtn = tool('', '', '', () => { layout.menu = !layout.menu; saveLayout(); });
+  const outBtn = tool('', '', '', () => { layout.outline = !layout.outline; saveLayout(); });
+  const fsBtn = tool('⛶', 'Full screen', 'Full screen reading (Esc to exit)', () => setFocus(!focus));
+  const exitBtn = h('button', { type: 'button', class: 'focus-exit', title: 'Exit full screen (Esc)', onclick: () => setFocus(false) }, '✕ Exit full screen');
+  function applyLayout() {
+    body.classList.toggle('learn-hide-nav', !layout.menu);
+    body.classList.toggle('learn-hide-outline', !layout.outline);
+    body.classList.toggle('learn-focus', focus);
+    menuBtn.replaceChildren(h('span', { class: 'ltool-icon' }, '☰'), h('span', { class: 'ltool-text' }, layout.menu ? 'Hide menu' : 'Show menu'));
+    menuBtn.title = layout.menu ? 'Hide the portal menu on the left' : 'Show the portal menu';
+    outBtn.replaceChildren(h('span', { class: 'ltool-icon' }, layout.outline ? '⇤' : '⇥'), h('span', { class: 'ltool-text' }, layout.outline ? 'Hide outline' : 'Show outline'));
+    outBtn.title = layout.outline ? 'Hide the course outline' : 'Show the course outline';
+    fsBtn.querySelector('.ltool-text').textContent = focus ? 'Exit full screen' : 'Full screen';
+  }
+  function saveLayout() { try { localStorage.setItem(LKEY, JSON.stringify(layout)); } catch { /* ignore */ } applyLayout(); }
+  async function setFocus(on) {
+    focus = on;
+    sessionStorage.setItem('pp-learn-focus', on ? '1' : '0');
+    applyLayout();
+    try {
+      if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+      if (!on && document.fullscreenElement) await document.exitFullscreen();
+    } catch { /* browser said no: the focus layout still applies */ }
+  }
+  const onFs = () => { if (!document.fullscreenElement && focus && fsWasOn) setFocus(false); fsWasOn = !!document.fullscreenElement; };
+  let fsWasOn = !!document.fullscreenElement;
+  const onKey = (e) => { if (e.key === 'Escape' && focus && !document.fullscreenElement) setFocus(false); };
+  document.addEventListener('fullscreenchange', onFs);
+  document.addEventListener('keydown', onKey);
+  const cleanup = () => {
+    body.classList.remove('learn-hide-nav', 'learn-hide-outline', 'learn-focus');
+    document.removeEventListener('fullscreenchange', onFs);
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('hashchange', onHash);
+  };
+  // Leaving the page: keep full screen only if the next view is another course page.
+  const onHash = () => setTimeout(() => {
+    if (root.isConnected) return;
+    cleanup();
+    if (!/^#\/(me\/pages|staff\/learn\/page)\//.test(location.hash) && focus) {
+      sessionStorage.setItem('pp-learn-focus', '0');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+  }, 0);
+  window.addEventListener('hashchange', onHash);
+  applyLayout();
+
   const reading = h('div', { class: 'reading-bar' });
   const onScroll = () => {
     if (!reading.isConnected) { window.removeEventListener('scroll', onScroll); content.destroy(); return; }
@@ -76,7 +130,7 @@ export default async function page(root, { params, session }) {
   window.addEventListener('scroll', onScroll, { passive: true });
 
   add(root,
-    reading,
+    reading, exitBtn,
     P.preview ? h('div', { class: 'preview-banner' }, '👀 Student preview. ',
       h('a', { href: `#/staff/pages/${pg.id}/edit` }, 'Edit this page'), ' · ',
       h('a', { href: `#/staff/courses/${c.id}` }, 'Course builder')) : null,
@@ -84,7 +138,9 @@ export default async function page(root, { params, session }) {
       h('aside', { class: 'learn-side' },
         h('details', { class: 'outline-toggle', open: innerWidth > 900 }, h('summary', '☰ Course outline'), outline)),
       h('article', { class: 'learn-main' },
-        h('div', { class: 'crumbs' }, h('a', { href: P.course(c.id) }, c.title), ' › ', chapter?.title || ''),
+        h('div', { class: 'learn-top' },
+          h('div', { class: 'crumbs' }, h('a', { href: P.course(c.id) }, c.title), ' › ', chapter?.title || ''),
+          h('div', { class: 'learn-tools' }, menuBtn, outBtn, fsBtn)),
         h('header', { class: 'page-title' },
           h('span', { class: `kind-chip ${pg.kind}` }, `${KINDS[pg.kind]?.icon || ''} ${KINDS[pg.kind]?.label || ''}`),
           pg.minutes ? h('span', { class: 'muted small' }, `⏱ ${pg.minutes} min`) : null,
