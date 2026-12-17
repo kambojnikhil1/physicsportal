@@ -1,0 +1,20 @@
+<!-- {"title": "24.1 Production and use of ultrasound", "minutes": 25} -->
+<div class="pp-hero"><span class="pp-badge">Topic 24.1</span><h1>Ultrasound imaging</h1><p>Seeing inside the body with echoes, safely.</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>understand that a piezo-electric transducer can be used to generate and detect ultrasound</li><li>explain how ultrasound is used to obtain diagnostic information about internal structures</li><li>define the specific acoustic impedance of a medium as Z = ρc</li><li>recall and use I_R/I₀ = (Z₁ − Z₂)²/(Z₁ + Z₂)² and explain the importance of acoustic impedance to the intensity reflection coefficient at a boundary</li><li>recall and use I = I₀e^(−μx) for the attenuation of ultrasound in matter</li></ul></div>
+
+<h2>Producing and detecting ultrasound</h2>
+<p>Ultrasound is sound above 20 kHz; medical scanners use about 1 to 10 MHz. A <strong>piezo-electric crystal</strong> changes shape when a p.d. is applied across it. An alternating p.d. at the crystal's resonant frequency makes it vibrate strongly and emit ultrasound. The same crystal works in reverse as a detector: returning sound waves squeeze it and generate a small alternating p.d.</p>
+<div class="pp-callout pp-tip"><p class="pp-callout-title">💡 Pulses</p><p>The transducer sends a short pulse, then switches to listening for echoes. The time delay of each echo gives the depth of a boundary: depth = ct/2 (there and back).</p></div>
+
+<h2>Acoustic impedance and reflection</h2>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Definition</p><p>The <strong>specific acoustic impedance</strong> of a medium is Z = ρc, where ρ is its density and c the speed of sound in it (kg m⁻² s⁻¹).</p></div>
+<div class="pp-formula"><p>$$\frac{I_R}{I_0} = \frac{(Z_1 - Z_2)^2}{(Z_1 + Z_2)^2}$$</p><small>intensity reflection coefficient at a boundary. Big difference in Z ⇒ strong reflection.</small></div>
+<table><thead><tr><th>Medium</th><th>Z / 10⁶ kg m⁻² s⁻¹ (typical)</th></tr></thead><tbody><tr><td>Air</td><td>0.0004</td></tr><tr><td>Soft tissue</td><td>1.6</td></tr><tr><td>Bone</td><td>6–7</td></tr></tbody></table>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example: why gel is used</p><p>Find the fraction of ultrasound reflected at an air–skin boundary (Z_air = 430, Z_skin = 1.6 × 10⁶ kg m⁻² s⁻¹).</p><ol class="pp-steps"><li>$I_R/I_0 = (1.6 \times 10^6 - 430)^2 / (1.6 \times 10^6 + 430)^2$</li><li>= 0.9989: over 99.8 % is reflected, almost nothing enters the body</li><li>So a coupling gel (Z close to skin) is applied to remove the air gap.</li></ol></div>
+
+<h2>Attenuation</h2>
+<div class="pp-formula"><p>$$I = I_0\,e^{-\mu x}$$</p><small>μ = attenuation (absorption) coefficient of the medium; x = distance travelled</small></div>
+<div class="pp-callout pp-exam"><p class="pp-callout-title">🎯 Exam tip</p><p>An echo from a deep boundary is weakened three ways: attenuation on the way in, the reflection coefficient at the boundary, and attenuation on the way back (total path 2x). Multiply the factors.</p></div>
+<div class="pp-callout pp-real"><p class="pp-callout-title">🌍 Advantages</p><p>No ionising radiation, so it is used for scanning unborn babies. It is cheap and real-time. Limits: it cannot pass well through bone or air (lungs), and resolution depends on wavelength (higher frequency gives finer detail but more attenuation).</p></div>
+<div class="pp-quiz" data-answer="0"><p class="pp-q">At which boundary is the reflected intensity greatest?</p><ol class="pp-options"><li>soft tissue to air</li><li>soft tissue to soft tissue</li><li>soft tissue to bone</li><li>gel to skin</li></ol><p class="pp-explain">The bigger the difference in Z, the more is reflected; tissue and air differ enormously.</p></div>
+<div class="pp-summary"><p><strong>Summary</strong></p><ul><li>Piezo-electric transducers make and detect ultrasound pulses.</li><li>Z = ρc; I_R/I₀ = (Z₁ − Z₂)²/(Z₁ + Z₂)².</li><li>Attenuation I = I₀e^(−μx). Gel removes the air gap.</li></ul></div>

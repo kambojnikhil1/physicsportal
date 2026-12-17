@@ -78,7 +78,8 @@ function axes(svg, { x = 52, y = 14, w = 300, h = 190, xmin = 0, xmax = 10, ymin
   el('line', { x1: x, y1: y0, x2: x + w + 6, y2: y0, class: 'pd-axis', 'marker-end': arrowAttr(svg, 'muted') }, g);
   el('line', { x1: x0, y1: y + h, x2: x0, y2: y - 6, class: 'pd-axis', 'marker-end': arrowAttr(svg, 'muted') }, g);
   el('text', { x: x + w, y: y + h + 30, class: 'pd-label', 'text-anchor': 'end' }, g, xlabel);
-  el('text', { x: 12, y: y + h / 2, class: 'pd-label', 'text-anchor': 'middle', transform: `rotate(-90 12 ${y + h / 2})` }, g, ylabel);
+  const lx = Math.max(12, x - 40);
+  el('text', { x: lx, y: y + h / 2, class: 'pd-label', 'text-anchor': 'middle', transform: `rotate(-90 ${lx} ${y + h / 2})` }, g, ylabel);
   const clipId = `${svg.__id}-clip${SEQ++}`;
   const cp = el('clipPath', { id: clipId }, svg.querySelector('defs'));
   el('rect', { x, y: y - 2, width: w, height: h + 4 }, cp);
@@ -1176,7 +1177,7 @@ D['potential-divider'] = (wrap) => {
 
 // 11.1 Rutherford α-scattering: deflection depends on how close the α-particle passes the nucleus.
 D['alpha-scattering'] = (wrap) => {
-  const W = 720; const svg = svgBox(wrap, W, 280);
+  const W = 720; const svg = svgBox(wrap, W, 300);
   const c = controls(wrap);
   const b = slider(c, { label: 'Aim (distance from centre line)', min: 0, max: 100, step: 2, value: num(wrap, 'b', 20), unit: 'units' }, draw);
   const many = toggle(c, 'Fire a whole beam', false, draw);
@@ -1212,7 +1213,534 @@ D['alpha-scattering'] = (wrap) => {
   draw();
 };
 
+
+// 12 Uniform circular motion: velocity tangent, acceleration to the centre.
+D['circular-motion'] = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 300);
+  const c = controls(wrap);
+  const rS = slider(c, { label: 'Radius r', min: 0.5, max: 2, step: 0.1, value: num(wrap, 'r', 1.2), unit: 'm' }, () => {});
+  const wS = slider(c, { label: 'Angular speed ω', min: 0.5, max: 4, step: 0.1, value: num(wrap, 'omega', 1.5), unit: 'rad s⁻¹' }, () => {});
+  const mS = slider(c, { label: 'Mass m', min: 0.1, max: 2, step: 0.1, value: num(wrap, 'm', 0.5), unit: 'kg' }, () => {});
+  const cut = button(c, '✂ Cut the string', () => { cutAt = lastT; });
+  const reset = button(c, '↺ Reset', () => { cutAt = null; });
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const cx = 200; const cy = 150; const k = 68; let cutAt = null; let lastT = 0; let theta = 0; let prev = 0;
+  animate(wrap, (t) => {
+    const dt = Math.min(0.05, t - prev); prev = t; lastT = t;
+    clear(layer);
+    const r = rS.value; const w = wS.value; const m = mS.value; const v = w * r; const a = w * w * r;
+    el('circle', { cx, cy, r: r * k, class: 'pd-line pd-muted', 'stroke-dasharray': '4 5', fill: 'none' }, layer);
+    el('circle', { cx, cy, r: 4, class: 'pd-fill-ink' }, layer);
+    let px; let py; let vx; let vy;
+    if (cutAt === null) {
+      theta += w * dt * 0.6;
+      px = cx + r * k * Math.cos(theta); py = cy - r * k * Math.sin(theta);
+      vx = -Math.sin(theta); vy = -Math.cos(theta);
+      el('line', { x1: cx, y1: cy, x2: px, y2: py, class: 'pd-line pd-ink' }, layer);
+      arrow(svg, layer, px, py, px + (cx - px) * 0.45, py + (cy - py) * 0.45, 'b', { class: 'pd-line pd-b pd-thick' });
+    } else {
+      const th0 = theta; const tt = (t - cutAt) * 0.6; const sx = cx + r * k * Math.cos(th0); const sy = cy - r * k * Math.sin(th0);
+      vx = -Math.sin(th0); vy = -Math.cos(th0);
+      px = sx + vx * v * k * tt; py = sy + vy * v * k * tt;
+      el('line', { x1: sx, y1: sy, x2: px, y2: py, class: 'pd-line pd-c', 'stroke-dasharray': '3 4' }, layer);
+      if (px < -50 || px > W + 50 || py < -50 || py > 350) cutAt = null;
+    }
+    arrow(svg, layer, px, py, px + vx * 30 * Math.min(2, v / 2 + 0.5), py + vy * 30 * Math.min(2, v / 2 + 0.5), 'a', { class: 'pd-line pd-a pd-thick' });
+    el('circle', { cx: px, cy: py, r: 9, class: 'pd-ball' }, layer);
+    el('text', { x: 430, y: 50, class: 'pd-label pd-fill-a' }, layer, `v = ωr = ${fmt(v, 2)} m s⁻¹ (tangent)`);
+    el('text', { x: 430, y: 80, class: 'pd-label pd-fill-b' }, layer, `a = ω²r = v²/r = ${fmt(a, 2)} m s⁻²`);
+    el('text', { x: 430, y: 110, class: 'pd-label' }, layer, `F = mω²r = ${fmt(m * a, 2)} N`);
+    el('text', { x: 430, y: 140, class: 'pd-tick' }, layer, `period T = 2π/ω = ${fmt((2 * Math.PI) / w, 2)} s`);
+    el('text', { x: 430, y: 200, class: 'pd-tick pd-fill-a' }, layer, 'tangent arrow = velocity v');
+    if (cutAt === null) el('text', { x: 430, y: 222, class: 'pd-tick pd-fill-b' }, layer, 'inward arrow = acceleration a and force F');
+    if (cutAt !== null) el('text', { x: 430, y: 250, class: 'pd-label pd-fill-c' }, layer, 'no centripetal force: it moves off along the tangent');
+  });
+  out([['velocity', 'always along the tangent', 'a'], ['acceleration and resultant force', 'always towards the centre', 'b']]);
+  note(wrap, 'Constant speed but changing direction, so the velocity changes and there is an acceleration towards the centre. Cut the string: with no centripetal force, the object carries on in a straight line along the tangent (Newton\'s first law). Animation slowed down.');
+};
+
+// 13 Gravitational field strength and potential around a planet.
+D['grav-field'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 270);
+  const c = controls(wrap);
+  const rS = slider(c, { label: 'Distance from centre r', min: 1, max: 6, step: 0.1, value: num(wrap, 'r', 2), unit: 'R' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const g0 = 9.81; const R = 6.37e6; const GM = g0 * R * R;
+  function draw() {
+    clear(layer);
+    const r = rS.value;
+    // field picture
+    const cx = 110; const cy = 135; const pr = 34;
+    for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; arrow(svg, layer, cx + 110 * Math.cos(a), cy + 110 * Math.sin(a), cx + (pr + 4) * Math.cos(a), cy + (pr + 4) * Math.sin(a), 'muted', { class: 'pd-line pd-muted' }); }
+    el('circle', { cx, cy, r: pr, class: 'pd-body2' }, layer);
+    el('text', { x: cx, y: cy + 4, class: 'pd-label', 'text-anchor': 'middle' }, layer, 'Earth');
+    const mx = cx + Math.min(r, 3.2) * pr; el('circle', { cx: mx, cy, r: 6, class: 'pd-fill-c' }, layer);
+    const g1 = el('g', { transform: 'translate(250,0)' }, layer); const g2 = el('g', { transform: 'translate(490,0)' }, layer);
+    const A = axes(svgProxy(svg, g1), { xmin: 0, xmax: 6, ymin: 0, ymax: 10.5, xstep: 1, xlabel: 'r / R', ylabel: 'g / N kg⁻¹', w: 180, h: 200, x: 44 });
+    el('path', { d: pathOf((x) => (x < 1 ? g0 * x : g0 / (x * x)), 0, 6, A.X, A.Y, 200), class: 'pd-curve pd-a' }, A.plotG);
+    el('circle', { cx: A.X(r), cy: A.Y(g0 / (r * r)), r: 5, class: 'pd-fill-c' }, A.plotG);
+    const B = axes(svgProxy(svg, g2), { xmin: 0, xmax: 6, ymin: -65, ymax: 0, xstep: 1, ystep: 20, xlabel: 'r / R', ylabel: 'φ / MJ kg⁻¹', w: 180, h: 200, x: 44 });
+    el('path', { d: pathOf((x) => -GM / (Math.max(x, 1) * R) / 1e6, 1, 6, B.X, B.Y, 200), class: 'pd-curve pd-b' }, B.plotG);
+    el('circle', { cx: B.X(r), cy: B.Y(-GM / (r * R) / 1e6), r: 5, class: 'pd-fill-c' }, B.plotG);
+    out([['g = GM/r²', `${fmt(g0 / (r * r), 2)} N kg⁻¹`, 'a'], ['φ = −GM/r', `${fmt(-GM / (r * R) / 1e6, 1)} MJ kg⁻¹`, 'b'], ['height above surface', `${fmt((r - 1) * 6370, 0)} km`]]);
+  }
+  note(wrap, 'Outside the planet, g falls as 1/r² (double the distance, a quarter of the field). Potential is negative everywhere and rises towards zero at infinity, falling as 1/r. The field strength is minus the gradient of the potential graph.');
+  draw();
+};
+
 // ---------- Public ------------------------------------------------------------
+// 14.2 Heating curve of water: specific and latent heat.
+D['heating-curve'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 270);
+  const c = controls(wrap);
+  const pS = slider(c, { label: 'Heater power P', min: 100, max: 2000, step: 50, value: num(wrap, 'p', 500), unit: 'W' }, draw);
+  const mS = slider(c, { label: 'Mass m', min: 0.05, max: 0.5, step: 0.05, value: num(wrap, 'm', 0.1), unit: 'kg' }, draw);
+  const tS = slider(c, { label: 'Time', min: 0, max: 100, step: 1, value: 30, unit: '%' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const cI = 2100; const cW = 4200; const Lf = 3.34e5; const Lv = 2.26e6;
+  function draw() {
+    clear(layer);
+    const P = pS.value; const m = mS.value;
+    const seg = [m * cI * 20 / P, m * Lf / P, m * cW * 100 / P, m * Lv / P];
+    const ends = seg.reduce((a, s) => [...a, (a.at(-1) || 0) + s], []);
+    const total = ends[3] * 1.06;
+    const T = (t) => (t < ends[0] ? -20 + (20 * t) / seg[0] : t < ends[1] ? 0 : t < ends[2] ? (100 * (t - ends[1])) / seg[2] : t < ends[3] ? 100 : 100 + ((t - ends[3]) * P) / (m * 2010));
+    const A = axes(svgProxy(svg, layer), { x: 60, w: 420, h: 210, xmin: 0, xmax: total, ymin: -30, ymax: 130, ystep: 20, xlabel: 'time t / s', ylabel: 'temperature / °C' });
+    el('path', { d: pathOf(T, 0, total, A.X, A.Y, 400), class: 'pd-curve pd-a' }, A.plotG);
+    const t = (tS.value / 100) * total; const x = A.X(t); const y = A.Y(T(t));
+    el('line', { x1: x, y1: A.y, x2: x, y2: A.y + A.h, class: 'pd-line pd-muted', 'stroke-dasharray': '3 4' }, A.plotG);
+    el('circle', { cx: x, cy: y, r: 6, class: 'pd-dot' }, A.plotG);
+    const labels = [['solid', 'warming ice: Q = mcΔθ'], ['melting', 'melting at 0 °C: Q = mL_f'], ['liquid', 'warming water: Q = mcΔθ'], ['boiling', 'boiling at 100 °C: Q = mL_v'], ['gas', 'heating steam']];
+    const i = ends.findIndex((e) => t < e); const k = i < 0 ? 4 : i;
+    const stage = labels[k];
+    el('text', { x: 500, y: 40, class: 'pd-label pd-fill-a' }, layer, `Now: ${stage[0]}`);
+    el('text', { x: 500, y: 62, class: 'pd-tick' }, layer, stage[1]);
+    const lines = [['ice −20 → 0 °C', seg[0]], ['melting', seg[1]], ['water 0 → 100 °C', seg[2]], ['boiling', seg[3]]];
+    lines.forEach(([n, s], j) => el('text', { x: 500, y: 100 + j * 22, class: j % 2 ? 'pd-label pd-fill-b' : 'pd-label' }, layer, `${n}: ${fmt(s, 0)} s`));
+    el('text', { x: 500, y: 200, class: 'pd-tick' }, layer, 'flat parts: energy breaks bonds,');
+    el('text', { x: 500, y: 216, class: 'pd-tick' }, layer, 'so potential energy rises, not k.e.');
+    out([['time', `${fmt(t, 0)} s`], ['energy supplied E = Pt', `${fmt((P * t) / 1000, 1)} kJ`, 'a'], ['temperature', `${fmt(T(t), 1)} °C`, 'b']]);
+  }
+  draw();
+  note(wrap, 'Boiling takes far longer than melting because the specific latent heat of vaporisation is about 7 times the latent heat of fusion: the molecules must be separated completely and push back the atmosphere.');
+};
+
+// 15.2 Kinetic model of a gas in a box.
+D['gas-particles'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const tS = slider(c, { label: 'Temperature T', min: 100, max: 600, step: 10, value: num(wrap, 't', 300), unit: 'K' }, () => {});
+  const vS = slider(c, { label: 'Volume V (box width)', min: 40, max: 100, step: 5, value: 100, unit: '%' }, () => {});
+  const nS = slider(c, { label: 'Number of particles N', min: 10, max: 80, step: 5, value: num(wrap, 'n', 40) }, reseed);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const X0 = 30; const Y0 = 30; const H = 200; const WMAX = 400;
+  let parts = []; let pMeas = 0; let prev = 0;
+  function reseed() {
+    const r = rng(5 + nS.value); parts = [];
+    for (let i = 0; i < nS.value; i++) { const a = r() * Math.PI * 2; const s = 0.6 + r() * 0.8; parts.push({ x: X0 + 10 + r() * 200, y: Y0 + 10 + r() * (H - 20), ux: Math.cos(a) * s, uy: Math.sin(a) * s }); }
+  }
+  reseed();
+  animate(wrap, (t) => {
+    const dt = Math.min(0.05, t - prev); prev = t;
+    clear(layer);
+    const W = (WMAX * vS.value) / 100; const sp = 140 * Math.sqrt(tS.value / 300);
+    el('rect', { x: X0, y: Y0, width: W, height: H, class: 'pd-line pd-ink', fill: 'none' }, layer);
+    el('rect', { x: X0 + W, y: Y0 - 6, width: 10, height: H + 12, class: 'pd-body' }, layer);
+    let wallHits = 0;
+    for (const p of parts) {
+      p.x += p.ux * sp * dt; p.y += p.uy * sp * dt;
+      if (p.x < X0 + 4) { p.x = X0 + 4; p.ux = Math.abs(p.ux); wallHits++; }
+      if (p.x > X0 + W - 4) { p.x = X0 + W - 4; p.ux = -Math.abs(p.ux); wallHits++; }
+      if (p.y < Y0 + 4) { p.y = Y0 + 4; p.uy = Math.abs(p.uy); wallHits++; }
+      if (p.y > Y0 + H - 4) { p.y = Y0 + H - 4; p.uy = -Math.abs(p.uy); wallHits++; }
+      el('circle', { cx: p.x, cy: p.y, r: 4, class: 'pd-dot' }, layer);
+    }
+    const pTheory = (nS.value * tS.value) / vS.value; // arbitrary units
+    pMeas += (pTheory - pMeas) * Math.min(1, dt * 3);
+    const bx = 600; const bh = Math.min(200, pMeas * 200 / 480);
+    el('rect', { x: bx, y: Y0, width: 40, height: H, class: 'pd-ring' }, layer);
+    el('rect', { x: bx, y: Y0 + H - bh, width: 40, height: bh, class: 'pd-area' }, layer);
+    el('text', { x: bx + 20, y: Y0 + H + 18, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'pressure');
+    el('text', { x: 470, y: 60, class: 'pd-label' }, layer, 'pV = NkT');
+    el('text', { x: 470, y: 84, class: 'pd-tick' }, layer, `pV / NT stays`);
+    el('text', { x: 470, y: 100, class: 'pd-tick' }, layer, 'constant');
+    out([['N', String(nS.value)], ['T', `${tS.value} K`, 'b'], ['V', `${vS.value} %`], ['p (relative)', fmt(pTheory / 120, 2), 'a'], ['mean k.e. ∝ T', `${fmt(tS.value / 300, 2)} × at 300 K`]]);
+  });
+  note(wrap, 'Each collision with a wall reverses a particle\'s momentum, so the wall feels a force. Hotter gas: faster particles hit harder and more often. Smaller box or more particles: more hits per second on each square metre.');
+};
+
+// 17.1 Simple harmonic motion: mass on a spring, x–t graph and a–x graph.
+D.shm = (wrap) => {
+  const svg = svgBox(wrap, 720, 290);
+  const c = controls(wrap);
+  const aS = slider(c, { label: 'Amplitude x₀', min: 0.5, max: 3, step: 0.1, value: num(wrap, 'a', 2), unit: 'cm' }, () => {});
+  const fS = slider(c, { label: 'Frequency f', min: 0.2, max: 1.5, step: 0.05, value: num(wrap, 'f', 0.5), unit: 'Hz' }, () => {});
+  const damp = hel('select', { class: 'pd-select' }, c);
+  for (const [k, v] of [['0', 'No damping'], ['0.15', 'Light damping'], ['0.6', 'Heavy damping']]) { const o = hel('option', { value: k }, damp, v); if (k === (wrap.dataset.damping || '0')) o.selected = true; }
+  let tStart = 0; let last = 0;
+  const restart = () => { tStart = last; };
+  [aS.input, fS.input].forEach((i) => i.addEventListener('input', restart)); damp.addEventListener('change', restart);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  animate(wrap, (tt) => {
+    last = tt; const t = tt - tStart;
+    clear(layer);
+    const x0 = aS.value; const f = fS.value; const w = 2 * Math.PI * f; const b = Number(damp.value);
+    const xf = (s) => x0 * Math.exp(-b * s) * Math.cos(w * s);
+    const x = xf(t); const v = (xf(t + 1e-3) - xf(t - 1e-3)) / 2e-3; const a = -w * w * x;
+    // spring and mass (vertical)
+    const sx = 70; const top = 20; const k = 22; const yEq = 150; const my = yEq + x * k;
+    el('line', { x1: sx - 40, y1: top, x2: sx + 40, y2: top, class: 'pd-ground' }, layer);
+    let d = `M${sx},${top}`; const n = 12; const len = my - 18 - top;
+    for (let i = 1; i < n; i++) d += ` L${sx + (i % 2 ? 12 : -12)},${top + (len * i) / n}`;
+    d += ` L${sx},${my - 18}`;
+    el('path', { d, class: 'pd-line pd-ink', fill: 'none' }, layer);
+    el('rect', { x: sx - 22, y: my - 18, width: 44, height: 36, rx: 4, class: 'pd-body2' }, layer);
+    el('line', { x1: sx + 30, y1: yEq, x2: sx + 60, y2: yEq, class: 'pd-line pd-muted', 'stroke-dasharray': '3 3' }, layer);
+    el('text', { x: sx + 62, y: yEq + 4, class: 'pd-tick' }, layer, 'equilibrium');
+    if (Math.abs(a) > 0.2) arrow(svg, layer, sx - 32, my, sx - 32, my - Math.sign(x) * Math.min(40, 6 + Math.abs(a) * 1.2), 'b', { class: 'pd-line pd-b pd-thick' });
+    // x–t graph
+    const A = axes(svgProxy(svg, layer), { x: 230, y: 16, w: 260, h: 110, xmin: 0, xmax: 4, ymin: -3.2, ymax: 3.2, xstep: 1, ystep: 1, xlabel: 't / s', ylabel: 'x / cm' });
+    const span = 4; const tw = t % span; const base = t - tw;
+    el('path', { d: pathOf((s) => xf(base + s), 0, tw, A.X, A.Y, 200), class: 'pd-curve pd-a' }, A.plotG);
+    el('circle', { cx: A.X(tw), cy: A.Y(x), r: 5, class: 'pd-dot' }, A.plotG);
+    // a–x graph
+    const am = Math.max(5, w * w * 3.2); const B = axes(svgProxy(svg, layer), { x: 230, y: 168, w: 260, h: 90, xmin: -3.2, xmax: 3.2, ymin: -am, ymax: am, ystep: am > 40 ? 20 * Math.ceil(am / 60) : 10, xlabel: 'x / cm', ylabel: 'a / cm s⁻²' });
+    el('line', { x1: B.X(-3.2), y1: B.Y(w * w * 3.2), x2: B.X(3.2), y2: B.Y(-w * w * 3.2), class: 'pd-line pd-b' }, B.plotG);
+    el('circle', { cx: B.X(x), cy: B.Y(a), r: 5, class: 'pd-dot' }, B.plotG);
+    el('text', { x: 520, y: 40, class: 'pd-label' }, layer, 'a = −ω²x');
+    el('text', { x: 520, y: 64, class: 'pd-tick' }, layer, `ω = 2πf = ${fmt(w, 2)} rad s⁻¹`);
+    el('text', { x: 520, y: 84, class: 'pd-tick' }, layer, `period T = 1/f = ${fmt(1 / f, 2)} s`);
+    el('text', { x: 520, y: 120, class: 'pd-label pd-fill-a' }, layer, `x = ${fmt(x, 2)} cm`);
+    el('text', { x: 520, y: 144, class: 'pd-label pd-fill-b' }, layer, `a = ${fmt(a, 1)} cm s⁻²`);
+    el('text', { x: 520, y: 168, class: 'pd-label' }, layer, `v = ${fmt(v, 1)} cm s⁻¹`);
+    el('text', { x: 520, y: 200, class: 'pd-tick' }, layer, `v max = ωx₀ = ${fmt(w * x0, 1)} cm s⁻¹`);
+  });
+  out([['arrow on the mass', 'acceleration, always towards equilibrium', 'b']]);
+  note(wrap, 'The a–x graph is a straight line through the origin with negative gradient −ω²: that is the definition of s.h.m. Change the amplitude and the period stays the same (isochronous). Damping makes the amplitude fall but barely changes the period.');
+};
+
+// 17.3 Resonance curves for different damping.
+D.resonance = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const fS = slider(c, { label: 'Driving frequency', min: 0.2, max: 2, step: 0.02, value: num(wrap, 'f', 0.8), unit: '× f₀' }, draw);
+  const bS = slider(c, { label: 'Damping', min: 0.05, max: 1, step: 0.05, value: num(wrap, 'b', 0.15) }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const amp = (f, b) => 1 / Math.sqrt((1 - f * f) ** 2 + (b * f) ** 2);
+  function draw() {
+    clear(layer);
+    const A = axes(svgProxy(svg, layer), { x: 60, w: 430, h: 200, xmin: 0, xmax: 2, ymin: 0, ymax: 8, xstep: 0.5, ystep: 2, xlabel: 'driving frequency / f₀', ylabel: 'amplitude (relative)' });
+    for (const bb of [0.1, 0.3, 0.6]) if (Math.abs(bb - bS.value) > 0.02) el('path', { d: pathOf((f) => amp(f, bb), 0, 2, A.X, A.Y, 300), class: 'pd-curve pd-muted', 'stroke-dasharray': '4 4' }, A.plotG);
+    el('path', { d: pathOf((f) => amp(f, bS.value), 0, 2, A.X, A.Y, 300), class: 'pd-curve pd-a' }, A.plotG);
+    el('line', { x1: A.X(1), y1: A.y, x2: A.X(1), y2: A.y + A.h, class: 'pd-line pd-muted', 'stroke-dasharray': '2 4' }, A.plotG);
+    const y = amp(fS.value, bS.value);
+    el('circle', { cx: A.X(fS.value), cy: A.Y(Math.min(y, 8)), r: 6, class: 'pd-dot' }, A.plotG);
+    let fp = 0; let best = 0; for (let f = 0.2; f < 1.6; f += 0.002) { const v = amp(f, bS.value); if (v > best) { best = v; fp = f; } }
+    el('text', { x: 520, y: 50, class: 'pd-label' }, layer, 'Resonance:');
+    el('text', { x: 520, y: 72, class: 'pd-tick' }, layer, 'maximum amplitude when the');
+    el('text', { x: 520, y: 88, class: 'pd-tick' }, layer, 'driving frequency = natural');
+    el('text', { x: 520, y: 104, class: 'pd-tick' }, layer, 'frequency f₀');
+    el('text', { x: 520, y: 140, class: 'pd-tick' }, layer, 'More damping:');
+    el('text', { x: 520, y: 158, class: 'pd-tick' }, layer, '• lower, flatter peak');
+    el('text', { x: 520, y: 176, class: 'pd-tick' }, layer, '• peak moves slightly below f₀');
+    out([['amplitude here', `${fmt(y, 2)} ×`, 'a'], ['peak at', `${fmt(fp, 2)} f₀`, 'b'], ['peak amplitude', `${fmt(best, 1)} ×`]]);
+  }
+  draw();
+  note(wrap, 'Dashed curves show other damping levels for comparison. Amplitudes are relative to the amplitude at very low driving frequency.');
+};
+
+// 18.2 Charged particle between parallel plates.
+D['charge-deflection'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const vS = slider(c, { label: 'Plate p.d. V', min: 0, max: 400, step: 10, value: num(wrap, 'v', 150), unit: 'V' }, draw);
+  const dS = slider(c, { label: 'Plate separation d', min: 2, max: 8, step: 0.5, value: 4, unit: 'cm' }, draw);
+  const uS = slider(c, { label: 'Electron speed', min: 1, max: 5, step: 0.1, value: num(wrap, 'u', 2), unit: '× 10⁷ m s⁻¹' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const L = 0.1; const em = 1.76e11; const px = 2000; // px per metre
+  function draw() {
+    clear(layer);
+    const d = dS.value / 100; const E = vS.value / d; const u = uS.value * 1e7; const a = em * E;
+    const x0 = 120; const yc = 130; const half = (d / 2) * px;
+    el('rect', { x: x0, y: yc - half - 8, width: L * px, height: 8, class: 'pd-body2' }, layer);
+    el('rect', { x: x0, y: yc + half, width: L * px, height: 8, class: 'pd-body' }, layer);
+    el('text', { x: x0 + L * px + 8, y: yc - half, class: 'pd-label pd-fill-b' }, layer, `+${vS.value} V`);
+    el('text', { x: x0 + L * px + 8, y: yc + half + 10, class: 'pd-label' }, layer, '0 V');
+    for (let i = 0; i < 7; i++) { const xx = x0 + 20 + i * 27; arrow(svg, layer, xx, yc - half + 4, xx, yc + half - 4, 'muted', { class: 'pd-line pd-muted', opacity: 0.55 }); }
+    el('text', { x: x0 + 2, y: yc - half - 16, class: 'pd-tick' }, layer, `E = V/d = ${fmt(E / 1000, 2)} kV m⁻¹ (downwards)`);
+    let d2 = `M40,${yc}`; let hit = null;
+    for (let i = 0; i <= 200; i++) {
+      const x = (L * i) / 200; const y = (a * (x / u) ** 2) / 2;
+      if (y > d / 2) { hit = x; break; }
+      d2 += ` L${x0 + x * px},${yc - y * px}`;
+    }
+    if (!hit) { const yE = (a * (L / u) ** 2) / 2; const slope = (a * L) / (u * u); d2 += ` L${x0 + L * px + 160},${yc - (yE + slope * 0.08) * px}`; }
+    el('path', { d: d2, class: 'pd-curve pd-a', fill: 'none' }, layer);
+    el('circle', { cx: 40, cy: yc, r: 5, class: 'pd-dot' }, layer);
+    const yOut = hit ? d / 2 : (a * (L / u) ** 2) / 2;
+    out([['force F = eE', `${fmt(1.6e-19 * E * 1e15, 2)} × 10⁻¹⁵ N`, 'b'], ['deflection at exit', hit ? 'hits the + plate' : `${fmt(yOut * 1000, 1)} mm`, 'a'], ['time between plates', `${fmt((L / u) * 1e9, 2)} ns`]]);
+  }
+  draw();
+  note(wrap, 'The force on the electron is constant and towards the positive plate, while its horizontal velocity is unchanged. Like a projectile, it follows a parabola between the plates and a straight line after leaving them. Plates 10 cm long.');
+};
+
+// 19.3 Capacitor charging and discharging through a resistor.
+D['capacitor-rc'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const mode = hel('select', { class: 'pd-select' }, c);
+  for (const [k, v] of [['discharge', 'Discharging'], ['charge', 'Charging']]) { const o = hel('option', { value: k }, mode, v); if (k === (wrap.dataset.mode || 'discharge')) o.selected = true; }
+  const rS = slider(c, { label: 'Resistance R', min: 10, max: 100, step: 5, value: num(wrap, 'r', 50), unit: 'kΩ' }, draw);
+  const cS = slider(c, { label: 'Capacitance C', min: 100, max: 1000, step: 50, value: num(wrap, 'c', 400), unit: 'µF' }, draw);
+  const tS = slider(c, { label: 'Time t', min: 0, max: 150, step: 1, value: 20, unit: 's' }, draw);
+  mode.addEventListener('change', draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const V0 = 12;
+  function draw() {
+    clear(layer);
+    const tau = rS.value * 1e3 * cS.value * 1e-6; const dis = mode.value === 'discharge';
+    const V = (t) => (dis ? V0 * Math.exp(-t / tau) : V0 * (1 - Math.exp(-t / tau)));
+    const I = (t) => (V0 / (rS.value * 1e3)) * Math.exp(-t / tau) * 1e6;
+    const A = axes(svgProxy(svg, layer), { x: 60, w: 430, h: 200, xmin: 0, xmax: 150, ymin: 0, ymax: 13, xstep: 25, ystep: 2, xlabel: 't / s', ylabel: 'p.d. across C / V' });
+    el('path', { d: pathOf(V, 0, 150, A.X, A.Y, 300), class: 'pd-curve pd-a' }, A.plotG);
+    if (tau <= 150) {
+      el('line', { x1: A.X(tau), y1: A.y, x2: A.X(tau), y2: A.y + A.h, class: 'pd-line pd-b', 'stroke-dasharray': '4 4' }, A.plotG);
+      el('text', { x: A.X(tau) + 4, y: A.y + 14, class: 'pd-tick pd-fill-b' }, A.plotG, `τ = RC = ${fmt(tau, 1)} s`);
+      el('line', { x1: A.x, y1: A.Y(V(tau)), x2: A.X(tau), y2: A.Y(V(tau)), class: 'pd-line pd-b', 'stroke-dasharray': '4 4' }, A.plotG);
+    }
+    const t = tS.value;
+    el('circle', { cx: A.X(t), cy: A.Y(V(t)), r: 6, class: 'pd-dot' }, A.plotG);
+    el('text', { x: 520, y: 40, class: 'pd-label' }, layer, dis ? 'x = x₀ e^(−t/RC)' : 'V = V₀ (1 − e^(−t/RC))');
+    el('text', { x: 520, y: 62, class: 'pd-tick' }, layer, dis ? 'x is Q, V or I' : 'current still decays: I = I₀ e^(−t/RC)');
+    el('text', { x: 520, y: 100, class: 'pd-tick' }, layer, `after one τ: ${dis ? '37 %' : '63 %'} of ${dis ? 'start value' : 'final value'}`);
+    el('text', { x: 520, y: 120, class: 'pd-tick' }, layer, `after 5τ = ${fmt(5 * tau, 0)} s: ${dis ? 'almost empty' : 'almost full'}`);
+    el('text', { x: 520, y: 150, class: 'pd-tick' }, layer, 'supply e.m.f. 12 V');
+    out([['V', `${fmt(V(t), 2)} V`, 'a'], ['Q = CV', `${fmt(cS.value * V(t) / 1000, 2)} mC`], ['current', `${fmt(I(t), 1)} µA`, 'b'], ['τ = RC', `${fmt(tau, 1)} s`]]);
+  }
+  draw();
+  note(wrap, 'Exponential change: in every interval of one time constant the quantity falls (or the gap to the final value falls) to 37 % of its value at the start of that interval. Bigger R or C: slower.');
+};
+
+// 20.3 Charged particle in a uniform magnetic field.
+D['charge-in-b'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 280);
+  const c = controls(wrap);
+  const kinds = { proton: ['Proton', 1.67e-27, 1.6e-19], deuteron: ['Deuteron (²H nucleus)', 3.34e-27, 1.6e-19], alpha: ['α-particle', 6.64e-27, 3.2e-19] };
+  const pick = hel('select', { class: 'pd-select' }, c);
+  for (const [k, v] of Object.entries(kinds)) hel('option', { value: k }, pick, v[0]);
+  const bS = slider(c, { label: 'Flux density B', min: 0.05, max: 0.5, step: 0.01, value: num(wrap, 'b', 0.2), unit: 'T' }, () => {});
+  const vS = slider(c, { label: 'Speed v', min: 0.5, max: 4, step: 0.1, value: num(wrap, 'v', 2), unit: '× 10⁶ m s⁻¹' }, () => {});
+  const out = readout(wrap);
+  const field = el('g', {}, svg); const layer = el('g', {}, svg);
+  const fx = 200; const fy = 10; const fw = 500; const fh = 260; const k = 600; // px per metre
+  for (let x = fx + 20; x < fx + fw; x += 40) for (let y = fy + 20; y < fy + fh; y += 40) { el('circle', { cx: x, cy: y, r: 6, class: 'pd-line pd-muted', fill: 'none', opacity: 0.6 }, field); el('path', { d: `M${x - 4},${y - 4} L${x + 4},${y + 4} M${x + 4},${y - 4} L${x - 4},${y + 4}`, class: 'pd-line pd-muted', opacity: 0.6 }, field); }
+  el('rect', { x: fx, y: fy, width: fw, height: fh, class: 'pd-line pd-muted', fill: 'none' }, field);
+  el('text', { x: fx + fw - 6, y: fy + fh + 0 - 6, class: 'pd-tick', 'text-anchor': 'end' }, field, 'B into the page');
+  let prev = 0; let s = 0;
+  const reset = () => { s = 0; }; [pick, bS.input, vS.input].forEach((i) => i.addEventListener('input', reset)); pick.addEventListener('change', reset);
+  animate(wrap, (t) => {
+    const dt = Math.min(0.05, t - prev); prev = t;
+    clear(layer);
+    const [, m, q] = kinds[pick.value]; const B = bS.value; const v = vS.value * 1e6;
+    const r = (m * v) / (B * q); const R = r * k; const y0 = fy + fh - 20; const cy = y0 - R;
+    s += dt * 160; const L = Math.PI * R + 120 + 400;
+    if (s > L) s = 0;
+    // path: straight in from x=20, then semicircle, then straight out to the left
+    let d = `M20,${y0} L${fx},${y0}`;
+    d += ` A${R},${R} 0 0 0 ${fx},${y0 - 2 * R} L20,${y0 - 2 * R}`;
+    el('path', { d, class: 'pd-curve pd-a', fill: 'none', 'stroke-dasharray': '6 5', opacity: 0.8 }, layer);
+    let px; let py; let ang = null;
+    if (s < fx - 20) { px = 20 + s; py = y0; } else if (s < fx - 20 + Math.PI * R) { const th = (s - (fx - 20)) / R; px = fx + R * Math.sin(th); py = cy + R * Math.cos(th); ang = th; } else { px = fx - (s - (fx - 20) - Math.PI * R); py = y0 - 2 * R; }
+    if (ang !== null) arrow(svg, layer, px, py, px + ((fx - px) * 34) / R, py + ((cy - py) * 34) / R, 'b', { class: 'pd-line pd-b pd-thick' });
+    el('circle', { cx: px, cy: py, r: 7, class: 'pd-ball' }, layer);
+    if (2 * R > fh - 20) el('text', { x: fx + 10, y: fy + 18, class: 'pd-label pd-fill-c' }, layer, 'radius too big: it leaves through the top');
+    out([['radius r = mv/Bq', `${fmt(r * 100, 1)} cm`, 'a'], ['force F = Bqv', `${fmt(B * q * v * 1e14, 2)} × 10⁻¹⁴ N`, 'b'], ['time for a full circle 2πm/Bq', `${fmt(((2 * Math.PI * m) / (B * q)) * 1e9, 0)} ns (independent of v)`]]);
+  });
+  note(wrap, 'The magnetic force is always at right angles to the velocity, so it does no work: the speed stays constant and the path is a circle. Faster or heavier particles make bigger circles; a stronger field makes smaller ones.');
+};
+
+// 21.1–21.2 Alternating current, r.m.s. value, rectification and smoothing.
+D['ac-rectify'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 250);
+  const c = controls(wrap);
+  const mode = hel('select', { class: 'pd-select' }, c);
+  for (const [k, v] of [['ac', 'Alternating p.d.'], ['half', 'Half-wave rectified'], ['full', 'Full-wave rectified'], ['smooth', 'Full-wave + smoothing capacitor']]) { const o = hel('option', { value: k }, mode, v); if (k === (wrap.dataset.mode || 'ac')) o.selected = true; }
+  const vS = slider(c, { label: 'Peak p.d. V₀', min: 2, max: 10, step: 0.5, value: num(wrap, 'v0', 8), unit: 'V' }, draw);
+  const rcS = slider(c, { label: 'Smoothing: time constant RC', min: 5, max: 100, step: 5, value: 30, unit: 'ms' }, draw);
+  mode.addEventListener('change', draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const f = 50; const T = 1000 / f; // ms
+  function draw() {
+    clear(layer);
+    const V0 = vS.value; const m = mode.value;
+    const A = axes(svgProxy(svg, layer), { x: 56, w: 450, h: 190, xmin: 0, xmax: 60, ymin: -11, ymax: 11, xstep: 10, ystep: 5, xlabel: 't / ms', ylabel: 'p.d. / V' });
+    const raw = (t) => V0 * Math.sin((2 * Math.PI * t) / T);
+    const F = { ac: raw, half: (t) => Math.max(0, raw(t)), full: (t) => Math.abs(raw(t)) };
+    let fn = F[m];
+    if (m === 'smooth') {
+      const tau = rcS.value; const pts = []; let v = 0;
+      for (let i = 0; i <= 600; i++) { const t = i * 0.1; const s = Math.abs(raw(t)); v = s >= v ? s : v * Math.exp(-0.1 / tau); pts.push(v); }
+      fn = (t) => pts[Math.min(600, Math.round(t * 10))];
+      el('path', { d: pathOf(F.full, 0, 60, A.X, A.Y, 400), class: 'pd-curve pd-muted', 'stroke-dasharray': '3 4' }, A.plotG);
+    }
+    el('path', { d: pathOf(fn, 0, 60, A.X, A.Y, 400), class: 'pd-curve pd-a' }, A.plotG);
+    if (m === 'ac') {
+      const r = V0 / Math.SQRT2;
+      for (const s of [1, -1]) el('line', { x1: A.x, y1: A.Y(s * r), x2: A.x + A.w, y2: A.Y(s * r), class: 'pd-line pd-b', 'stroke-dasharray': '6 4' }, A.plotG);
+      el('text', { x: A.x + A.w - 4, y: A.Y(r) - 5, class: 'pd-tick pd-fill-b', 'text-anchor': 'end' }, A.plotG, 'V r.m.s.');
+    }
+    const lines = { ac: ['Sinusoidal a.c., f = 50 Hz', 'V r.m.s. = V₀/√2', 'mean power = ½ × peak power'], half: ['One diode:', 'only half of each cycle passes', 'current flows one way only'], full: ['Four diodes (bridge):', 'both halves pass,', 'all in the same direction'], smooth: ['Capacitor across the load:', 'discharges between peaks', 'bigger RC = smaller ripple'] }[m];
+    lines.forEach((tx, i) => el('text', { x: 530, y: 50 + i * 22, class: i ? 'pd-tick' : 'pd-label' }, layer, tx));
+    out([['V₀', `${fmt(V0, 1)} V`], ['V r.m.s.', `${fmt(V0 / Math.SQRT2, 2)} V`, 'b'], ['period', `${T} ms`]]);
+  }
+  draw();
+  note(wrap, 'The r.m.s. value is the steady (d.c.) p.d. that would give the same mean power in a resistor. Mains in many countries is 230 V r.m.s., so its peak is about 325 V.');
+};
+
+// 22.2 Photoelectric effect.
+D.photoelectric = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const metals = { caesium: ['Caesium', 2.1], sodium: ['Sodium', 2.3], zinc: ['Zinc', 4.3] };
+  const pick = hel('select', { class: 'pd-select' }, c);
+  for (const [k, v] of Object.entries(metals)) { const o = hel('option', { value: k }, pick, `${v[0]} (Φ = ${v[1]} eV)`); if (k === (wrap.dataset.metal || 'sodium')) o.selected = true; }
+  const lS = slider(c, { label: 'Wavelength λ', min: 200, max: 700, step: 5, value: num(wrap, 'lambda', 450), unit: 'nm' }, () => {});
+  const iS = slider(c, { label: 'Intensity', min: 1, max: 10, step: 1, value: 5 }, () => {});
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const colour = (l) => (l < 380 ? 'hsl(275 80% 60%)' : l > 650 ? 'hsl(0 85% 55%)' : `hsl(${Math.round(270 - ((l - 380) / 270) * 270)} 85% 55%)`);
+  let es = []; let prev = 0; let acc = 0;
+  animate(wrap, (t) => {
+    const dt = Math.min(0.05, t - prev); prev = t;
+    clear(layer);
+    const phi = metals[pick.value][1]; const lam = lS.value; const E = 1240 / lam; const K = E - phi; const f = 3e8 / (lam * 1e-9);
+    // lamp beam onto plate
+    const plateX = 230;
+    el('path', { d: `M40,40 L${plateX},110 L${plateX},170 L40,90 Z`, fill: colour(lam), opacity: 0.12 + iS.value * 0.03 }, layer);
+    el('circle', { cx: 40, cy: 65, r: 16, fill: colour(lam), opacity: 0.9 }, layer);
+    el('rect', { x: plateX, y: 90, width: 12, height: 100, class: 'pd-body' }, layer);
+    el('text', { x: plateX + 6, y: 208, class: 'pd-tick', 'text-anchor': 'middle' }, layer, metals[pick.value][0]);
+    if (K > 0) { acc += dt * iS.value * 3; while (acc > 1) { acc -= 1; es.push({ x: plateX + 14, y: 100 + Math.random() * 80, a: (Math.random() - 0.5) * 1.2, s: Math.sqrt(K) * 70 * (0.4 + Math.random() * 0.6) }); } }
+    es = es.filter((e) => e.x < 470 && e.y > 0 && e.y < 260);
+    for (const e of es) { e.x += Math.cos(e.a) * e.s * dt; e.y += Math.sin(e.a) * e.s * dt; el('circle', { cx: e.x, cy: e.y, r: 3.5, class: 'pd-fill-a' }, layer); }
+    if (K <= 0) el('text', { x: plateX + 30, y: 140, class: 'pd-label pd-fill-bad' }, layer, 'no electrons emitted');
+    // Ek max against f graph
+    const A = axes(svgProxy(svg, layer), { x: 520, y: 14, w: 180, h: 190, xmin: 0, xmax: 15, ymin: -5, ymax: 4, xstep: 5, ystep: 2, xlabel: 'f / 10¹⁴ Hz', ylabel: '' });
+    const f0 = (phi * 1.6e-19) / 6.63e-34 / 1e14;
+    el('line', { x1: A.X(0), y1: A.Y(-phi), x2: A.X(15), y2: A.Y((6.63e-34 * 15e14) / 1.6e-19 - phi), class: 'pd-line pd-muted', 'stroke-dasharray': '3 4' }, A.plotG);
+    el('line', { x1: A.X(f0), y1: A.Y(0), x2: A.X(15), y2: A.Y((6.63e-34 * 15e14) / 1.6e-19 - phi), class: 'pd-line pd-a pd-thick' }, A.plotG);
+    el('circle', { cx: A.X(f / 1e14), cy: A.Y(Math.max(0, K)), r: 5, class: 'pd-dot' }, A.plotG);
+    el('text', { x: 470, y: 110, class: 'pd-label', transform: 'rotate(-90 470 110)', 'text-anchor': 'middle' }, layer, 'E k max / eV');
+    out([['photon energy hf', `${fmt(E, 2)} eV`, 'b'], ['max k.e. = hf − Φ', K > 0 ? `${fmt(K, 2)} eV` : 'none (hf < Φ)', 'a'], ['threshold f₀', `${fmt(f0, 2)} × 10¹⁴ Hz (λ = ${fmt(1240 / phi, 0)} nm)`]]);
+  });
+  note(wrap, 'One photon gives all its energy to one electron. Brighter light means more photons per second, so more electrons per second, but never faster electrons. Below the threshold frequency nothing is emitted, however bright the light. Graph: gradient = h, y-intercept = −Φ.');
+};
+
+// 23.2 Random decay and half-life.
+D['half-life'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const hS = slider(c, { label: 'Half-life', min: 1, max: 6, step: 0.5, value: num(wrap, 'half', 2), unit: 's' }, () => reset());
+  const go = button(c, '⏸ Pause', () => { go.textContent = anim.toggle() ? '▶ Play' : '⏸ Pause'; });
+  button(c, '↺ Restart', () => reset());
+  const out = readout(wrap);
+  const layer = el('g', {}, svg); const grid = el('g', {}, svg);
+  const N0 = 200; let alive = []; let hist = []; let tLocal = 0; let prev = 0; let seed = 3;
+  const cells = [];
+  for (let i = 0; i < N0; i++) cells.push(el('circle', { cx: 24 + (i % 20) * 13, cy: 30 + Math.floor(i / 20) * 20, r: 5, class: 'pd-fill-a' }, grid));
+  function reset() { alive = cells.map(() => true); hist = [[0, N0]]; tLocal = 0; seed += 7; cells.forEach((n) => n.setAttribute('class', 'pd-fill-a')); }
+  reset();
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const anim = animate(wrap, (t) => {
+    const dt = Math.min(0.05, t - prev); prev = t;
+    if (tLocal < 20) {
+      tLocal += dt; const lam = Math.LN2 / hS.value; const p = 1 - Math.exp(-lam * dt);
+      alive.forEach((a, i) => { if (a && r() < p) { alive[i] = false; cells[i].setAttribute('class', 'pd-fill-muted'); cells[i].setAttribute('opacity', '0.35'); } });
+      const n = alive.filter(Boolean).length; hist.push([tLocal, n]);
+    }
+    clear(layer);
+    const A = axes(svgProxy(svg, layer), { x: 340, w: 360, h: 200, xmin: 0, xmax: 20, ymin: 0, ymax: N0, xstep: 2, ystep: 50, xlabel: 't / s', ylabel: 'N undecayed' });
+    el('path', { d: pathOf((s) => N0 * Math.exp((-Math.LN2 * s) / hS.value), 0, 20, A.X, A.Y, 200), class: 'pd-curve pd-muted', 'stroke-dasharray': '4 4' }, A.plotG);
+    el('path', { d: hist.map(([x, y], i) => `${i ? 'L' : 'M'}${A.X(x).toFixed(1)},${A.Y(y).toFixed(1)}`).join(''), class: 'pd-curve pd-a' }, A.plotG);
+    for (let k = 1; k <= 3; k++) { const th = k * hS.value; if (th <= 20) { el('line', { x1: A.X(th), y1: A.Y(N0 / 2 ** k), x2: A.X(th), y2: A.Y(0), class: 'pd-line pd-b', 'stroke-dasharray': '2 4' }, A.plotG); } }
+    const n = hist.at(-1)[1];
+    el('text', { x: 24, y: 236, class: 'pd-tick' }, layer, 'each dot is one nucleus; grey = decayed');
+    out([['time', `${fmt(tLocal, 1)} s`], ['undecayed N', `${n} of ${N0}`, 'a'], ['theory N₀e^(−λt)', fmt(N0 * Math.exp((-Math.LN2 * tLocal) / hS.value), 0)], ['decay constant λ = ln2 / t½', `${fmt(Math.LN2 / hS.value, 3)} s⁻¹`, 'b']]);
+  });
+  note(wrap, 'You cannot say which nucleus decays next (random), and decay is not affected by temperature or pressure (spontaneous). With many nuclei, the number left falls exponentially and halves every half-life. Dashed curve: N = N₀ e^(−λt).');
+};
+
+// 24.1 Attenuation of X-rays.
+D.attenuation = (wrap) => {
+  const svg = svgBox(wrap, 720, 250);
+  const c = controls(wrap);
+  const mats = { soft: ['Soft tissue', 0.2], bone: ['Bone', 0.6], lead: ['Lead', 5] };
+  const pick = hel('select', { class: 'pd-select' }, c);
+  for (const [k, v] of Object.entries(mats)) { const o = hel('option', { value: k }, pick, `${v[0]} (µ ≈ ${v[1]} cm⁻¹)`); if (k === (wrap.dataset.mat || 'bone')) o.selected = true; }
+  const xS = slider(c, { label: 'Thickness x', min: 0, max: 10, step: 0.1, value: num(wrap, 'x', 2), unit: 'cm' }, draw);
+  pick.addEventListener('change', draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  function draw() {
+    clear(layer);
+    const mu = mats[pick.value][1]; const x = xS.value; const frac = Math.exp(-mu * x);
+    const A = axes(svgProxy(svg, layer), { x: 60, w: 400, h: 190, xmin: 0, xmax: 10, ymin: 0, ymax: 100, xstep: 1, ystep: 25, xlabel: 'thickness x / cm', ylabel: 'I / I₀ (%)' });
+    for (const [k, v] of Object.entries(mats)) if (k !== pick.value) el('path', { d: pathOf((s) => 100 * Math.exp(-v[1] * s), 0, 10, A.X, A.Y, 200), class: 'pd-curve pd-muted', 'stroke-dasharray': '4 4' }, A.plotG);
+    el('path', { d: pathOf((s) => 100 * Math.exp(-mu * s), 0, 10, A.X, A.Y, 300), class: 'pd-curve pd-a' }, A.plotG);
+    const hvt = Math.LN2 / mu;
+    if (hvt <= 10) { el('line', { x1: A.X(0), y1: A.Y(50), x2: A.X(hvt), y2: A.Y(50), class: 'pd-line pd-b', 'stroke-dasharray': '4 4' }, A.plotG); el('line', { x1: A.X(hvt), y1: A.Y(50), x2: A.X(hvt), y2: A.Y(0), class: 'pd-line pd-b', 'stroke-dasharray': '4 4' }, A.plotG); }
+    el('circle', { cx: A.X(x), cy: A.Y(frac * 100), r: 6, class: 'pd-dot' }, A.plotG);
+    // beam through a block
+    const bx = 520; const bw = Math.max(4, x * 12);
+    el('rect', { x: bx, y: 70, width: bw, height: 100, class: 'pd-body' }, layer);
+    el('rect', { x: 480, y: 108, width: 40, height: 24, class: 'pd-area' }, layer);
+    el('rect', { x: bx + bw, y: 108, width: 190 - bw, height: 24, class: 'pd-area', opacity: Math.max(0.05, frac) }, layer);
+    el('text', { x: 500, y: 100, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'I₀');
+    el('text', { x: 690, y: 100, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'I');
+    out([['I = I₀ e^(−µx)', `${fmt(frac * 100, 1)} % gets through`, 'a'], ['half-value thickness ln2/µ', `${fmt(hvt, 2)} cm`, 'b']]);
+  }
+  draw();
+  note(wrap, 'Bone absorbs X-rays much more strongly than soft tissue, which gives the contrast in an X-ray image. Dashed curves show the other materials for comparison (values are typical, for illustration).');
+};
+
+// 25.2 Black-body spectrum and Wien's law.
+D['black-body'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const tS = slider(c, { label: 'Surface temperature T', min: 2500, max: 12000, step: 100, value: num(wrap, 't', 5800), unit: 'K' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const B = (l, T) => 1 / (l ** 5 * (Math.exp(0.014388 / (l * T)) - 1));
+  const starColour = (T) => (T < 3500 ? '#ff8a4c' : T < 5000 ? '#ffc27a' : T < 6500 ? '#fff1d6' : T < 8500 ? '#f2f5ff' : '#b9cbff');
+  function draw() {
+    clear(layer);
+    const T = tS.value; const lmax = 2.9e-3 / T;
+    const peak = Math.max(B(lmax, T), B(2.9e-3 / 5800, 5800));
+    const A = axes(svgProxy(svg, layer), { x: 56, w: 450, h: 190, xmin: 0, xmax: 2000, ymin: 0, ymax: 1.05, xstep: 250, ystep: 0.2, xlabel: 'wavelength λ / nm', ylabel: 'intensity (relative)' });
+    const vis = el('rect', { x: A.X(380), y: A.y, width: A.X(700) - A.X(380), height: A.h, class: 'pd-ring' }, A.plotG);
+    vis.setAttribute('opacity', '0.8');
+    el('text', { x: A.X(540), y: A.y + A.h - 6, class: 'pd-tick', 'text-anchor': 'middle' }, A.plotG, 'visible');
+    el('path', { d: pathOf((n) => B(Math.max(n, 20) * 1e-9, 5800) / peak, 20, 2000, A.X, A.Y, 300), class: 'pd-curve pd-muted', 'stroke-dasharray': '4 4' }, A.plotG);
+    el('path', { d: pathOf((n) => B(Math.max(n, 20) * 1e-9, T) / peak, 20, 2000, A.X, A.Y, 400), class: 'pd-curve pd-a' }, A.plotG);
+    el('line', { x1: A.X(lmax * 1e9), y1: A.y, x2: A.X(lmax * 1e9), y2: A.y + A.h, class: 'pd-line pd-b', 'stroke-dasharray': '3 4' }, A.plotG);
+    el('circle', { cx: 620, cy: 100, r: 44, fill: starColour(T), stroke: 'none' }, layer);
+    el('text', { x: 620, y: 170, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'colour of the star');
+    el('text', { x: 620, y: 190, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'dashed: the Sun, 5800 K');
+    out([['λ max = 2.9 × 10⁻³ / T', `${fmt(lmax * 1e9, 0)} nm`, 'b'], ['power per m² ∝ T⁴', `${fmt((T / 5800) ** 4, 2)} × the Sun's`, 'a']]);
+  }
+  draw();
+  note(wrap, 'Hotter stars peak at shorter wavelengths (Wien\'s displacement law) and emit far more power from each square metre (Stefan–Boltzmann law, L = 4πσr²T⁴).');
+};
+
 export const DIAGRAMS = Object.keys(D);
 // Names shown in the composer's "Interactive diagram" list.
 export const DIAGRAM_LABELS = {
@@ -1241,6 +1769,20 @@ export const DIAGRAM_LABELS = {
   'internal-resistance': 'e.m.f. and internal resistance',
   'potential-divider': 'Potential divider (with LDR / thermistor)',
   'alpha-scattering': 'Rutherford α-particle scattering',
+  'circular-motion': 'Uniform circular motion (cut the string)',
+  'grav-field': 'Gravitational field strength and potential',
+  'heating-curve': 'Heating curve of water (specific and latent heat)',
+  'gas-particles': 'Gas particles in a box (kinetic theory)',
+  shm: 'Simple harmonic motion: mass on a spring',
+  resonance: 'Resonance and damping',
+  'charge-deflection': 'Electron between charged plates',
+  'capacitor-rc': 'Capacitor charging and discharging',
+  'charge-in-b': 'Charged particle in a magnetic field',
+  'ac-rectify': 'A.c., r.m.s. and rectification',
+  photoelectric: 'Photoelectric effect',
+  'half-life': 'Random decay and half-life',
+  attenuation: 'X-ray attenuation',
+  'black-body': 'Black-body spectrum and Wien\'s law',
 };
 
 export function renderDiagrams(root) {
