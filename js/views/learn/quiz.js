@@ -3,6 +3,7 @@ import { sb, q, rpc } from '../../supa.js';
 import { h, add, clear, errorToast, confirmBox, fmtDate } from '../../ui.js';
 import { paths, coverStyle, progressRing } from '../../course/data.js';
 import { renderQuestion } from '../../render.js';
+import { flagButton } from '../../flags.js';
 import { confetti } from '../../course/widgets.js';
 
 export default async function quiz(root, { params, session }) {
@@ -56,7 +57,8 @@ export default async function quiz(root, { params, session }) {
       const x = qs[cur];
       clear(stage).append(
         h('div', { class: 'q-meta muted small' }, x.paper ? `📄 ${x.paper}${x.question_number ? ` Q${x.question_number}` : ''}` : ''),
-        renderQuestion(x, { number: cur + 1, answer: answers[x.id] || '', seed: data.quiz_id, onPick: (label) => {
+        renderQuestion(x, { number: cur + 1, answer: answers[x.id] || '', seed: data.quiz_id,
+          flag: flagButton(x, { place: 'quiz', label: `${ch.title} quiz · Q${cur + 1}` }), onPick: (label) => {
           answers[x.id] = label; localStorage.setItem(key, JSON.stringify(answers));
           if (cur < qs.length - 1) { setTimeout(() => { cur++; draw(); }, 250); } else draw();
           drawNav();
@@ -95,6 +97,7 @@ export default async function quiz(root, { params, session }) {
             h('a', { class: 'btn ghost', href: P.course(ch.course_id) }, 'Back to course')))),
       h('h2', 'Review'),
       h('div', { class: 'stack' }, (res.results || []).map((x, k) => renderQuestion(x, { number: k + 1, answer: x.choice || '', showKey: true, disabled: true, seed,
+        flag: flagButton(x, { place: 'quiz', label: `${ch.title} quiz · Q${k + 1}` }),
         awarded: x.choice && x.choice === x.answer ? 1 : 0 }))));
     if (pct >= 60) { confetti(innerWidth / 2, 220); setTimeout(() => confetti(innerWidth / 3, 260), 250); setTimeout(() => confetti((innerWidth * 2) / 3, 260), 500); }
     window.scrollTo(0, 0);

@@ -1,5 +1,6 @@
 import { sb, q, rpc } from '../../supa.js';
 import { h, card, pageHead, fmtDate, statusBadge, modal, field, select, toast, errorToast, REQUEST_KINDS, add } from '../../ui.js';
+import { flagDialog } from '../../flags.js';
 import { buildReport, buildSolvedPaper, exportButtons } from '../../report.js';
 
 export function requestDialog(session, preset = {}) {
@@ -38,6 +39,7 @@ export default async function attempt(root, { params, session }) {
     card(h('span', 'Your report ', statusBadge(a.status)), buildReport(paper, { comments })),
     h('div', { class: 'rp-tabs' }, h('h2', rel.solutions ? 'Solved paper' : 'Your answers')),
     buildSolvedPaper(paper, { extra: (qq, i) => h('div', { class: 'actions' },
-      h('button', { class: 'link small', onclick: () => requestDialog(session, { kinds: ['question', 'marking'], kind: 'question', attemptId: id, questionId: qq.id, testId: paper.test.id, subject: `${paper.test.title} · Q${i + 1}`, title: `Question ${i + 1}` }) }, 'Flag this question')) }),
+      h('button', { class: 'link small', onclick: (e) => flagDialog(qq, { place: 'review', label: `${paper.test.title} · Q${i + 1}`, attemptId: id }, () => { e.target.textContent = '⚑ Reported'; }) }, '⚑ Report a problem'),
+      h('button', { class: 'link small', onclick: () => requestDialog(session, { kinds: ['marking', 'question'], kind: 'marking', attemptId: id, questionId: qq.id, testId: paper.test.id, subject: `${paper.test.title} · Q${i + 1}`, title: `Question ${i + 1}` }) }, 'Query my marks')) }),
   );
 }

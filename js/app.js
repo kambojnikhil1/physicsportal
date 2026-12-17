@@ -5,6 +5,7 @@ import { renderLogin, renderNotConfigured } from './views/login.js';
 import { renderLanding } from './views/home.js';
 import * as theme from './theme.js';
 import * as notices from './notices.js';
+import * as flags from './flags.js';
 import { loadStyle } from './course/style.js';
 
 const app = document.getElementById('app');
@@ -29,6 +30,7 @@ const routes = [
   { path: '/staff/written/:id', view: () => import('./views/staff/written.js'), roles: STAFF },
   { path: '/staff/assignments/:id', view: () => import('./views/staff/assignment.js'), roles: STAFF },
   { path: '/staff/attempts/:id', view: () => import('./views/staff/attempt-review.js'), roles: STAFF },
+  { path: '/staff/flags', view: () => import('./views/staff/flags.js'), roles: STAFF },
   { path: '/staff/requests', view: () => import('./views/staff/requests.js'), roles: STAFF },
   { path: '/staff/import', view: () => import('./views/staff/import.js'), roles: ['admin'] },
   { path: '/staff/account', view: () => import('./views/account.js'), roles: STAFF },
@@ -72,13 +74,13 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
-    ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
+    ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
   ],
   student: [
     ['#/me', 'Home'], ['#/me/practice', 'Practice'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
@@ -124,13 +126,14 @@ function shell() {
     h('a', { href: role === 'student' ? '#/me/account' : '#/staff/account', class: 'user-name', title: 'Account' },
       session.profile.full_name || session.user.email,
       h('span', { class: `role-tag ${role}` }, role)),
+    role === 'student' ? null : flags.bell(),
     theme.toggleButton(),
     h('button', { class: 'btn ghost small', onclick: logout }, 'Log out'));
   const header = h('header', { class: 'topbar' },
     menuBtn, h('a', { class: 'brand', href: home() }, h('span', { class: 'logo' }, h('span', '⚛')), PORTAL_NAME), userMenu);
   const main = h('main', { class: 'main', id: 'main' });
   clear(app).append(header, role === 'student' ? notices.tickerSlot() : null, h('div', { class: 'layout' }, nav, main));
-  if (role === 'student') notices.startStudent(session.user.id);
+  if (role === 'student') notices.startStudent(session.user.id); else flags.startStaff();
   nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
 }
 
@@ -211,7 +214,7 @@ async function loadProfile(user) {
 async function onSession(s) {
   if (!s?.user) {
     session.user = null; session.profile = null;
-    notices.stop();
+    notices.stop(); flags.stopStaff();
     theme.setUser(null);
     showPublic();
     return;
@@ -235,7 +238,7 @@ async function onSession(s) {
 }
 
 export async function logout() {
-  notices.stop();
+  notices.stop(); flags.stopStaff();
   await sb.auth.signOut();
   session.user = null; session.profile = null;
   theme.setUser(null);

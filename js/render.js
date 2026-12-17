@@ -211,14 +211,16 @@ export const shownLabel = (q, label, seed) => (label ? shuffledView(q, seed).sho
 
 // Full question block used in previews, tests and reviews.
 // opts: {number, answer (student's), showKey, onPick(label), disabled, awarded,
-//        seed (attempt/quiz id: shuffles the choices for that attempt)}
+//        seed (attempt/quiz id: shuffles the choices for that attempt),
+//        flag (a Node, e.g. flags.flagButton(), shown at the right of the header)}
 export function renderQuestion(q, opts = {}) {
   if (opts.seed) q = shuffledView(q, opts.seed).q;
   const box = h('div', { class: 'question', id: `q-${q.id}` });
   box.append(h('div', { class: 'q-head' },
     h('span', { class: 'q-num' }, opts.number ? `Q${opts.number}` : ''),
     h('span', { class: 'q-marks' }, `${q.marks ?? 1} mark${Number(q.marks) === 1 ? '' : 's'}`),
-    opts.awarded !== undefined && opts.awarded !== null ? h('span', { class: `q-awarded ${Number(opts.awarded) > 0 ? 'good' : 'bad'}` }, `${opts.awarded} awarded`) : null));
+    opts.awarded !== undefined && opts.awarded !== null ? h('span', { class: `q-awarded ${Number(opts.awarded) > 0 ? 'good' : 'bad'}` }, `${opts.awarded} awarded`) : null,
+    opts.flag || null));
   box.append(renderRich(q.stem, q.images, { placeLeftovers: true }));
 
   if (q.type === 'mcq') {

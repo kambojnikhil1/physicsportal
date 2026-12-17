@@ -9,6 +9,7 @@ import { rpc } from '../supa.js';
 import { h, add, clear, errorToast, toast, select, fmtNum } from '../ui.js';
 import { LEVELS } from '../config.js';
 import { renderQuestion, renderRich, shownLabel, inlineHtml } from '../render.js';
+import { flagButton } from '../flags.js';
 import { answerEditor, photoPanel } from '../course/written.js';
 
 const DIFF = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
@@ -23,6 +24,8 @@ function loadPrefs(uid) {
 const savePrefs = (uid, s) => { try { localStorage.setItem(KEY(uid), JSON.stringify(s)); } catch (_) { /* full */ } };
 
 const pctText = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+// What a report about this question says it is: "0625/21/M/J/22 Q13".
+const pxLabel = (qq, i) => `${qq.paper ? `${qq.paper}${qq.question_number ? ` Q${qq.question_number}` : ''}` : `Q${i + 1}`}`;
 const blockName = (b) => String(b || 'Other').replace(/^Block \d+:\s*/, '');
 
 function notReady(root, e) {
@@ -231,6 +234,7 @@ export default async function practice(root, { session, query }) {
         qq.mine && !r ? h('span', { class: 'muted' }, `last time ${qq.mine.correct ? '✓ right' : '✗ wrong'}`) : null);
       const node = renderQuestion({ ...qq, answer: r?.answer }, {
         number: i + 1, answer: r?.choice || '', showKey: !!r, disabled: !!r, seed: uid,
+        flag: flagButton(qq, { place: 'practice', label: pxLabel(qq, i) }),
         onPick: r ? null : async (label) => {
           try {
             const res = await rpc('practice_check', { p_question: qq.id, p_choice: label });
@@ -294,7 +298,7 @@ export default async function practice(root, { session, query }) {
         qq.paper ? h('span', `📄 ${qq.paper}${qq.question_number ? ` · Q${qq.question_number}` : ''}`) : null,
         qq.chapter_name ? h('span', `📚 ${qq.chapter_name}`) : null,
         qq.difficulty ? h('span', { class: `px-diff d${qq.difficulty}` }, DIFF[qq.difficulty]) : null);
-      const qnode = renderQuestion(qq, { number: i + 1 });
+      const qnode = renderQuestion(qq, { number: i + 1, flag: flagButton(qq, { place: 'practice', label: pxLabel(qq, i) }) });
       const box = h('section', { class: 'wt px-written' });
       clear(stage).append(meta, qnode, box);
       writtenBox(box, qq, mine, (row) => { qq.mine = { done: row.done, self_score: row.self_score, total: row.total }; drawDots(); }, (fn) => { leave = fn; });

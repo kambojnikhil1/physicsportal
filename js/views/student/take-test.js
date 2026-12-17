@@ -1,6 +1,7 @@
 import { rpc } from '../../supa.js';
 import { h, clear, toast, errorToast, confirmBox, add } from '../../ui.js';
 import { renderQuestion } from '../../render.js';
+import { flagButton } from '../../flags.js';
 
 export default async function takeTest(root, { params }) {
   const id = params.id;
@@ -32,6 +33,7 @@ export default async function takeTest(root, { params }) {
     clear(stage).append(
       renderQuestion(qq, {
         number: current + 1, answer: answers[qq.id] || '', seed: paper.test.shuffle_choices === false ? null : id,
+        flag: flagButton(qq, { place: 'test', label: `${paper.test.title} · Q${current + 1}`, attemptId: id }),
         onPick: (label) => { answers[qq.id] = label; changed(); draw(); },
         onType: (text) => { answers[qq.id] = text; changed(); drawNav(); },
       }),
