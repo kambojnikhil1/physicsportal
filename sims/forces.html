@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forces lab</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  .fo-stage { height: 440px; }
+  :root.fs .fo-stage { height: 56vh; min-height: 440px; }
+  .fo-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
+  .fo-big { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .fo-pick { display: flex; gap: 6px; align-items: center; }
+  .fo-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
+  .fo-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
+  .fo-tag.bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, el = SK.el;
+  var G = 9.8;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  // Springs: k in N/m, elastic limit as a force in N
+  var SPRINGS = [
+    { id: 'a', name: 'Spring A (soft)', k: 20, lim: 8 },
+    { id: 'b', name: 'Spring B (stiff)', k: 40, lim: 16 },
+    { id: 'x', name: 'Mystery spring', k: pick([25, 30, 35, 45]), lim: 30 }
+  ];
+  var BOXES = [
+    { id: '10', name: '10 kg box', m: 10 }, { id: '20', name: '20 kg box', m: 20 }, { id: '50', name: '50 kg crate', m: 50 },
+    { id: 'x', name: 'Mystery box', m: pick([15, 25, 30, 40]) }
+  ];
+
+  var MISSIONS = [
+    { id: 'hooke', title: 'Mystery spring', text: 'Load the mystery spring one mass at a time and read the extension on the ruler. Plot your graph. Spring constant k = F ÷ x (x in metres).', points: 10,
+      answer: { unit: 'N/m', check: function (v) { return SK.close(v, SPRINGS[2].k, 0.06) || 'Not quite. k = force ÷ extension. Use newtons (100 g weighs 0.98 N) and metres.'; } } },
+    { id: 'limit', title: 'Past the limit', text: 'Overload the soft spring until it goes past its limit of proportionality. Then take the masses off. Does it go back?', points: 10 },
+    { id: 'steady', title: 'Steady speed', text: 'With friction on, get the box moving, then make the forces balance so it keeps moving at a steady speed for 3 seconds.', points: 10 },
+    { id: 'fma', title: 'Mystery mass', text: 'With no friction, push the mystery box with a known force and read its acceleration. Mass = F ÷ a.', points: 10,
+      answer: { unit: 'kg', check: function (v) { return SK.close(v, BOXES[3].m, 0.06) || 'Not quite. Turn friction off, then m = F ÷ a.'; } } }
+  ];
+
+  var S = {
+    tab: 'spring', spring: 'a', load: 0.1, x: 0, xv: 0, maxX: 0, showX: false, past: false,
+    box: '20', F: 0, fr: 40, friction: true, v: 0, pos: 0, t: 0, steadyT: 0, run: false
+  };
+
+  var app = document.getElementById('app');
+  var stage = el('canvas', { class: 'sk-stage fo-stage', role: 'img', 'aria-label': 'Experiment' });
+  var meters = el('div', { class: 'fo-meters', 'aria-live': 'off' });
+  var gHooke = new SK.Graph({ xLabel: 'extension / cm', yLabel: 'force / N', xMax: 50, yMin: 0, yMax: 10, color: '--c1', dots: 'only', autoY: false, title: 'Force against extension' });
+  var gV = new SK.Graph({ xLabel: 'time / s', yLabel: 'velocity / m/s', xMax: 10, yMin: 0, yMax: 5, color: '--c4', autoX: true, title: 'Velocity against time' });
+  var help = el('p', { class: 'sk-help' });
+  var controls = el('div');
+  var graphBox = el('div', { class: 'sk-graphs' });
+  var missions;
+
+  // ---------- Spring ----------
+  function spring() { return SPRINGS.filter(function (s) { return s.id === S.spring; })[0]; }
+  // Equilibrium extension (m) for the hanging weight. Past the limit the spring stretches much more
+  // easily, and it keeps some of that stretch for good (a permanent extension).
+  function eqX(W) {
+    var sp = spring(), xL = sp.lim / sp.k;
+    var perm = Math.max(0, S.maxX - xL) * 0.7;
+    var elastic = perm + W / sp.k;
+    if (W > sp.lim) { var plastic = xL + (W - sp.lim) / (0.3 * sp.k); if (plastic > elastic) return plastic; }
+    return elastic;
+  }
+  function addLoad(d) {
+    var nl = Math.round((S.load + d) * 10) / 10;
+    if (nl < 0.1 || nl > 1.0) { SK.sound.buzz(); return; }
+    S.load = nl; SK.sound.click();
+    var target = eqX(S.load * G);
+    if (target > S.maxX) S.maxX = target;
+    if (!S.past && S.load * G > spring().lim) { S.past = true; SK.sound.tone(160, 0.25, 'sawtooth', 0.12, 90); SK.toast('Past the limit of proportionality: the spring is stretching much more for each extra mass'); }
+    springLoop.start();
+  }
+  function plotPoint() {
+    // Points go on the graph from the ruler reading (to the nearest mm), like a real practical.
+    var xcm = Math.round(S.x * 1000) / 10, F = Math.round(S.load * G * 100) / 100;
+    gHooke.live = gHooke.live.filter(function (p) { return Math.abs(p[1] - F) > 1e-6; });
+    gHooke.live.push([xcm, F]); gHooke.live.sort(function (a, b) { return a[1] - b[1]; });
+    if (xcm > gHooke.xMax * 0.95) gHooke.xMax = SK.niceCeil(xcm * 1.2);
+    gHooke.draw(); SK.sound.beep();
+  }
+  var springLoop = SK.loop(function (dt) {
+    var target = eqX(S.load * G), w = 9;
+    var a = w * w * (target - S.x) - 2 * 0.12 * w * S.xv;
+    S.xv += a * dt; S.x += S.xv * dt;
+    if (S.past && S.load * G < spring().lim * 0.5 && missions && S.spring === 'a' && S.maxX > spring().lim / spring().k + 0.02) missions.complete('limit', 100, stage);
+    if (Math.abs(S.xv) < 0.002 && Math.abs(target - S.x) < 0.0005) { S.x = target; S.xv = 0; return false; }
+  }, draw);
+
+  // ---------- Box ----------
+  function box() { return BOXES.filter(function (b) { return b.id === S.box; })[0]; }
+  function frictionNow() {
+    if (!S.friction) return 0;
+    if (Math.abs(S.v) > 1e-6) return -Math.sign(S.v) * S.fr;
+    return Math.abs(S.F) <= S.fr ? -S.F : -Math.sign(S.F) * S.fr;   // static friction matches the push
+  }
+  var lastPlot = 0;
+  var boxLoop = SK.loop(function (dt) {
+    var m = box().m, f = frictionNow(), res = S.F + f, a = res / m;
+    var v0 = S.v; S.v += a * dt;
+    if (S.friction && v0 !== 0 && Math.sign(S.v) !== Math.sign(v0)) S.v = 0;   // friction stops it, never reverses it
+    S.v = Math.max(-25, Math.min(25, S.v));
+    S.pos += S.v * dt; S.t += dt; S.a = Math.abs(S.v) >= 25 ? 0 : a;
+    if (S.t - lastPlot >= 0.1) { lastPlot = S.t; gV.add(S.t, S.v); }
+    // Steady speed: moving, friction on, balanced forces
+    if (S.friction && Math.abs(S.v) > 0.5 && Math.abs(res) < 1e-6) { S.steadyT += dt; if (S.steadyT >= 3 && missions) missions.complete('steady', 100, stage); } else S.steadyT = 0;
+  }, draw);
+
+  // ---------- UI ----------
+  var tabs = SK.tabs([{ value: 'spring', label: "Hooke's law" }, { value: 'motion', label: 'Forces and motion' }], 'spring', function (t) { setTab(t); });
+  function sel(id, label, opts, value, onChange) {
+    var s = el('select', { id: id });
+    opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: o[0] === value ? '' : null }, o[1])); });
+    s.addEventListener('change', function () { onChange(s.value); });
+    return el('span', { class: 'fo-pick' }, el('label', { for: id }, label), s);
+  }
+  var sF = SK.slider({ label: 'Push (applied force)', min: -200, max: 200, step: 5, value: 0, decimals: 0, unit: 'N', onInput: function (v) { S.F = v; boxLoop.start(); } });
+  var sFr = SK.slider({ label: 'Friction force', min: 0, max: 100, step: 5, value: 40, decimals: 0, unit: 'N', onInput: function (v) { S.fr = v; boxLoop.start(); } });
+
+  function resetSpring() { S.load = 0.1; S.maxX = 0; S.past = false; S.x = eqX(S.load * G); S.maxX = S.x; S.xv = 0; gHooke.resetScale(); gHooke.clear(); draw(); }
+  function resetBox() { S.F = 0; S.v = 0; S.pos = 0; S.t = 0; S.a = 0; S.steadyT = 0; lastPlot = 0; sF.set(0); gV.resetScale(); gV.clear(); gV.add(0, 0); draw(); }
+
+  function setTab(t) {
+    springLoop.stop(); boxLoop.stop(); S.tab = t; tabs.set(t);
+    var rows = [];
+    if (t === 'spring') {
+      help.textContent = 'Hang masses on the spring (each 100 g mass weighs 0.98 N; the hanger is one of them). Wait for it to settle, read the bottom of the hanger on the ruler, then press “Plot point”. Extension = new length − original length.';
+      var xBtn = SK.button(S.showX ? '📏 Extension shown' : '📏 Show extension', function () { S.showX = !S.showX; xBtn.textContent = S.showX ? '📏 Extension shown' : '📏 Show extension'; xBtn.classList.toggle('on', S.showX); draw(); }, S.showX ? 'on' : '');
+      rows.push(el('div', { class: 'sk-row' },
+        sel('fo-spring', 'Spring', SPRINGS.map(function (s) { return [s.id, s.name]; }), S.spring, function (v) { S.spring = v; resetSpring(); }),
+        SK.button('➕ 100 g', function () { addLoad(0.1); }, 'go'), SK.button('➖ 100 g', function () { addLoad(-0.1); }, ''),
+        SK.button('📍 Plot point', plotPoint, ''), xBtn,
+        SK.button('↺ New spring', function () { resetSpring(); }, '')));
+      graphBox.replaceChildren(gHooke.wrap);
+      if (missions) missions.setActive('hooke');
+      resetSpring();
+    } else {
+      help.textContent = 'Drag the push slider (negative pushes to the left). Arrows show each force; the resultant force makes the box accelerate (F = m a). Friction acts against the motion, and only as hard as it needs to when the box is still.';
+      var frBtn = SK.button(S.friction ? 'Friction on' : 'Friction off (ice)', function () { S.friction = !S.friction; frBtn.textContent = S.friction ? 'Friction on' : 'Friction off (ice)'; frBtn.classList.toggle('on', S.friction); sFr.disable(!S.friction); boxLoop.start(); }, S.friction ? 'on' : '');
+      sFr.disable(!S.friction);
+      rows.push(el('div', { class: 'sk-row' }, sF, sFr));
+      rows.push(el('div', { class: 'sk-row' },
+        sel('fo-box', 'Object', BOXES.map(function (b) { return [b.id, b.name]; }), S.box, function (v) { S.box = v; resetBox(); }),
+        frBtn, SK.button('✋ Let go', function () { S.F = 0; sF.set(0); boxLoop.start(); }, ''), SK.button('↺ Reset', function () { boxLoop.stop(); resetBox(); }, '')));
+      graphBox.replaceChildren(gV.wrap);
+      if (missions) missions.setActive('fma');
+      resetBox();
+    }
+    controls.replaceChildren.apply(controls, rows);
+  }
+
+  // ---------- Drawing ----------
+  function arrow(ctx, x, y, dx, color, label, up) {
+    if (Math.abs(dx) < 2) return;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx - Math.sign(dx) * 10, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + dx, y); ctx.lineTo(x + dx - Math.sign(dx) * 14, y - 8); ctx.lineTo(x + dx - Math.sign(dx) * 14, y + 8); ctx.closePath(); ctx.fill();
+    ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = up ? 'bottom' : 'top';
+    ctx.fillText(label, x + dx / 2, y + (up ? -8 : 8));
+  }
+  function draw() {
+    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
+    ctx.clearRect(0, 0, w, h);
+    if (S.tab === 'spring') drawSpring(ctx, w, h, ink, dim); else drawBox(ctx, w, h, ink, dim);
+    meterDraw();
+    (S.tab === 'spring' ? gHooke : gV).draw();
+  }
+  function drawSpring(ctx, w, h, ink, dim) {
+    var cx = Math.min(w * 0.35, 220), top = 30, L0p = 70, HG = 50, px = (h - top - L0p - HG - 24) / 0.8;   // px per metre: 80 cm of ruler
+    // Stand
+    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(cx - 120, h - 16, 240, 10);
+    ctx.fillStyle = dim; ctx.fillRect(cx - 100, top - 14, 8, h - top); ctx.fillRect(cx - 100, top - 14, 110, 8);
+    // Ruler (0 at the bottom of the unstretched hanger)
+    var r0 = top + L0p + HG, rx = cx + 60;
+    ctx.fillStyle = 'rgba(250,204,21,.18)'; ctx.fillRect(rx, r0 - 10, 34, 0.82 * px + 14);
+    ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (var mm = 0; mm <= 800; mm += 5) {
+      var yy = r0 + mm / 1000 * px, len = mm % 50 === 0 ? 14 : mm % 10 === 0 ? 9 : 5;
+      if (px * 0.005 < 2.2 && mm % 10) continue;
+      ctx.beginPath(); ctx.moveTo(rx, yy); ctx.lineTo(rx + len, yy); ctx.stroke();
+      if (mm % 50 === 0) ctx.fillText(String(mm / 10), rx + 16, yy);
+    }
+    ctx.fillText('cm', rx + 2, r0 - 16);
+    // Spring coil
+    var sp = spring(), endY = top + L0p + S.x * px, coils = 14, amp = 12;
+    ctx.strokeStyle = S.spring === 'b' ? '#94a3b8' : S.spring === 'x' ? '#c084fc' : '#38bdf8'; ctx.lineWidth = S.spring === 'b' ? 3.2 : 2.2;
+    ctx.beginPath(); ctx.moveTo(cx, top - 6); ctx.lineTo(cx, top + 4);
+    for (var i = 0; i <= coils * 8; i++) { var fr = i / (coils * 8), yv = top + 4 + fr * (endY - top - 8); ctx.lineTo(cx + Math.sin(fr * coils * Math.PI * 2) * amp, yv); }
+    ctx.lineTo(cx, endY); ctx.stroke();
+    // Hanger and slotted masses
+    ctx.strokeStyle = dim; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, endY); ctx.lineTo(cx, endY + HG - 6); ctx.stroke();
+    var n = Math.round(S.load * 10), slotH = 4.6;
+    for (var k = 0; k < n; k++) {
+      var yk = endY + HG - (k + 1) * slotH;
+      ctx.fillStyle = k === 0 ? '#64748b' : k % 2 ? '#b45309' : '#d97706';
+      ctx.fillRect(cx - 22, yk, 44, slotH - 1);
+    }
+    // Pointer at the bottom of the hanger
+    var bot = endY + HG;
+    ctx.strokeStyle = SK.color('--c2'); ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(cx + 22, bot); ctx.lineTo(rx, bot); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = ink; ctx.font = '700 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(Math.round(S.load * 1000) + ' g', cx - 28, bot - 10);
+    ctx.textAlign = 'left'; ctx.fillStyle = dim; ctx.font = '600 12px Inter, system-ui, sans-serif';
+    ctx.fillText(sp.name, cx - 88, top - 24);
+  }
+  function drawBox(ctx, w, h, ink, dim) {
+    var gy = h - 60, cx = w / 2, m = box().m, bs = 50 + Math.sqrt(m) * 8;
+    // Ground scrolls past (the camera follows the box)
+    ctx.fillStyle = S.friction ? '#7c5a3a' : '#bae6fd'; ctx.fillRect(0, gy, w, 10);
+    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(0, gy + 10, w, h - gy - 10);
+    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    var scale = 40, off = S.pos * scale;
+    for (var mk = Math.floor((off - w) / scale / 2) * 2; mk * scale < off + w; mk += 2) {
+      var x = cx + mk * scale - off; if (x < -20 || x > w + 20) continue;
+      ctx.fillRect(x, gy + 10, 2, mk % 10 === 0 ? 14 : 7); if (mk % 10 === 0) ctx.fillText(mk + ' m', x, gy + 26);
+    }
+    // Box
+    var bx = cx - bs / 2, by = gy - bs;
+    ctx.fillStyle = S.box === 'x' ? '#7c3aed' : '#b45309'; ctx.fillRect(bx, by, bs, bs);
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 3; ctx.strokeRect(bx + 4, by + 4, bs - 8, bs - 8);
+    ctx.fillStyle = '#fff'; ctx.font = '800 14px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(S.box === 'x' ? '?' : m + ' kg', cx, by + bs / 2);
+    // Speed lines
+    if (Math.abs(S.v) > 2 && !SK.reduced) { ctx.strokeStyle = dim; ctx.lineWidth = 2; for (var i = 0; i < 3; i++) { var sx = S.v > 0 ? bx - 14 - i * 4 : bx + bs + 14 + i * 4; ctx.beginPath(); ctx.moveTo(sx, by + 14 + i * 16); ctx.lineTo(sx - Math.sign(S.v) * 18, by + 14 + i * 16); ctx.stroke(); } }
+    // Force arrows (1 px per N, capped)
+    var fs = Math.min(1.2, (w / 2 - 30) / 220), fr = frictionNow(), res = S.F + fr;
+    arrow(ctx, S.F >= 0 ? bx : bx + bs, by + bs * 0.35, S.F * fs, SK.color('--c1'), 'push ' + Math.abs(S.F) + ' N', true);
+    arrow(ctx, fr >= 0 ? bx : bx + bs, gy - 6, fr * fs, SK.color('--c2'), 'friction ' + SK.fmt(Math.abs(fr), 0) + ' N', false);
+    arrow(ctx, cx, by - 26, res * fs, SK.color('--c3'), 'resultant ' + SK.fmt(Math.abs(res), 0) + ' N', true);
+    if (Math.abs(res) < 1e-6) { ctx.fillStyle = SK.color('--c3'); ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('forces balanced: resultant 0 N', cx, by - 34); }
+  }
+  function meterDraw() {
+    var parts = [];
+    if (S.tab === 'spring') {
+      parts.push(el('span', null, 'load ', el('span', { class: 'fo-big' }, SK.fmt(S.load * G, 2) + ' N')));
+      parts.push(el('span', null, 'mass ', el('b', null, Math.round(S.load * 1000) + ' g')));
+      if (S.showX) parts.push(el('span', null, 'extension ', el('span', { class: 'fo-big' }, SK.fmt(S.x * 100, 1) + ' cm')));
+      if (S.past) parts.push(el('span', { class: 'fo-tag bad' }, 'Past the limit of proportionality'));
+      parts.push(el('span', { class: 'muted' }, gHooke.live.length + ' points plotted'));
+    } else {
+      var m = box().m, res = S.F + frictionNow();
+      parts.push(el('span', null, 'velocity ', el('span', { class: 'fo-big' }, SK.fmt(S.v, 1) + ' m/s')));
+      parts.push(el('span', null, 'acceleration ', el('span', { class: 'fo-big' }, SK.fmt(S.a || 0, 2) + ' m/s²')));
+      parts.push(el('span', null, 'resultant force ', el('b', null, SK.fmt(res, 0) + ' N')));
+      parts.push(el('span', null, 'mass ', el('b', null, S.box === 'x' ? '?' : m + ' kg')));
+      if (Math.abs(S.v) >= 25) parts.push(el('span', { class: 'fo-tag' }, 'Top speed for this track'));
+    }
+    meters.replaceChildren.apply(meters, parts);
+  }
+
+  SK.host.connect('forces').then(function () {
+    missions = SK.missions(MISSIONS);
+    app.append(
+      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🏋️ Forces lab'), tabs, SK.sound.button()),
+      el('div', { class: 'sk-card' }, stage, meters), graphBox, help, controls, missions.el);
+    setTab(SK.host.preset.tab === 'motion' ? 'motion' : 'spring');
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
+    document.addEventListener('sk-theme', draw);
+  });
+})();
+</script>
+</body>
+</html>
