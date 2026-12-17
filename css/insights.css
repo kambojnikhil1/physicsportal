@@ -1,0 +1,73 @@
+/* Question analysis, bulk question actions, test mistakes in Practice, password reset (SQL 0021). */
+
+/* ---------- Login: reset password ---------- */
+.login-sub { font-size: 1.15rem; margin: 0 0 .3rem; }
+.reset-sent { text-align: center; padding: .5rem 0 1rem; }
+.reset-sent .big { font-size: 2.4rem; }
+
+/* ---------- Assignment: question analysis ---------- */
+.ia-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin: .5rem 0 .75rem; }
+.ia-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; background: var(--raised); }
+.ia-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .85rem; padding: .3rem .8rem; border-radius: 99px; cursor: pointer; }
+.ia-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.ia-alert { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: .55rem .8rem; font-size: .9rem; margin: .4rem 0; }
+.ia-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 9.5rem; gap: .75rem; align-items: center; padding: .65rem .5rem; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 8px; }
+.ia-row:hover, .ia-row:focus-visible { background: var(--accent-soft); outline: none; }
+.ia-row.suspect { box-shadow: inset 3px 0 0 var(--bad); }
+.ia-no { font: 700 1.05rem var(--font-display); color: var(--accent); text-align: center; }
+.ia-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .15rem; }
+.ia-meta .badge { margin-left: 0; }
+.ia-text { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ia-choices { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.ia-choice { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.ia-choice b { color: var(--ink); font-weight: 700; }
+.ia-choice.key { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.ia-choice.key b { color: var(--good); }
+.ia-choice.top-wrong { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.ia-choice.top-wrong b { color: var(--bad); }
+.ia-score { text-align: right; }
+.ia-pct { font: 700 1.3rem var(--font-display); }
+.ia-pct.good { color: var(--good); } .ia-pct.warn { color: var(--warn); } .ia-pct.bad { color: var(--bad); }
+.ia-bar { height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; margin: .2rem 0; }
+.ia-bar span { display: block; height: 100%; border-radius: 6px; background: var(--muted); }
+.ia-bar span.good { background: var(--good); } .ia-bar span.warn { background: var(--warn); } .ia-bar span.bad { background: var(--bad); }
+.ia-topics { margin-top: 1.2rem; }
+.ia-topics h3, .modal h3 { font-size: 1rem; margin: .5rem 0; }
+.ia-detail-stats { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .9rem; color: var(--muted); }
+.ia-who { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .4rem; }
+.ia-person { display: flex; flex-direction: column; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
+.ia-person:hover { border-color: var(--accent); text-decoration: none; }
+@media (max-width: 640px) {
+  .ia-row { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  .ia-score { grid-column: 2; text-align: left; }
+}
+
+/* ---------- Question bank: tags and bulk actions ---------- */
+.tag-filter-wrap { display: inline-flex; flex: 0 1 170px; }
+.filters .tag-filter-wrap input[type=search] { flex: 1 1 auto; min-width: 0; }
+.tag-chip { border: 0; font: inherit; font-size: .75rem; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+.tag-chip:hover { text-decoration: underline; }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; padding: .5rem .7rem; margin-bottom: .5rem; border: 1px dashed var(--line); border-radius: 10px; font-size: .9rem; }
+.bulk-bar .check { margin: 0; }
+.bulk-bar .small-select { width: auto; padding: .3rem .5rem; font-size: .85rem; }
+.bulk-grow { flex: 1; }
+.q-row-tick { width: auto; flex: 0 0 auto; transform: scale(1.15); cursor: pointer; }
+.q-row.chosen { background: var(--accent-soft); }
+
+/* ---------- Practice: from your tests ---------- */
+.px-tests-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1.2rem; align-items: start; }
+.px-tests-count { display: flex; align-items: baseline; gap: .5rem; margin-bottom: .6rem; }
+.px-tests-count strong { font: 700 2.2rem var(--font-display); color: var(--accent); }
+.px-tests .btn.dim { opacity: .55; }
+.px-weak .px-label { padding: 0 0 .3rem; }
+.px-weak-row { display: grid; grid-template-columns: minmax(0, 1fr) 7rem auto; gap: .7rem; align-items: center; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.px-weak-row:last-child { border-bottom: 0; }
+.px-weak-name { min-width: 0; }
+.px-bar.wide { position: static; height: 6px; }
+.px-bar.wide span { background: var(--warn); }
+.px-from-test { color: var(--warn); font-weight: 600; }
+@media (max-width: 760px) {
+  .px-tests-grid { grid-template-columns: 1fr; }
+  .px-weak-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .px-weak-row .px-bar.wide { display: none; }
+}

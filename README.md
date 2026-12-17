@@ -44,6 +44,18 @@ The homepage links to pages anyone can use without signing up (migration `0020_g
   or save as PDF. Teachers get up to 100 questions, MCQ + written mixes and an answer key / mark schemes;
   everyone else gets question-only sheets of up to 20.
 
+## Question insights
+
+- **Question analysis** on every assignment: which questions most students missed, the wrong letter they chose,
+  who lost marks, topic averages, CSV export, and a "check the key" warning.
+- **Question bank** (admin): filter by tag; tick many questions and hide/show, set chapter, difficulty or level,
+  or add/remove tags in one go.
+- **Practice → From your tests**: students redo the questions they lost marks on in graded tests (only after results
+  are released) and get their weakest topics to practise.
+- **Forgot password?** on the login card for accounts with a real email (needs SMTP set up in Supabase).
+
+Setup: run `supabase/migrations/0021_insights.sql`; see [docs/SETUP.md](docs/SETUP.md).
+
 ## Import from Canvas
 
 Courses → **Import from Canvas**. Run `tools/canvas-export.js` in the browser console on your Canvas site
@@ -56,7 +68,7 @@ framed, captioned, auto-sized and zoomable. No SQL needed.
 
 2. Offline gradebook: CA1–CA4, unit/term tests, workbook, projects, weightage engine.
 3. Revision hub: notes → simulation → video → practice → quiz, PWA, flashcards.
-4. Gamification, mistake bank, weak-topic quiz, settings (themes, sound, fonts).
+4. Gamification, settings (themes, sound, fonts). (Mistake bank and weak topics are now in Practice.)
 5. Report cards (PDF) and analytics.
 
 ## Layout

@@ -1,5 +1,6 @@
 import { sb, q, rpc } from '../../supa.js';
 import { h, card, pageHead, table, fmtDate, scoreText, statusBadge, stat, pct, toCSV, downloadText, levelLabel, add, modal, toast, errorToast, confirmBox } from '../../ui.js';
+import { itemAnalysisCard } from './item-analysis.js';
 import { buildReport, buildSolvedPaper, printDocs, REPORT_RELEASE_OPTS, SOLUTIONS_OPTS, optLabel, lcFirst } from '../../report.js';
 
 export default async function assignment(root, { params }) {
@@ -7,7 +8,7 @@ export default async function assignment(root, { params }) {
   if (!a) { add(root, pageHead('Assignment not found')); return; }
   const [roster, attempts] = await Promise.all([
     q(sb.from('assignment_roster').select('student_id').eq('assignment_id', a.id)),
-    q(sb.from('attempts').select('id, student_id, attempt_no, status, score, max_score, started_at, submitted_at').eq('assignment_id', a.id).order('attempt_no')),
+    q(sb.from('attempts').select('id, student_id, attempt_no, status, score, max_score, started_at, submitted_at, answers, item_scores').eq('assignment_id', a.id).order('attempt_no')),
   ]);
   const ids = [...new Set([...roster.map((r) => r.student_id), ...attempts.map((x) => x.student_id)])];
   const people = ids.length ? await q(sb.from('profiles').select('id, full_name, student_code').in('id', ids)) : [];
@@ -87,5 +88,6 @@ export default async function assignment(root, { params }) {
       { label: 'Best score', render: (r) => scoreText(r.best) },
       { label: 'Attempts', render: (r) => r.attempts.length },
       { label: 'Submitted', render: (r) => fmtDate(r.best?.submitted_at) },
-    ], rows, { empty: 'No students in this assignment.', onRow: (r) => { if (r.latest) location.hash = `#/staff/attempts/${(r.best || r.latest).id}`; } })));
+    ], rows, { empty: 'No students in this assignment.', onRow: (r) => { if (r.latest) location.hash = `#/staff/attempts/${(r.best || r.latest).id}`; } })),
+    await itemAnalysisCard(a, rows));
 }
