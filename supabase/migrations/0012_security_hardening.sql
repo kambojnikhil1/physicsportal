@@ -1,6 +1,6 @@
 -- =====================================================================
--- 0011: security hardening (from the December 2026 security review).
--- Run once in the Supabase SQL Editor after 0001-0010. Safe to run again.
+-- 0012: security hardening (from the December 2026 security review).
+-- Run once in the Supabase SQL Editor after 0001-0011. Safe to run again.
 --
 --  1. Practice and topic quizzes no longer hand out the answer to a
 --     question that is in a test the student is taking right now (or may
