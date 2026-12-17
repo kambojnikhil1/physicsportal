@@ -40,6 +40,8 @@ function secretKey(): string {
 }
 
 const ROLES = ["admin", "teacher", "student"];
+// Supabase Auth itself refuses passwords shorter than 6 characters.
+const MIN_PASSWORD = 6;
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,39}$/;
 
 type NewUser = {
@@ -82,7 +84,7 @@ Deno.serve(async (req) => {
     let email = (u.email ?? "").trim().toLowerCase() || null;
     if (!full_name) throw new Error("Name is required");
     if (!ROLES.includes(role)) throw new Error(`Unknown role "${u.role}"`);
-    if (!u.password || u.password.length < 8) throw new Error("Password must be at least 8 characters");
+    if (!u.password || u.password.length < MIN_PASSWORD) throw new Error(`Password must be at least ${MIN_PASSWORD} characters`);
     if (username && !USERNAME_RE.test(username)) throw new Error(`Username "${username}" may only use a-z, 0-9, dot, dash, underscore (3-40 chars)`);
     if (!email && !username) throw new Error("Give an email or a username");
     if (!email) email = `${username}@${USERNAME_EMAIL_DOMAIN}`;
@@ -176,8 +178,8 @@ Deno.serve(async (req) => {
       }
 
       case "set_password": {
-        if (!body.id || !body.password || String(body.password).length < 8) {
-          return json({ error: "Password must be at least 8 characters" }, 400);
+        if (!body.id || !body.password || String(body.password).length < MIN_PASSWORD) {
+          return json({ error: `Password must be at least ${MIN_PASSWORD} characters` }, 400);
         }
         const { error } = await admin.auth.admin.updateUserById(body.id, { password: String(body.password) });
         if (error) throw new Error(error.message);
