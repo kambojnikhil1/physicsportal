@@ -36,6 +36,8 @@ export function paths(session) {
     courses: staff ? '#/staff/courses' : '#/me/courses',
     course: (id) => (staff ? `#/staff/learn/${id}` : `#/me/courses/${id}`),
     page: (id) => (staff ? `#/staff/learn/page/${id}` : `#/me/pages/${id}`),
+    practice: (id) => (staff ? `#/staff/learn/practice/${id}` : `#/me/practice/${id}`),
+    quiz: (id) => (staff ? `#/staff/learn/quiz/${id}` : `#/me/quiz/${id}`),
   };
 }
 
@@ -86,4 +88,15 @@ export function statusIcon(st) {
   if (st === 'done') return h('span', { class: 'pstat done', title: 'Completed' }, '✓');
   if (st === 'started') return h('span', { class: 'pstat started', title: 'In progress' }, '');
   return h('span', { class: 'pstat', title: 'Not started' }, '');
+}
+
+// Past paper question counts and my points (needs migration 0007; empty if not run yet).
+export async function pyqInfo(courseId) {
+  try {
+    const [counts, points] = await Promise.all([rpc('pyq_counts', { p_course: courseId }), rpc('my_course_points', { p_course: courseId })]);
+    return { counts: counts || {}, points: points || { quiz_points: 0, practice_points: 0, best: {}, practice: {} } };
+  } catch (e) {
+    console.warn('PYQ not available:', e.message);
+    return { counts: {}, points: { quiz_points: 0, practice_points: 0, best: {}, practice: {} } };
+  }
 }

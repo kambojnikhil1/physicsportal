@@ -44,6 +44,28 @@ export default async function courseEdit(root, { params, session, query }) {
     };
   }
 
+  let syllabus = null;
+  async function pickTopics(ch) {
+    syllabus = syllabus || await q(sb.from('chapters').select('code, name, block, sort_order').order('sort_order'));
+    const cur = new Set([...(ch.syllabus_codes || []), ...(ch.syllabus_code ? [ch.syllabus_code] : [])]);
+    const blocks = [...new Set(syllabus.map((c) => c.block || 'Other'))];
+    const form = h('form', { class: 'stack' },
+      h('p', { class: 'muted small' }, 'Students get “Practice PYQs” and a 20-question “Topic quiz” using past paper MCQs from the topics you tick.'),
+      h('div', { class: 'topic-pick' }, blocks.map((b) => h('fieldset', h('legend', b),
+        syllabus.filter((c) => (c.block || 'Other') === b).map((c) => h('label', { class: 'check' },
+          h('input', { type: 'checkbox', name: c.code, checked: cur.has(c.code) }), h('strong', c.code), ' ', c.name))))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn' }, 'Save topics')));
+    const m = modal(`Past paper topics for “${ch.title}”`, form, { wide: true });
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const codes = [...form.querySelectorAll('input:checked')].map((x) => x.name);
+      try {
+        await q(sb.from('course_chapters').update({ syllabus_codes: codes, syllabus_code: null }).eq('id', ch.id));
+        m.close(); toast('Topics saved'); reload();
+      } catch (ex) { errorToast(new Error(/syllabus_codes/.test(ex.message) ? 'Run the SQL file 0007_pyq.sql in Supabase first.' : ex.message)); }
+    };
+  }
+
   const rename = (current, label) => new Promise((resolve) => {
     const input = h('input', { value: current, required: true });
     const form = h('form', { class: 'stack' }, field(label, input), h('div', { class: 'actions' }, h('button', { class: 'btn' }, 'Save')));
@@ -118,6 +140,12 @@ export default async function courseEdit(root, { params, session, query }) {
         canEdit() ? h('span', { class: 'grip', title: 'Drag to reorder chapters' }, '⋮⋮') : null,
         h('span', { class: 'module-num' }, String(i + 1)),
         h('div', { class: 'b-chapter-title' }, h('strong', ch.title), h('span', { class: 'muted small' }, ` · ${s.total} page${s.total === 1 ? '' : 's'}`)),
+        (() => {
+          const codes = [...(ch.syllabus_codes || []), ...(ch.syllabus_code ? [ch.syllabus_code] : [])];
+          return canEdit() ? h('button', { class: `topic-chip ${codes.length ? 'on' : ''}`, title: 'Past paper topics for PYQ practice and quiz', onclick: () => pickTopics(ch).catch(errorToast) },
+            codes.length ? `📝 PYQ: ${codes.join(', ')}` : '📝 Link PYQ topics')
+            : codes.length ? h('span', { class: 'topic-chip on' }, `📝 PYQ: ${codes.join(', ')}`) : null;
+        })(),
         canEdit() ? toggle(ch.published, async (v) => { await q(sb.from('course_chapters').update({ published: v }).eq('id', ch.id)); reload(); }, ['Visible', 'Hidden']) : null,
         canEdit() ? h('div', { class: 'row-actions' },
           h('button', { class: 'btn small', onclick: () => newPage(ch) }, '+ Page'),
@@ -161,6 +189,8 @@ export default async function courseEdit(root, { params, session, query }) {
     const batches = await q(sb.from('batches').select('id, name, level').in('level', levels).eq('archived', false));
     const members = batches.length ? await q(sb.from('batch_students').select('batch_id, student:profiles(id, full_name, username)').in('batch_id', batches.map((b) => b.id))) : [];
     const prog = await q(sb.from('page_progress').select('student_id, page_id, status, updated_at').eq('course_id', tree.course.id));
+    let quizzes = [];
+    try { quizzes = await q(sb.from('topic_quizzes').select('student_id, chapter_id, score, total, points, submitted_at').eq('course_id', tree.course.id).not('submitted_at', 'is', null)); } catch { /* 0006 not run */ }
     const live = tree.pages.filter((p) => p.published && p.chapter.published);
     const liveIds = new Set(live.map((p) => p.id));
     const rows = new Map();
@@ -175,6 +205,13 @@ export default async function courseEdit(root, { params, session, query }) {
       if (p.status === 'done' && liveIds.has(p.page_id)) r.done++;
       if (!r.last || p.updated_at > r.last) r.last = p.updated_at;
     }
+    for (const r of rows.values()) {
+      const best = new Map();
+      for (const x of quizzes.filter((z) => z.student_id === r.id)) if (!best.has(x.chapter_id) || x.points > best.get(x.chapter_id).points) best.set(x.chapter_id, x);
+      r.quizPts = [...best.values()].reduce((a, x) => a + x.points, 0);
+      r.quizzes = quizzes.filter((z) => z.student_id === r.id).length;
+      for (const x of best.values()) if (!r.last || x.submitted_at > r.last) r.last = x.submitted_at;
+    }
     const list = [...rows.values()].sort((a, b) => b.done - a.done || String(a.full_name).localeCompare(b.full_name));
     el.append(
       h('p', { class: 'muted small' }, `${live.length} published pages. Students in: ${batches.map((b) => b.name).join(', ') || 'no classes yet'}.`),
@@ -183,6 +220,7 @@ export default async function courseEdit(root, { params, session, query }) {
         { label: 'Class', render: (r) => r.classes.join(', ') },
         { label: 'Progress', render: (r) => h('div', { style: { minWidth: '160px' } }, progressBar(live.length ? Math.round((r.done / live.length) * 100) : 0)) },
         { label: 'Pages done', render: (r) => `${r.done} / ${live.length}` },
+        { label: 'Quiz points', render: (r) => (r.quizzes ? `⭐ ${r.quizPts} (${r.quizzes} quiz${r.quizzes === 1 ? '' : 'zes'})` : '—') },
         { label: 'Last active', render: (r) => (r.last ? fmtDate(r.last) : '—') },
       ], list, { empty: 'No students in these classes yet.' }));
   }

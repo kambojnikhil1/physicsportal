@@ -244,3 +244,52 @@ a.tb { color: var(--ink); }
 .style-preview-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: clamp(1rem, 3vw, 2rem); }
 @media (max-width: 1000px) { .style-layout { grid-template-columns: 1fr; } .style-controls { position: static; max-height: none; } }
 @media (max-width: 600px) { .course-hero { padding: 1.3rem; } .course-hero-main { flex-direction: column; align-items: flex-start; gap: .6rem; } .course-hero-icon { font-size: 3rem; } .course-hero-title { font-size: 1.6rem; } }
+
+/* ---------- PYQ practice & topic quiz ---------- */
+.points-pill { display: inline-block; margin-top: .4rem; padding: 3px 12px; border-radius: 99px; font-weight: 800; font-size: .85rem; background: rgba(251, 191, 36, .18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, .45); }
+:root[data-theme="light"] .points-pill { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+.course-hero .points-pill { background: rgba(0, 0, 0, .25); color: #fff; border-color: rgba(255, 255, 255, .4); }
+.points-pill.big { font-size: 1.1rem; padding: 5px 16px; }
+.small-pill { margin: 0 0 0 .6rem; font-size: .75rem; }
+.pyq-row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; padding: .2rem .9rem .9rem; }
+.pyq-btn { display: flex; gap: .7rem; align-items: center; padding: .7rem .9rem; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); color: var(--ink); }
+.pyq-btn:hover { text-decoration: none; box-shadow: var(--glow); border-style: solid; }
+.pyq-btn.quiz { border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .1); }
+.pyq-btn strong { display: block; font-size: .92rem; }
+.pyq-btn small { display: block; color: var(--muted); font-size: .78rem; }
+.pyq-icon { font-size: 1.5rem; }
+@media (max-width: 600px) { .pyq-row { grid-template-columns: 1fr; } }
+.pyq-hero { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1.4rem 1.8rem; border-radius: 20px; color: #fff; margin-bottom: 1.1rem; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); }
+.pyq-hero .course-hero-sub { margin: 0; }
+.resume-kicker.light { color: rgba(255, 255, 255, .85); }
+.practice-score { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .6rem; color: var(--muted); }
+.practice-score strong { color: var(--good); font-size: 1.1rem; }
+.practice-dots, .q-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 1rem; }
+.q-dot.right { background: var(--good); color: #04130a; border-color: var(--good); }
+.q-dot.wrong { background: var(--bad); color: #1a0505; border-color: var(--bad); }
+.q-dot.right-old { box-shadow: inset 0 -3px 0 var(--good); }
+.q-dot.wrong-old { box-shadow: inset 0 -3px 0 var(--bad); }
+.q-meta { margin-bottom: .4rem; }
+.feedback { margin: .8rem 0; padding: .7rem 1rem; border-radius: 10px; font-weight: 700; }
+.feedback.good { background: var(--good-soft); color: var(--good); }
+.feedback.bad { background: var(--bad-soft); color: var(--bad); }
+.practice-stage .actions, .quiz-bar + .q-nav + div .actions { margin-top: 1rem; }
+.quiz-bar { position: sticky; top: 57px; z-index: 5; display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; margin-bottom: .8rem; border-radius: 12px; background: var(--panel-solid); border: 1px solid var(--line); }
+.quiz-bar strong { flex: 1; }
+.quiz-intro .steps { padding-left: 1.1rem; }
+.big-btn { padding: .8rem 1.6rem; font-size: 1.05rem; margin-top: .5rem; }
+.best-box { display: flex; align-items: center; gap: 1rem; margin-bottom: .8rem; }
+.best-box .pring-track, .result-card .pring-track { stroke: var(--line); }
+.best-box .pring-fill, .result-card .pring-fill { stroke: var(--accent); }
+.best-box .pring text, .result-card .pring text { fill: var(--ink); }
+.best-score { font: 700 1.8rem var(--font-display); }
+.attempt-list { list-style: none; padding: 0; margin: 0; }
+.attempt-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.result-card { display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap; }
+.topic-chip { border: 1px dashed var(--line); background: none; color: var(--muted); font: inherit; font-size: .78rem; padding: 3px 10px; border-radius: 99px; cursor: pointer; }
+.topic-chip.on { border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.topic-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; max-height: 60vh; overflow: auto; }
+.topic-pick fieldset { border: 1px solid var(--line); border-radius: 10px; padding: .5rem .8rem; margin: 0; }
+.topic-pick legend { font-weight: 700; font-size: .82rem; color: var(--accent); padding: 0 .3rem; }
+.practice-dots { max-height: 82px; overflow-y: auto; padding: 2px; }
+.practice-dots .q-dot { width: 30px; height: 30px; font-size: .78rem; }

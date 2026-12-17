@@ -37,6 +37,8 @@ const routes = [
   { path: '/staff/course-style', view: () => import('./views/staff/course-style.js'), roles: ['admin'] },
   { path: '/staff/learn/:id', view: () => import('./views/learn/course.js'), roles: STAFF },
   { path: '/staff/learn/page/:id', view: () => import('./views/learn/page.js'), roles: STAFF },
+  { path: '/staff/learn/practice/:id', view: () => import('./views/learn/practice.js'), roles: STAFF },
+  { path: '/staff/learn/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: STAFF },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
@@ -51,6 +53,8 @@ const routes = [
   { path: '/me/courses', view: () => import('./views/learn/courses.js'), roles: ['student'] },
   { path: '/me/courses/:id', view: () => import('./views/learn/course.js'), roles: ['student'] },
   { path: '/me/pages/:id', view: () => import('./views/learn/page.js'), roles: ['student'] },
+  { path: '/me/practice/:id', view: () => import('./views/learn/practice.js'), roles: ['student'] },
+  { path: '/me/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: ['student'] },
 ];
 
 const NAV = {
@@ -111,7 +115,7 @@ function shell() {
 }
 
 // Pages that belong under another menu item.
-const NAV_ALIAS = [[/^\/staff\/(pages|learn|course-style)\b/, '/staff/courses'], [/^\/me\/pages\b/, '/me/courses']];
+const NAV_ALIAS = [[/^\/staff\/(pages|learn|course-style)\b/, '/staff/courses'], [/^\/me\/(pages|practice|quiz)\b/, '/me/courses']];
 
 function highlightNav(path) {
   for (const [re, to] of NAV_ALIAS) if (re.test(path)) path = to;
