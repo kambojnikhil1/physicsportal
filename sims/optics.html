@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light and optics lab</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  .op-stage { height: 360px; background: #050b1c; }
+  :root.light .op-stage { background: #0b1430; }
+  :root.fs .op-stage { height: 52vh; min-height: 360px; }
+  .op-meters { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 8px; font-size: 14px; color: var(--dim); }
+  .op-meters b { color: var(--ink); font-size: 18px; }
+  .op-pick { display: flex; gap: 6px; align-items: center; }
+  .op-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
+  .op-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, el = SK.el;
+  var DEG = Math.PI / 180;
+  var MYST_N = [1.38, 1.42, 1.46, 1.52, 1.58, 1.62][Math.floor(Math.random() * 6)];
+  var MATERIALS = [{ id: 'glass', name: 'Glass (n = 1.50)', n: 1.5 }, { id: 'water', name: 'Water (n = 1.33)', n: 1.33 }, { id: 'myst', name: 'Mystery material', n: MYST_N }];
+  var COLOURS = [['#ff3b3b', -0.012], ['#ff9b2f', -0.007], ['#ffe94a', -0.003], ['#4cff6a', 0.002], ['#3fa9ff', 0.008], ['#a66bff', 0.014]];
+
+  var MISSIONS = [
+    { id: 'snell', title: 'Refractive index', text: 'Use the rectangular block of mystery material. Measure the angles of incidence and refraction, then n = sin i ÷ sin r.', points: 10,
+      answer: { unit: '', check: function (v) { return SK.close(v, MYST_N, 0.03) || 'Not quite. n = sin i ÷ sin r (angles from the normal), for the mystery material.'; } } },
+    { id: 'critical', title: 'Critical angle', text: 'With the semicircular glass block, find the angle at which the light just stops coming out of the flat side.', points: 10,
+      answer: { unit: '°', check: function (v) { return Math.abs(v - Math.asin(1 / 1.5) / DEG) <= 1.5 || 'Not quite. Increase the angle slowly until the refracted ray skims along the surface.'; } } },
+    { id: 'same', title: 'Same-size image', text: 'Lenses tab: make a real, inverted image that is the same size as the object.', points: 10 },
+    { id: 'magnify', title: 'Magnifying glass', text: 'Lenses tab: use a converging lens to make an upright image at least 2 times bigger.', points: 10 },
+    { id: 'maze1', title: 'Laser Maze 1', text: 'Guide the laser to the target.', points: 10 },
+    { id: 'maze2', title: 'Laser Maze 2', text: 'Two mirrors this time.', points: 10 },
+    { id: 'maze3', title: 'Laser Maze 3', text: 'Get round the wall with four mirrors.', points: 10 }
+  ];
+
+  var S = { tab: 'refr', shape: 'block', mat: 'glass', ang: 35, white: false, lensType: 'conv', u: 30, f: 12, level: 0, grid: null };
+
+  var app = document.getElementById('app');
+  var stage = el('canvas', { class: 'sk-stage op-stage', role: 'img', 'aria-label': 'Optics bench' });
+  var meters = el('div', { class: 'op-meters', 'aria-live': 'polite' });
+  var help = el('p', { class: 'sk-help' });
+  var controls = el('div');
+  var missions;
+
+  function setMeters() { meters.replaceChildren.apply(meters, Array.prototype.filter.call(arguments, Boolean)); }
+
+  // ---------- Geometry helpers ----------
+  function sub(a, b) { return [a[0] - b[0], a[1] - b[1]]; }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1]; }
+  function norm(a) { var l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; }
+  function hitSeg(p, d, a, b) {
+    var e = sub(b, a), den = d[0] * e[1] - d[1] * e[0];
+    if (Math.abs(den) < 1e-12) return null;
+    var ap = sub(a, p), t = (ap[0] * e[1] - ap[1] * e[0]) / den, s = (ap[0] * d[1] - ap[1] * d[0]) / den;
+    return t > 1e-6 && s >= 0 && s <= 1 ? t : null;
+  }
+  // Shape as a closed polygon, counter-clockwise in screen coords means outward normal = (e.y, -e.x)
+  function shapePoly(shape, cx, cy, R) {
+    var pts = [];
+    if (shape === 'block') pts = [[cx - R, cy - R * 0.55], [cx - R, cy + R * 0.55], [cx + R, cy + R * 0.55], [cx + R, cy - R * 0.55]];
+    else if (shape === 'semi') { pts.push([cx + R, cy]); pts.push([cx - R, cy]); for (var i = 1; i < 60; i++) { var a = Math.PI - i * Math.PI / 60; pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); } }
+    else { var hgt = R * 1.6; pts = [[cx, cy - hgt * 0.6], [cx - R, cy + hgt * 0.4], [cx + R, cy + hgt * 0.4]]; }
+    return pts;
+  }
+  function outward(a, b, poly) {
+    var e = sub(b, a), n = norm([e[1], -e[0]]);
+    // make sure it points away from the centroid
+    var c = poly.reduce(function (s, p) { return [s[0] + p[0] / poly.length, s[1] + p[1] / poly.length]; }, [0, 0]);
+    var mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (dot(sub(mid, c), n) < 0) n = [-n[0], -n[1]];
+    return n;
+  }
+  // Trace a ray through one glass shape. Returns list of segments [[p0, p1, inside, strength]] and the first-surface angles.
+  function trace(p, d, poly, n, w, h) {
+    var segs = [], infos = [], inside = false, strength = 1;
+    for (var k = 0; k < 24; k++) {
+      var best = null, bi = -1;
+      for (var i = 0; i < poly.length; i++) {
+        var a = poly[i], b = poly[(i + 1) % poly.length], t = hitSeg(p, d, a, b);
+        if (t !== null && (best === null || t < best)) { best = t; bi = i; }
+      }
+      if (best === null) { segs.push([p, [p[0] + d[0] * 3000, p[1] + d[1] * 3000], inside, strength]); break; }
+      var q = [p[0] + d[0] * best, p[1] + d[1] * best];
+      segs.push([p, q, inside, strength]);
+      var N = outward(poly[bi], poly[(bi + 1) % poly.length], poly);
+      var into = dot(d, N) < 0, nn = into ? N : [-N[0], -N[1]];   // nn points back towards where the ray came from
+      var n1 = into ? 1 : n, n2 = into ? n : 1, cosi = -dot(d, nn), r = n1 / n2, k2 = 1 - r * r * (1 - cosi * cosi);
+      var info = { at: q, normal: nn, i: Math.acos(Math.min(1, cosi)) / DEG, into: into };
+      if (k2 < 0) { d = norm([d[0] + 2 * cosi * nn[0], d[1] + 2 * cosi * nn[1]]); info.tir = true; info.r = null; }
+      else {
+        var cost = Math.sqrt(k2);
+        d = norm([r * d[0] + (r * cosi - cost) * nn[0], r * d[1] + (r * cosi - cost) * nn[1]]);
+        info.r = Math.acos(cost) / DEG; inside = !inside;
+      }
+      infos.push(info);
+      p = [q[0] + d[0] * 0.01, q[1] + d[1] * 0.01];
+    }
+    // The boundary to measure: where the light first goes in (block, prism), or where it tries to leave the flat side (semicircle)
+    segs.info = S.shape === 'semi' ? infos.filter(function (x) { return !x.into; })[0] || infos[0] : infos[0];
+    return segs;
+  }
+
+  // ---------- Refraction tab ----------
+  function drawRefr(ctx, w, h) {
+    var cx = w / 2, cy = h / 2, R = Math.min(w * 0.22, 130);
+    var mat = S.shape === 'semi' ? MATERIALS[0] : MATERIALS.filter(function (m) { return m.id === S.mat; })[0];
+    var poly = shapePoly(S.shape, cx, S.shape === 'semi' ? cy - R * 0.15 : cy, R);
+    // glass
+    ctx.fillStyle = 'rgba(125,211,252,.16)'; ctx.strokeStyle = 'rgba(186,230,253,.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); poly.forEach(function (pt, i) { i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // laser: aim at a point on the first surface
+    var target, dir, a = S.ang * DEG;
+    if (S.shape === 'block') { target = [cx - R * 0.3, cy - R * 0.55]; dir = [Math.sin(a), Math.cos(a)]; }
+    else if (S.shape === 'semi') { target = [cx, cy - R * 0.15]; dir = [Math.sin(a), -Math.cos(a)]; }
+    else { var A = poly[0], B = poly[1], m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], nrm = outward(A, B, poly); target = m; var base = Math.atan2(-nrm[1], -nrm[0]); dir = [Math.cos(base + a), Math.sin(base + a)]; }
+    var start = [target[0] - dir[0] * (R * 1.5), target[1] - dir[1] * (R * 1.5)];
+    if (S.shape === 'semi') start = [target[0] - dir[0] * (R * 1.9), target[1] - dir[1] * (R * 1.9)];
+    // laser box
+    ctx.save(); ctx.translate(start[0], start[1]); ctx.rotate(Math.atan2(dir[1], dir[0]));
+    ctx.fillStyle = '#334155'; ctx.fillRect(-34, -9, 36, 18); ctx.fillStyle = '#ef4444'; ctx.fillRect(0, -4, 4, 8); ctx.restore();
+    var cols = S.white && S.shape === 'prism' ? COLOURS : [['#ff3b3b', 0]];
+    var info = null;
+    cols.forEach(function (c) {
+      var segs = trace(start, dir, poly, mat.n + c[1] * (S.white ? 3 : 0), w, h);
+      segs.forEach(function (s) {
+        ctx.strokeStyle = c[0]; ctx.lineWidth = S.white ? 2 : 3; ctx.shadowColor = c[0]; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke(); ctx.shadowBlur = 0;
+      });
+      if (!info) info = segs.info;
+    });
+    // normal and angles at the surface that matters
+    if (info) {
+      var nn = info.normal, at = info.at, L = R * 0.9;
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(226,232,240,.75)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(at[0] + nn[0] * L, at[1] + nn[1] * L); ctx.lineTo(at[0] - nn[0] * L, at[1] - nn[1] * L); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('normal', at[0] + nn[0] * L + 4, at[1] + nn[1] * L);
+    }
+    var iDeg = info ? Math.round(info.i) : 0, rDeg = info && info.r !== null ? Math.round(info.r) : null;
+    setMeters(
+      el('span', null, 'angle of incidence ', el('b', null, iDeg + '°')),
+      el('span', null, 'angle of refraction ', el('b', null, rDeg === null ? '—' : rDeg + '°')),
+      info && info.tir ? el('span', { class: 'op-tag' }, 'Total internal reflection') : null,
+      S.shape === 'semi' ? el('span', null, 'Light goes into the block through the curved side, straight towards the centre, so it only bends at the flat side.') : null);
+  }
+
+  // ---------- Lenses tab ----------
+  function lensCalc() {
+    var f = S.lensType === 'conv' ? S.f : -S.f, u = S.u;
+    if (Math.abs(u - f) < 1e-6) return { inf: true, f: f, u: u };
+    var v = 1 / (1 / f - 1 / u);       // real-is-positive: v > 0 real image on the far side
+    return { f: f, u: u, v: v, m: -v / u, real: v > 0 };
+  }
+  function drawLens(ctx, w, h) {
+    var c = lensCalc(), ax = h / 2, lx = w / 2, scale = Math.min((w / 2 - 20) / Math.max(48, S.u + 4), 7), oh = 46;
+    var X = function (d) { return lx + d * scale; };
+    ctx.strokeStyle = 'rgba(148,163,184,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, ax); ctx.lineTo(w, ax); ctx.stroke();
+    // lens
+    ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(lx, ax - 120); ctx.lineTo(lx, ax + 120); ctx.stroke();
+    var tip = function (y, up) { var s = c.f > 0 ? (up ? -1 : 1) : (up ? 1 : -1); ctx.beginPath(); ctx.moveTo(lx - 10, y + s * 10); ctx.lineTo(lx, y); ctx.lineTo(lx + 10, y + s * 10); ctx.stroke(); };
+    tip(ax - 120, true); tip(ax + 120, false);
+    // F and 2F marks
+    ctx.fillStyle = '#e2e8f0'; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center';
+    [[-2, '2F'], [-1, 'F'], [1, 'F'], [2, '2F']].forEach(function (m) { var x = X(m[0] * S.f); if (x < 4 || x > w - 4) return; ctx.fillRect(x - 1, ax - 6, 2, 12); ctx.fillText(m[1], x, ax + 22); });
+    // object
+    var ox = X(-S.u);
+    arrow(ctx, ox, ax, ax - oh, '#fbbf24', false);
+    if (c.inf) {
+      ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'center'; ctx.fillText('Object at F: the rays come out parallel, so no image forms', w / 2, 24);
+    } else {
+      var ix = X(c.v), ihy = ax - oh * c.m;
+      // principal rays
+      var rays = [];
+      // 1: parallel to the axis, then through (or away from) the far F
+      rays.push([[ox, ax - oh], [lx, ax - oh], c.f > 0 ? [X(S.f), ax] : [X(-S.f), ax], c.f > 0]);
+      // 2: straight through the centre
+      rays.push([[ox, ax - oh], [lx, ax], null, true]);
+      ctx.lineWidth = 2;
+      rays.forEach(function (r, k) {
+        ctx.strokeStyle = k ? '#f472b6' : '#22d3ee';
+        ctx.beginPath(); ctx.moveTo(r[0][0], r[0][1]); ctx.lineTo(r[1][0], r[1][1]); ctx.stroke();
+        var dir;
+        if (r[2]) dir = c.f > 0 ? norm(sub(r[2], r[1])) : norm(sub(r[1], r[2])); else dir = norm(sub(r[1], r[0]));
+        ctx.beginPath(); ctx.moveTo(r[1][0], r[1][1]); ctx.lineTo(r[1][0] + dir[0] * 2000, r[1][1] + dir[1] * 2000); ctx.stroke();
+        if (!c.real) {   // virtual image: extend backwards, dashed
+          ctx.setLineDash([5, 5]); ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.moveTo(r[1][0], r[1][1]); ctx.lineTo(r[1][0] - dir[0] * 2000, r[1][1] - dir[1] * 2000); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        }
+      });
+      if (ix > -50 && ix < w + 50) arrow(ctx, ix, ax, ihy, '#a3e635', !c.real);
+    }
+    var desc = c.inf ? 'no image' : [c.real ? 'real' : 'virtual', c.m < 0 ? 'inverted' : 'upright', Math.abs(c.m) > 1.02 ? 'magnified' : Math.abs(c.m) < 0.98 ? 'diminished' : 'same size'].join(', ');
+    setMeters(
+      el('span', null, 'object distance ', el('b', null, SK.fmt(S.u, 1) + ' cm')),
+      el('span', null, 'focal length ', el('b', null, (c.f > 0 ? '' : '−') + S.f + ' cm')),
+      c.inf ? null : el('span', null, 'image distance ', el('b', null, SK.fmt(Math.abs(c.v), 1) + ' cm'), c.real ? ' (other side)' : ' (same side as object)'),
+      c.inf ? null : el('span', null, 'magnification ', el('b', null, SK.fmt(Math.abs(c.m), 2) + '×')),
+      el('span', { class: 'op-tag' }, desc));
+    if (!c.inf && missions) {
+      if (c.real && Math.abs(Math.abs(c.m) - 1) <= 0.04) missions.complete('same', 100, stage);
+      if (S.lensType === 'conv' && !c.real && c.m >= 2) missions.complete('magnify', 100, stage);
+    }
+  }
+  function arrow(ctx, x, y0, y1, col, dashed) {
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4; if (dashed) ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); ctx.setLineDash([]);
+    var s = y1 < y0 ? 1 : -1; ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x - 8, y1 + s * 12); ctx.lineTo(x + 8, y1 + s * 12); ctx.closePath(); ctx.fill();
+  }
+
+  // ---------- Laser Maze ----------
+  // Grid 8 × 6. Laser starts at an edge cell. '/' and '\' mirrors. # = wall.
+  var LEVELS = [
+    { laser: [0, 1, 'R'], target: [5, 4], walls: [], mirrors: 1 },
+    { laser: [0, 0, 'R'], target: [0, 5], walls: [[3, 1], [3, 2], [3, 3], [7, 3]], mirrors: 2 },
+    { laser: [0, 2, 'R'], target: [7, 0], walls: [[4, 0], [4, 1], [4, 2], [4, 3], [4, 4]], mirrors: 4 }
+  ];
+  var DIRS = { R: [1, 0], L: [-1, 0], U: [0, -1], D: [0, 1] };
+  function bounce(dir, m) {
+    if (m === '/') return { R: 'U', U: 'R', L: 'D', D: 'L' }[dir];
+    return { R: 'D', D: 'R', L: 'U', U: 'L' }[dir];
+  }
+  function newGrid() { var g = []; for (var y = 0; y < 6; y++) { g.push([]); for (var x = 0; x < 8; x++) g[y].push(''); } return g; }
+  function mazePath() {
+    var L = LEVELS[S.level], x = L.laser[0], y = L.laser[1], d = L.laser[2], path = [[x, y]], hit = false;
+    for (var k = 0; k < 200; k++) {
+      var m = S.grid[y][x];
+      if (m === '/' || m === '\\') d = bounce(d, m);
+      var nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+      if (nx < 0 || ny < 0 || nx > 7 || ny > 5) { path.push([x + DIRS[d][0] * 0.5, y + DIRS[d][1] * 0.5]); break; }
+      if (L.walls.some(function (wl) { return wl[0] === nx && wl[1] === ny; })) { path.push([x + DIRS[d][0] * 0.5, y + DIRS[d][1] * 0.5]); break; }
+      x = nx; y = ny; path.push([x, y]);
+      if (x === L.target[0] && y === L.target[1]) { hit = true; break; }
+    }
+    return { path: path, hit: hit };
+  }
+  var mazeBox = null;
+  function mazeGeom(w, h) { var cell = Math.min((w - 20) / 8, (h - 20) / 6); return { cell: cell, ox: (w - cell * 8) / 2, oy: (h - cell * 6) / 2 }; }
+  function used() { var n = 0; S.grid.forEach(function (r) { r.forEach(function (c) { if (c) n++; }); }); return n; }
+  function drawMaze(ctx, w, h) {
+    var L = LEVELS[S.level], g = mazeGeom(w, h), c = g.cell; mazeBox = g;
+    for (var y = 0; y < 6; y++) for (var x = 0; x < 8; x++) {
+      var px = g.ox + x * c, py = g.oy + y * c;
+      ctx.fillStyle = (x + y) % 2 ? 'rgba(148,163,184,.06)' : 'rgba(148,163,184,.1)'; ctx.fillRect(px, py, c, c);
+      if (L.walls.some(function (wl) { return wl[0] === x && wl[1] === y; })) { ctx.fillStyle = '#475569'; ctx.fillRect(px + 2, py + 2, c - 4, c - 4); }
+      var m = S.grid[y][x];
+      if (m) { ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); if (m === '/') { ctx.moveTo(px + c * 0.18, py + c * 0.82); ctx.lineTo(px + c * 0.82, py + c * 0.18); } else { ctx.moveTo(px + c * 0.18, py + c * 0.18); ctx.lineTo(px + c * 0.82, py + c * 0.82); } ctx.stroke(); }
+    }
+    // target
+    var tx = g.ox + (L.target[0] + 0.5) * c, ty = g.oy + (L.target[1] + 0.5) * c, res = mazePath();
+    [0.42, 0.28, 0.14].forEach(function (r, i) { ctx.fillStyle = i % 2 ? '#f8fafc' : (res.hit ? '#22c55e' : '#ef4444'); ctx.beginPath(); ctx.arc(tx, ty, c * r, 0, 7); ctx.fill(); });
+    // laser
+    var lxp = g.ox + (L.laser[0] + 0.5) * c, lyp = g.oy + (L.laser[1] + 0.5) * c;
+    ctx.fillStyle = '#334155'; ctx.fillRect(lxp - c * 0.35, lyp - c * 0.2, c * 0.5, c * 0.4); ctx.fillStyle = '#ef4444'; ctx.fillRect(lxp + c * 0.15, lyp - c * 0.08, c * 0.1, c * 0.16);
+    ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3; ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = 10; ctx.beginPath();
+    res.path.forEach(function (p, i) { var X = g.ox + (p[0] + 0.5) * c, Y = g.oy + (p[1] + 0.5) * c; i ? ctx.lineTo(X, Y) : ctx.moveTo(X + c * 0.25, Y); }); ctx.stroke(); ctx.shadowBlur = 0;
+    setMeters(el('span', null, 'mirrors used ', el('b', null, used() + ' of ' + L.mirrors)), res.hit ? el('span', { class: 'op-tag' }, '🎯 Target hit!') : el('span', null, 'Tap a square to place a mirror, tap again to turn it, a third time to remove it.'));
+    if (res.hit && missions && !S.won) { S.won = true; SK.sound.chime(); missions.complete('maze' + (S.level + 1), 100, stage); }
+  }
+  stage.addEventListener('pointerdown', function (e) {
+    if (S.tab !== 'maze' || !mazeBox) return;
+    var r = stage.getBoundingClientRect(), x = Math.floor((e.clientX - r.left - mazeBox.ox) / mazeBox.cell), y = Math.floor((e.clientY - r.top - mazeBox.oy) / mazeBox.cell);
+    if (x < 0 || y < 0 || x > 7 || y > 5) return;
+    var L = LEVELS[S.level];
+    if ((x === L.laser[0] && y === L.laser[1]) || (x === L.target[0] && y === L.target[1]) || L.walls.some(function (wl) { return wl[0] === x && wl[1] === y; })) return;
+    var cur = S.grid[y][x], next = cur === '' ? '/' : cur === '/' ? '\\' : '';
+    if (cur === '' && used() >= L.mirrors) { SK.sound.buzz(); SK.toast('No mirrors left: tap one of yours to move it'); return; }
+    S.grid[y][x] = next; SK.sound.click(); draw();
+  });
+
+  // ---------- UI ----------
+  function sel(id, label, opts, value, onChange) {
+    var s = el('select', { id: id });
+    opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: o[0] === value ? '' : null }, o[1])); });
+    s.addEventListener('change', function () { onChange(s.value); });
+    return el('span', { class: 'op-pick' }, el('label', { for: id }, label), s);
+  }
+  var tabs = SK.tabs([{ value: 'refr', label: 'Refraction' }, { value: 'lens', label: 'Lenses' }, { value: 'maze', label: 'Laser Maze' }], 'refr', function (t) { setTab(t); });
+  function setTab(t) {
+    S.tab = t; tabs.set(t);
+    var rows = [];
+    if (t === 'refr') {
+      help.textContent = 'Change the angle of the laser and watch the ray bend at the boundary. Angles are measured from the normal (the dashed line).';
+      rows.push(el('div', { class: 'sk-row' },
+        sel('op-shape', 'Block', [['block', 'Rectangular block'], ['semi', 'Semicircular block'], ['prism', 'Triangular prism']], S.shape, function (v) { S.shape = v; setTab('refr'); }),
+        S.shape === 'block' ? sel('op-mat', 'Material', MATERIALS.map(function (m) { return [m.id, m.name]; }), S.mat, function (v) { S.mat = v; draw(); }) : null,
+        S.shape === 'prism' ? SK.button(S.white ? '🌈 White light' : '🔴 Red laser', function () { S.white = !S.white; setTab('refr'); }, S.white ? 'on' : '') : null));
+      rows.push(el('div', { class: 'sk-row' }, SK.slider({ label: 'Angle of incidence', min: 0, max: 85, step: 1, value: S.ang, decimals: 0, unit: '°', onInput: function (v) { S.ang = v; draw(); } })));
+    } else if (t === 'lens') {
+      help.textContent = 'Move the object and watch where the image forms. Solid image = real (can be caught on a screen); dashed = virtual.';
+      rows.push(el('div', { class: 'sk-row' }, sel('op-lens', 'Lens', [['conv', 'Converging (convex)'], ['div', 'Diverging (concave)']], S.lensType, function (v) { S.lensType = v; draw(); })));
+      rows.push(el('div', { class: 'sk-row' },
+        SK.slider({ label: 'Object distance', min: 3, max: 48, step: 0.5, value: S.u, unit: 'cm', onInput: function (v) { S.u = v; draw(); } }),
+        SK.slider({ label: 'Focal length', min: 6, max: 20, step: 1, value: S.f, decimals: 0, unit: 'cm', onInput: function (v) { S.f = v; draw(); } })));
+    } else {
+      help.textContent = 'Place mirrors to steer the laser into the target. You have a limited number of mirrors.';
+      rows.push(el('div', { class: 'sk-row' }, SK.tabs(LEVELS.map(function (l, i) { return { value: i, label: 'Level ' + (i + 1) }; }), S.level, function (i) { S.level = i; S.grid = newGrid(); S.won = false; draw(); }),
+        SK.button('↺ Clear mirrors', function () { S.grid = newGrid(); S.won = false; draw(); }, '')));
+    }
+    controls.replaceChildren.apply(controls, rows);
+    if (missions) missions.setActive(t === 'refr' ? (S.shape === 'semi' ? 'critical' : 'snell') : t === 'lens' ? 'same' : 'maze' + (S.level + 1));
+    draw();
+  }
+  function draw() {
+    var f = SK.fit(stage), ctx = f.ctx; ctx.clearRect(0, 0, f.w, f.h);
+    if (S.tab === 'refr') drawRefr(ctx, f.w, f.h); else if (S.tab === 'lens') drawLens(ctx, f.w, f.h); else drawMaze(ctx, f.w, f.h);
+  }
+
+  SK.host.connect('optics').then(function () {
+    missions = SK.missions(MISSIONS);
+    S.grid = newGrid();
+    app.append(el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🔦 Light and optics lab'), tabs, SK.sound.button()),
+      el('div', { class: 'sk-card' }, stage, meters), help, controls, missions.el);
+    var t = SK.host.preset.tab;
+    setTab(t === 'lens' || t === 'maze' ? t : 'refr');
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
+    document.addEventListener('sk-theme', draw);
+  });
+})();
+</script>
+</body>
+</html>

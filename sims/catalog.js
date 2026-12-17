@@ -63,6 +63,27 @@ export const SIMS = [
       { id: 'shc', title: 'Find c of the mystery metal', points: 10 },
     ],
   },
+  {
+    id: 'optics',
+    title: 'Light and optics lab',
+    icon: '🔦',
+    chapter: '3.2 Light',
+    block: 3,
+    place: { chapters: ['3.2'], words: ['bending light', 'refraction', 'lenses', 'lens', 'light', 'reflection'] },
+    blurb: 'Bend a laser through glass blocks, a semicircular block and a prism (with white light). Build lens ray diagrams, and solve the Laser Maze with mirrors.',
+    params: [
+      { key: 'tab', label: 'Opens on', type: 'select', options: [['refr', 'Refraction'], ['lens', 'Lenses'], ['maze', 'Laser Maze']] },
+    ],
+    missions: [
+      { id: 'snell', title: 'Refractive index', points: 10 },
+      { id: 'critical', title: 'Critical angle', points: 10 },
+      { id: 'same', title: 'Same-size image', points: 10 },
+      { id: 'magnify', title: 'Magnifying glass', points: 10 },
+      { id: 'maze1', title: 'Laser Maze 1', points: 10 },
+      { id: 'maze2', title: 'Laser Maze 2', points: 10 },
+      { id: 'maze3', title: 'Laser Maze 3', points: 10 },
+    ],
+  },
 ];
 
 export const BLOCKS = {
