@@ -1,8 +1,8 @@
 import { sb, q, rpc } from '../../supa.js';
 import { h, card, pageHead, fmtDate, fmtNum, scoreText, statusBadge, toast, errorToast, confirmBox, add } from '../../ui.js';
-import { renderQuestion } from '../../render.js';
+import { renderQuestion, shownLabel } from '../../render.js';
 import { assignDialog } from './test-edit.js';
-import { buildReport, exportButtons } from '../../report.js';
+import { buildReport, exportButtons, paperSeed } from '../../report.js';
 
 export default async function attemptReview(root, { params, session }) {
   const id = params.id;
@@ -20,6 +20,7 @@ export default async function attemptReview(root, { params, session }) {
   };
 
   const qBox = h('div', { class: 'stack' });
+  const seed = paperSeed(paper);
   paper.questions.forEach((qq, i) => {
     const awarded = scores[qq.id];
     const input = h('input', { type: 'number', min: 0, max: qq.marks, step: '0.5', value: awarded ?? '', class: 'mark-input',
@@ -28,9 +29,9 @@ export default async function attemptReview(root, { params, session }) {
         updateTotal();
       } });
     qBox.append(h('div', { class: `review-q ${qq.type === 'structured' && awarded === undefined ? 'needs' : ''}` },
-      renderQuestion(qq, { number: i + 1, answer: answers[qq.id] ?? (qq.type === 'mcq' ? null : ''), showKey: true, schemeOpen: qq.type === 'structured' }),
+      renderQuestion(qq, { number: i + 1, answer: answers[qq.id] ?? (qq.type === 'mcq' ? null : ''), showKey: true, schemeOpen: qq.type === 'structured', seed }),
       h('div', { class: 'mark-row' }, h('label', 'Marks awarded ', input, ` / ${fmtNum(qq.marks)}`),
-        qq.type === 'mcq' ? h('span', { class: 'muted small' }, ` Auto-marked. Student chose ${answers[qq.id] || 'nothing'}.`) : null)));
+        qq.type === 'mcq' ? h('span', { class: 'muted small' }, ` Auto-marked. Student chose ${shownLabel(qq, answers[qq.id], seed) || 'nothing'}${seed && answers[qq.id] && shownLabel(qq, answers[qq.id], seed) !== answers[qq.id] ? ` (choices were shuffled: that is ${answers[qq.id]} in the original paper)` : ''}.`) : null)));
   });
   updateTotal();
 

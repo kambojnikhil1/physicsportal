@@ -2,7 +2,10 @@
 // printable PDF (browser "Save as PDF"). Built from get_attempt_paper(),
 // which already hides whatever the test's release settings do not allow yet.
 import { h, fmtDate, fmtNum, pct, toast } from './ui.js';
-import { renderQuestion } from './render.js';
+import { renderQuestion, shownLabel } from './render.js';
+
+// Seed for the choice order this attempt was shown (null = original order).
+export const paperSeed = (paper) => (paper?.test?.shuffle_choices === false ? null : paper?.attempt?.id || null);
 
 const PORTAL = 'Physics Portal';
 
@@ -187,17 +190,18 @@ export function buildSolvedPaper(paper, { print = false, extra } = {}) {
   const full = rel.report && rel.detail === 'full';
   const wrap = h('div', { class: `rp rp-paper ${print ? 'rp-print' : ''}` });
   if (print) wrap.append(docHeader(paper, rel.solutions ? 'Solved paper' : 'Answer sheet'));
+  const seed = paperSeed(paper);
   paper.questions.forEach((q, i) => {
     const o = outcome(q, a);
     const answer = a.answers?.[q.id];
     const node = renderQuestion(q, {
-      number: i + 1, answer: answer ?? (q.type === 'mcq' ? null : ''), showKey: rel.solutions,
+      number: i + 1, answer: answer ?? (q.type === 'mcq' ? null : ''), showKey: rel.solutions, seed,
       awarded: full ? a.item_scores?.[q.id] : undefined, schemeOpen: print || q.type === 'structured',
     });
     if (print) node.removeAttribute('id');
     const line = q.type === 'mcq' ? h('div', { class: `rp-answer ${full ? o.kind : ''}` },
-      h('span', 'Your answer: ', h('b', answer || 'none')),
-      rel.solutions && q.answer ? h('span', 'Correct answer: ', h('b', q.answer)) : null,
+      h('span', 'Your answer: ', h('b', shownLabel(q, answer, seed) || 'none')),
+      rel.solutions && q.answer ? h('span', 'Correct answer: ', h('b', shownLabel(q, q.answer, seed))) : null,
       full && o.kind !== 'hidden' ? h('span', { class: 'rp-verdict' }, KIND_MARK[o.kind], ' ', KIND_TEXT[o.kind]) : null) : null;
     if (line) node.querySelector('.options')?.after(line);
     wrap.append(h('div', { class: 'review-q rp-q' }, node, extra ? extra(q, i) : null));
