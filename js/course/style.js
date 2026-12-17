@@ -137,6 +137,13 @@ ${S} .pp-img-right{float:right;margin:.3em 0 .8em 1.4em;max-width:60%}
 ${S} .pp-img-center{margin-left:auto;margin-right:auto}
 ${S} .pp-img-full{width:100% !important}
 ${S} .pp-img-frame img{background:#fff;padding:8px}
+${S} figure.pp-fig img{cursor:zoom-in}
+${S} figure.pp-fig figcaption{font-style:italic;line-height:1.45}
+${S} .pp-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:1em 1.2em;margin:1.3em 0;align-items:start}
+${S} .pp-gallery > figure{margin:0;max-width:none !important;float:none}
+${S} .pp-table{overflow-x:auto;margin:1em 0;-webkit-overflow-scrolling:touch}
+${S} .pp-table > table{margin:0}
+${S} .pp-embed.pp-doc{background:#fff}
 ${S} .pp-embed{position:relative;width:100%;margin:1.3em auto;border-radius:${Math.max(r, 10)}px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--line),0 12px 34px rgba(0,0,0,.3)}
 ${S} .pp-embed::before{content:"";display:block;padding-top:56.25%}
 ${S} .pp-embed.pp-ratio-43::before{padding-top:75%}

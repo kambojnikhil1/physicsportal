@@ -32,6 +32,7 @@ const routes = [
   { path: '/staff/account', view: () => import('./views/account.js'), roles: STAFF },
   { path: '/staff/notices', view: () => import('./views/staff/notices.js'), roles: STAFF },
   { path: '/staff/courses', view: () => import('./views/staff/courses.js'), roles: STAFF },
+  { path: '/staff/courses/import-canvas', view: () => import('./views/staff/canvas-import.js'), roles: STAFF },
   { path: '/staff/courses/:id', view: () => import('./views/staff/course-edit.js'), roles: STAFF },
   { path: '/staff/pages/:id/edit', view: () => import('./views/staff/page-edit.js'), roles: STAFF },
   { path: '/staff/course-style', view: () => import('./views/staff/course-style.js'), roles: ['admin'] },

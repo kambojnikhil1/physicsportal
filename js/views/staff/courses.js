@@ -54,6 +54,7 @@ export default async function courses(root, { session }) {
   add(root,
     pageHead('Courses', 'Build courses like Canvas: chapters, pages with notes, simulations, videos and quick checks.',
       session.profile.role === 'admin' ? h('a', { class: 'btn ghost', href: '#/staff/course-style' }, '🎨 Course style') : null,
+      h('a', { class: 'btn ghost', href: '#/staff/courses/import-canvas' }, '⬇ Import from Canvas'),
       h('button', { class: 'btn', onclick: newCourse }, '+ New course')),
     list.length ? h('div', { class: 'course-grid' }, list.map((c) => {
       const pg = pages.filter((p) => p.course_id === c.id);
