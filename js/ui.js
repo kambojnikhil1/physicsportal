@@ -196,8 +196,10 @@ export function randomPassword(len = 10) {
 }
 
 export function downloadText(filename, text, type = 'text/csv') {
-  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: filename });
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = h('a', { href: url, download: filename });
   document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // Minimal CSV parser (handles quotes)
@@ -222,7 +224,8 @@ export function parseCSV(text) {
 
 export function toCSV(rows) {
   return rows.map((r) => r.map((c) => {
-    const s = String(c ?? '');
+    let s = String(c ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }).join(',')).join('\n');
 }

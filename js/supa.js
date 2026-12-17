@@ -42,6 +42,7 @@ export async function adminUsers(body) {
 
 export function imageUrl(path) {
   if (!path) return '';
-  if (/^https?:|^data:/.test(path)) return path;
+  if (/^https?:\/\//i.test(path) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(path)) return path;
+  if (/^[a-z]+:/i.test(path)) return '';
   return sb.storage.from('question-images').getPublicUrl(path).data.publicUrl;
 }

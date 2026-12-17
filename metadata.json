@@ -1,0 +1,5 @@
+{
+  "name": "Physics Portal",
+  "description": "Physics classes portal for question banks, tests, quizzes, results, teacher comments, and student feedback/retest requests.",
+  "requestFramePermissions": []
+}

@@ -106,14 +106,21 @@ export function appearancePanel() {
 let sf = null;
 function starfield(prefs) {
   const want = prefs.theme === 'space';
-  if (!want) { if (sf) { cancelAnimationFrame(sf.raf); sf.canvas.remove(); sf = null; } return; }
+  if (!want) {
+    if (sf) {
+      cancelAnimationFrame(sf.raf);
+      removeEventListener('resize', sf.resize);
+      sf.canvas.remove();
+      sf = null;
+    }
+    return;
+  }
   const still = prefs.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!sf) {
     const canvas = document.createElement('canvas');
     canvas.className = 'starfield';
     canvas.setAttribute('aria-hidden', 'true');
     document.body.prepend(canvas);
-    sf = { canvas, ctx: canvas.getContext('2d'), stars: [], raf: 0, still };
     const resize = () => {
       if (!sf) return;
       const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -128,6 +135,7 @@ function starfield(prefs) {
       }));
       draw(performance.now());
     };
+    sf = { canvas, ctx: canvas.getContext('2d'), stars: [], raf: 0, still, resize };
     addEventListener('resize', resize);
     resize();
   }

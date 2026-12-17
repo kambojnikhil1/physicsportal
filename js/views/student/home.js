@@ -48,7 +48,9 @@ export default async function home(root, { session }) {
   const avg = finished.length ? finished.reduce((s, x) => s + Number(x.score || 0) / Number(x.max_score), 0) / finished.length : null;
 
   add(root, 
-    pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results'),
+    pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results',
+      h('a', { class: 'btn ghost', href: '#/simulators' }, 'Simulators'),
+      h('a', { class: 'btn', href: '#/practice' }, 'Practice')),
     h('div', { class: 'stats' },
       stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),
     card('To do', todo.length ? h('div', { class: 'tasks' }, todo.map(assignmentCard)) : h('p', { class: 'muted' }, 'Nothing due right now. 🎉')),

@@ -2,6 +2,7 @@ import { sb, configured, q } from './supa.js';
 import { h, clear, errorToast } from './ui.js';
 import { PORTAL_NAME } from './config.js';
 import { renderLogin, renderNotConfigured } from './views/login.js';
+import { siteFooter } from './views/footer.js';
 import * as theme from './theme.js';
 
 const app = document.getElementById('app');
@@ -9,9 +10,14 @@ const app = document.getElementById('app');
 export const session = { user: null, profile: null };
 
 // ---------- Routes ----------------------------------------------------
-// path pattern -> { load: () => import(view), roles }
+// path pattern -> { view: () => import(view), roles (empty = public) }
 const STAFF = ['admin', 'teacher'];
 const routes = [
+  { path: '/practice', view: () => import('./views/practice.js'), roles: null },
+  { path: '/simulators', view: () => import('./views/simulators.js'), roles: null },
+  { path: '/simulators/:id', view: () => import('./views/simulators.js'), roles: null },
+  { path: '/generator', view: () => import('./views/generator.js'), roles: null },
+
   { path: '/staff', view: () => import('./views/staff/dashboard.js'), roles: STAFF },
   { path: '/staff/users', view: () => import('./views/staff/users.js'), roles: ['admin'] },
   { path: '/staff/students', view: () => import('./views/staff/students.js'), roles: STAFF },
@@ -42,14 +48,16 @@ const NAV = {
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
     ['#/staff/results', 'Results'], ['#/staff/requests', 'Requests'], ['#/staff/import', 'Import'],
+    ['#/practice', 'Practice'], ['#/simulators', 'Simulators'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
-    ['#/staff/requests', 'Requests'],
+    ['#/staff/requests', 'Requests'], ['#/practice', 'Practice'], ['#/simulators', 'Simulators'],
   ],
   student: [
-    ['#/me', 'Home'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
+    ['#/me', 'Home'], ['#/practice', 'Practice'], ['#/simulators', 'Simulators'],
+    ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
   ],
 };
 
@@ -91,6 +99,18 @@ function shell() {
   nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
 }
 
+function publicShell(path) {
+  const header = h('header', { class: 'topbar public-topbar' },
+    h('a', { class: 'brand', href: '#/' }, h('span', { class: 'logo' }, h('span', '⚛')), PORTAL_NAME),
+    h('nav', { class: 'public-nav' },
+      h('a', { class: `btn ghost small ${path === '/practice' ? 'active-pill' : ''}`, href: '#/practice' }, 'Practice'),
+      h('a', { class: `btn ghost small ${path.startsWith('/simulators') ? 'active-pill' : ''}`, href: '#/simulators' }, 'Simulators'),
+      theme.toggleButton(),
+      h('a', { class: 'btn small', href: '#/' }, 'Log in')));
+  const main = h('main', { class: 'main public-main', id: 'main' });
+  clear(app).append(header, main);
+}
+
 function highlightNav(path) {
   let best = null;
   for (const a of document.querySelectorAll('#nav a')) {
@@ -103,12 +123,32 @@ function highlightNav(path) {
 
 let renderToken = 0;
 async function router() {
-  if (!session.profile) return;
-  const path = (location.hash.slice(1) || '').split('?')[0] || home().slice(1);
+  const rawPath = (location.hash.slice(1) || '').split('?')[0];
+  const path = rawPath || (session.profile ? home().slice(1) : '/');
   const m = match(path);
-  if (!m || !m.route.roles.includes(session.profile.role)) { location.replace(home()); return; }
-  if (!document.getElementById('main')) shell();
-  highlightNav(path);
+
+  if (!session.profile) {
+    if (!m || m.route.roles !== null) {
+      renderLogin(app);
+      return;
+    }
+    if (!document.getElementById('main') || !document.querySelector('.public-topbar')) {
+      publicShell(path);
+    } else {
+      for (const a of document.querySelectorAll('.public-nav a')) {
+        const href = a.getAttribute('href').slice(1);
+        a.classList.toggle('active-pill', href !== '/' && (path === href || path.startsWith(href + '/')));
+      }
+    }
+  } else {
+    if (!m || (m.route.roles && !m.route.roles.includes(session.profile.role))) {
+      location.replace(home());
+      return;
+    }
+    if (!document.getElementById('main') || !document.getElementById('nav')) shell();
+    highlightNav(path);
+  }
+
   const main = document.getElementById('main');
   const token = ++renderToken;
   clear(main).append(h('div', { class: 'loading' }, 'Loading…'));
@@ -116,21 +156,19 @@ async function router() {
     const mod = await m.route.view();
     if (token !== renderToken) return;
     const container = h('div', { class: 'view' });
-    clear(main).append(container);
+    clear(main).append(container, siteFooter());
     window.scrollTo(0, 0);
     sessionStorage.removeItem('reloaded-for-update');
     await mod.default(container, { params: m.params, query: new URLSearchParams(location.hash.split('?')[1] || ''), session });
   } catch (e) {
     if (token !== renderToken) return;
-    // Right after a new version is published, the browser may hold old files.
-    // Reload once to pick up the new ones before showing an error.
     if (/dynamically imported module|Importing a module script failed/i.test(e.message) && !sessionStorage.getItem('reloaded-for-update')) {
       sessionStorage.setItem('reloaded-for-update', '1');
       location.reload();
       return;
     }
     errorToast(e);
-    clear(main).append(h('div', { class: 'card error-card' }, h('h2', 'Something went wrong'), h('p', e.message)));
+    clear(main).append(h('div', { class: 'card error-card' }, h('h2', 'Something went wrong'), h('p', e.message)), siteFooter());
   }
 }
 
@@ -146,7 +184,7 @@ async function onSession(s) {
   if (!s?.user) {
     session.user = null; session.profile = null;
     theme.setUser(null);
-    renderLogin(app);
+    router();
     return;
   }
   if (session.user?.id === s.user.id && session.profile) return;
@@ -155,7 +193,9 @@ async function onSession(s) {
     theme.setUser(s.user.id);
     session.profile = await loadProfile(s.user);
     clear(app);
-    if (!location.hash || location.hash === '#/' || location.hash === '#/login') location.replace(home());
+    const curPath = (location.hash.slice(1) || '').split('?')[0];
+    const m = match(curPath);
+    if (!curPath || curPath === '/' || curPath === '/login' || !m) location.replace(home());
     shell();
     router();
   } catch (e) {
@@ -175,8 +215,14 @@ export async function logout() {
 
 async function start() {
   theme.apply();
-  if (!configured) { renderNotConfigured(app); return; }
   window.addEventListener('hashchange', router);
+  if (!configured) {
+    const rawPath = (location.hash.slice(1) || '').split('?')[0];
+    const m = match(rawPath);
+    if (m && m.route.roles === null) { router(); return; }
+    renderNotConfigured(app);
+    return;
+  }
   const { data } = await sb.auth.getSession();
   await onSession(data.session);
   sb.auth.onAuthStateChange((event, s) => {
