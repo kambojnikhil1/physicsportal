@@ -89,7 +89,11 @@ export function planCourse(courseId, c, data) {
         skipped.push({ title: it.title, why: 'Canvas external tool' }); continue;
       } else { skipped.push({ title: it.title, why: `Canvas ${it.type}` }); continue; }
       if (!html.trim() && it.type !== 'File') { skipped.push({ title: it.title, why: 'empty' }); continue; }
-      ch.pages.push({ ...base, kind: kindFor(it, obj), html, minutes: Math.max(2, Math.round(words(html) / 160)) });
+      // Written work (exam-style questions, text/upload/paper submissions) → answer box on the page.
+      const subs = obj?.submission_types || [];
+      const task = it.type === 'Assignment' && (/exam[\s-]*style/i.test(it.title) || subs.some((x) => ['online_text_entry', 'online_upload', 'on_paper'].includes(x)))
+        ? { marks: Number(obj?.points_possible) || null } : null;
+      ch.pages.push({ ...base, kind: kindFor(it, obj), html, task, minutes: Math.max(2, Math.round(words(html) / 160)) });
     }
     if (ch.pages.length) chapters.push(ch);
   });

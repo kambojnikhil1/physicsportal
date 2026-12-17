@@ -247,13 +247,30 @@ function sandboxFrame(html, { pageId, preview, style }) {
   return { el: iframe, destroy };
 }
 
+// ---------- Written tasks (exam-style questions): js/course/written.js ----------
+export const EXAM_TITLE = /exam[\s-]*style\s+questions?|written\s+(test|task|assignment)/i;
+const hasTasks = (html, title) => /\bpp-task\b/.test(String(html || '')) || EXAM_TITLE.test(title || '');
+function attachTasks(el, html, opts) {
+  import('./written.js').then((m) => m.attachTasks(el, { html, title: opts.title, pageId: opts.pageId, preview: opts.preview, sandboxed: opts.sandboxed }))
+    .catch((e) => console.warn('Written tasks:', e));
+}
+
 // Render page HTML. Returns { el, mode, destroy }.
+// opts.title: the page title (pages called "… Exam-style Questions …" get an answer box).
 // opts: { pageId, preview (true = do not save votes), style (override, for live previews) }
 export function renderContent(html, opts = {}) {
   const style = opts.style || getStyle();
+  const tasks = hasTasks(html, opts.title);
   if (needsSandbox(html)) {
     const f = sandboxFrame(html, { ...opts, style });
-    return { el: h('div', { class: 'pp-frame-wrap' }, f.el), mode: 'sandbox', destroy: f.destroy };
+    const wrap = h('div', { class: 'pp-frame-wrap' }, f.el);
+    if (tasks) {
+      // Written tasks need the portal (login, uploads), so they sit under the frame.
+      const below = h('div', { class: 'pp-content pp-task-below' });
+      wrap.append(below);
+      attachTasks(below, html, { ...opts, sandboxed: true });
+    }
+    return { el: wrap, mode: 'sandbox', destroy: f.destroy };
   }
   const el = h('div', { class: 'pp-content', html: sanitize(html) });
   renderMath(el);
@@ -277,6 +294,7 @@ export function renderContent(html, opts = {}) {
   el.querySelectorAll('a[href^="#/"]').forEach((a) => { a.removeAttribute('target'); a.removeAttribute('rel'); });
   zoomable(el);
   queueMicrotask(() => enhance(el, bridge));
+  if (tasks) attachTasks(el, html, opts);
   if (el.querySelector('.pp-dia')) import('./diagrams.js').then((m) => m.renderDiagrams(el)).catch((e) => console.warn('Diagrams:', e));
   return { el, mode: 'standard', destroy: () => {} };
 }

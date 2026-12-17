@@ -25,6 +25,8 @@ const routes = [
   { path: '/staff/tests', view: () => import('./views/staff/tests.js'), roles: STAFF },
   { path: '/staff/tests/:id', view: () => import('./views/staff/test-edit.js'), roles: STAFF },
   { path: '/staff/results', view: () => import('./views/staff/results.js'), roles: STAFF },
+  { path: '/staff/written', view: () => import('./views/staff/written.js'), roles: STAFF },
+  { path: '/staff/written/:id', view: () => import('./views/staff/written.js'), roles: STAFF },
   { path: '/staff/assignments/:id', view: () => import('./views/staff/assignment.js'), roles: STAFF },
   { path: '/staff/attempts/:id', view: () => import('./views/staff/attempt-review.js'), roles: STAFF },
   { path: '/staff/requests', view: () => import('./views/staff/requests.js'), roles: STAFF },
@@ -67,12 +69,12 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
-    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
+    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
     ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
   ],
   student: [
