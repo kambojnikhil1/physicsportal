@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion graphs lab</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  .mg-stage { height: 150px; }
+  :root.fs .mg-stage { height: 24vh; min-height: 150px; }
+  .mg-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mg-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 64px; font-weight: 800; color: var(--ink); pointer-events: none; text-shadow: 0 4px 24px var(--bg); }
+  .mg-stagebox { position: relative; }
+  .mg-stars { font-size: 22px; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, el = SK.el;
+  var T_DRIVE = 12, T_MATCH = 10, T_MYST = 10;
+
+  // Graph Match levels: target(t) for distance or velocity.
+  var LEVELS = [
+    { n: 1, graph: 'd', name: 'Wait, then cruise', tip: 'Stay still for 2 s, drive at a steady speed, then stop.',
+      f: function (t) { return t < 2 ? 0 : t < 8 ? 4 * (t - 2) : 24; } },
+    { n: 2, graph: 'v', name: 'Speed up, cruise, slow down', tip: 'Speed up steadily, hold your speed, then slow down steadily to a stop.',
+      f: function (t) { return t < 3 ? 2 * t : t < 7 ? 6 : Math.max(0, 6 - 2 * (t - 7)); } },
+    { n: 3, graph: 'd', name: 'The curve', tip: 'A curve that gets steeper means speeding up. Then the line goes straight.',
+      f: function (t) { return t < 6 ? 0.5 * t * t : 18 + 6 * (t - 6); } }
+  ];
+
+  var MISSIONS = [
+    { id: 'steady', title: 'Steady speed', text: 'Drive at a steady 5.0 m/s for 3 seconds. Watch the distance–time graph become a straight line.', points: 10 },
+    { id: 'match1', title: 'Graph Match 1: wait, then cruise', text: 'Score 80% or more on level 1 (distance–time).', points: 10 },
+    { id: 'match2', title: 'Graph Match 2: speed up, cruise, slow down', text: 'Score 80% or more on level 2 (velocity–time).', points: 10 },
+    { id: 'match3', title: 'Graph Match 3: the curve', text: 'Score 80% or more on level 3 (distance–time with acceleration).', points: 10 },
+    { id: 'myst-a', title: 'Mystery car: acceleration', text: 'Run the mystery car. Use the velocity–time graph to find its acceleration at the start.', points: 10,
+      answer: { unit: 'm/s²', check: function (v) { return SK.close(v, myst.a, 0.06) || (v < 0 ? 'Is it speeding up or slowing down?' : 'Not quite. Acceleration = gradient of the velocity–time graph.'); } } },
+    { id: 'myst-d', title: 'Mystery car: distance', text: 'Find how far the mystery car travels in the first 8 seconds, using the area under the velocity–time graph.', points: 10,
+      answer: { unit: 'm', check: function (v) { return SK.close(v, mystDist(8), 0.05) || 'Not quite. Distance = area under the velocity–time graph from 0 to 8 s.'; } } }
+  ];
+
+  // ---------- State ----------
+  var S = { mode: 'drive', t: 0, d: 0, v: 0, a: 0, steady: 0, level: 0, phase: 'idle', count: 0 };
+  var myst = newMystery();
+  function newMystery() {
+    var r = function (lo, hi, step) { return lo + step * Math.floor(Math.random() * ((hi - lo) / step + 1)); };
+    var u = r(0, 3, 1), a = r(0.5, 2, 0.25), t1 = r(3, 6, 1);
+    return { u: u, a: a, t1: t1 };
+  }
+  function mystV(t) { return myst.u + myst.a * Math.min(t, myst.t1); }
+  function mystDist(t) { var t1 = Math.min(t, myst.t1); return myst.u * t1 + 0.5 * myst.a * t1 * t1 + (t > myst.t1 ? mystV(myst.t1) * (t - myst.t1) : 0); }
+
+  // ---------- Build UI ----------
+  var app = document.getElementById('app');
+  var stage = el('canvas', { class: 'sk-stage mg-stage', role: 'img', 'aria-label': 'A car on a straight road with distance markers' });
+  var countEl = el('div', { class: 'mg-count', 'aria-live': 'assertive' });
+  var readout = el('div', { class: 'sk-readout', 'aria-live': 'off' });
+  var gd = new SK.Graph({ xLabel: 'time / s', yLabel: 'distance / m', xMax: T_DRIVE, yMax: 40, color: '--c1', gradUnit: 'm/s', title: 'Distance against time' });
+  var gv = new SK.Graph({ xLabel: 'time / s', yLabel: 'velocity / m/s', xMax: T_DRIVE, yMax: 8, color: '--c2', gradUnit: 'm/s²', areaUnit: 'm', title: 'Velocity against time' });
+  var help = el('p', { class: 'sk-help' });
+  var banner = el('div', { class: 'sk-banner sk-hide', role: 'status' });
+
+  var sU = SK.slider({ label: 'Starting speed', min: 0, max: 10, step: 0.5, value: num('u', 0), unit: 'm/s', onInput: function (v) { if (S.phase === 'idle') { S.v = v; drawAll(); } } });
+  var sA = SK.slider({ label: 'Acceleration', min: -3, max: 3, step: 0.5, value: num('a', 1), unit: 'm/s²', onInput: function (v) { S.a = v; } });
+  var sV = SK.slider({ label: 'Your speed', min: 0, max: 10, step: 0.1, value: 0, unit: 'm/s', onInput: function (v) { S.target = v; } });
+
+  var playBtn = SK.button('▶ Start', function () { toggle(); }, 'go');
+  var stepBtn = SK.button('Step', function () { if (S.phase === 'done') return; if (S.phase === 'idle') begin(); loop.stop(); loop.stepOnce(12); }, '');
+  var resetBtn = SK.button('↺ Reset', function () { reset(); }, '');
+  var slowBtn = SK.button('🐢 Slow motion', function () { loop.speed = loop.speed === 1 ? 0.25 : 1; slowBtn.classList.toggle('on', loop.speed !== 1); }, '');
+  var gradBtn = SK.button('📐 Gradient tool', function () { setTool(tool === 'gradient' ? null : 'gradient'); }, '');
+  var areaBtn = SK.button('▨ Area tool', function () { setTool(tool === 'area' ? null : 'area'); }, '');
+  var newMystBtn = SK.button('🎲 New mystery car', function () { myst = newMystery(); reset(); SK.toast('New mystery car ready'); }, '');
+  var levelTabs = SK.tabs(LEVELS.map(function (l, i) { return { value: i, label: 'Level ' + l.n }; }), 0, function (i) { S.level = i; reset(); });
+
+  var tool = null;
+  function setTool(t) {
+    tool = t;
+    gd.tool = t === 'gradient' ? 'gradient' : null;
+    gv.tool = t;
+    gd.marks = gv.marks = null;
+    gradBtn.classList.toggle('on', t === 'gradient'); areaBtn.classList.toggle('on', t === 'area');
+    drawAll();
+  }
+
+  var modeTabs = SK.tabs([{ value: 'drive', label: 'Drive' }, { value: 'match', label: 'Graph Match' }, { value: 'mystery', label: 'Mystery car' }], 'drive', function (m) { setMode(m); });
+  var controls = el('div');
+  var missions;
+
+  function num(k, d) { var v = SK.host.preset[k]; return typeof v === 'number' && isFinite(v) ? v : d; }
+
+  // ---------- Physics ----------
+  function step(dt) {
+    if (S.phase === 'count') {
+      S.count -= dt;
+      countEl.textContent = S.count > 0 ? String(Math.ceil(S.count)) : 'Go!';
+      if (S.count <= -0.4) { S.phase = 'run'; countEl.textContent = ''; }
+      return;
+    }
+    if (S.phase !== 'run') return false;
+    var T = tmax();
+    if (S.mode === 'mystery') {
+      S.t += dt; S.v = mystV(S.t); S.d = mystDist(S.t); S.a = S.t < myst.t1 ? myst.a : 0;
+    } else if (S.mode === 'match') {
+      // The car chases the speed you set, quickly but not instantly (like a real car).
+      var want = S.target || 0, dv = want - S.v, maxDv = 8 * dt;
+      S.a = Math.max(-8, Math.min(8, dv / dt));
+      S.v += Math.max(-maxDv, Math.min(maxDv, dv));
+      S.d += S.v * dt; S.t += dt;
+    } else {
+      S.a = sA.get();
+      var v0 = S.v;
+      S.v = Math.max(0, Math.min(20, S.v + S.a * dt));
+      if (S.v === 0 && S.a < 0) S.a = 0;
+      S.d += (v0 + S.v) / 2 * dt; S.t += dt;
+      if (Math.abs(S.v - 5) < 0.06 && S.a === 0) S.steady += dt; else S.steady = 0;
+      if (S.steady >= 3 && missions && !missions.isDone('steady')) missions.complete('steady', 100, stage);
+    }
+    sample();
+    if (S.t >= T - 1e-9) { S.t = T; finish(); return false; }
+  }
+  var lastSample = -1;
+  function sample() {
+    if (S.t - lastSample < 0.05 && S.t < tmax() - 1e-9) return;
+    lastSample = S.t;
+    gd.add(S.t, S.d); gv.add(S.t, S.v);
+  }
+  function tmax() { return S.mode === 'match' ? T_MATCH : S.mode === 'mystery' ? T_MYST : T_DRIVE; }
+
+  // ---------- Run control ----------
+  var loop = SK.loop(step, drawAll);
+  loop.onchange = function (on) { playBtn.textContent = on ? '⏸ Pause' : S.phase === 'done' ? '▶ Run again' : S.phase === 'idle' ? '▶ Start' : '▶ Resume'; };
+  function begin() {
+    S.phase = S.mode === 'match' ? 'count' : 'run';
+    S.count = 3;
+    banner.classList.add('sk-hide');
+    sample();
+  }
+  function toggle() {
+    if (S.phase === 'done') { reset(); }
+    if (S.phase === 'idle') begin();
+    loop.toggle();
+    sU.disable(S.phase !== 'idle');
+  }
+  function reset() {
+    loop.stop();
+    S.t = 0; S.d = 0; S.steady = 0; S.phase = 'idle'; lastSample = -1;
+    S.v = S.mode === 'drive' ? sU.get() : S.mode === 'mystery' ? myst.u : 0;
+    S.a = S.mode === 'drive' ? sA.get() : 0;
+    S.target = 0; sV.set(0);
+    gd.xMax = gv.xMax = tmax();
+    gd.resetScale(); gv.resetScale();
+    if (S.mode === 'match') {
+      var L = LEVELS[S.level], pts = [];
+      for (var t = 0; t <= T_MATCH + 1e-9; t += 0.1) pts.push([t, L.f(t)]);
+      gd.target = L.graph === 'd' ? pts : null; gv.target = L.graph === 'v' ? pts : null;
+      gd.yMax = 45; gv.yMax = 8;
+    } else { gd.target = gv.target = null; }
+    if (S.mode === 'mystery') { gd.yMax = 80; gv.yMax = 12; }
+    gd.clear(); gv.clear();
+    sU.disable(false);
+    countEl.textContent = '';
+    banner.classList.add('sk-hide');
+    loop.onchange(false);
+    drawAll();
+  }
+  function finish() {
+    S.phase = 'done';
+    if (S.mode === 'match') {
+      var L = LEVELS[S.level], g = L.graph === 'd' ? gd : gv, err = 0, n = 0, range = 0;
+      for (var t = 0.5; t <= T_MATCH; t += 0.25) { var tv = L.f(t); err += Math.abs(g.valueAt(t) - tv); n++; range = Math.max(range, tv); }
+      var score = Math.max(0, Math.min(100, Math.round(100 * (1 - (err / n) / (0.25 * range)))));
+      var stars = score >= 95 ? 3 : score >= 80 ? 2 : score >= 50 ? 1 : 0;
+      banner.replaceChildren(el('div', { class: 'sk-score' }, score + '% match ', el('span', { class: 'mg-stars', 'aria-label': stars + ' stars out of 3' }, '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars))),
+        el('div', null, score >= 80 ? 'Great driving! ' + (S.level < 2 ? 'Try the next level.' : 'You beat every level.') : 'Keep going: you need 80%. ' + L.tip));
+      banner.classList.remove('sk-hide');
+      if (score >= 80) missions.complete('match' + L.n, score, banner);
+    } else if (S.mode === 'mystery') {
+      banner.replaceChildren(el('div', null, el('b', null, 'Run finished. '), 'Use the gradient and area tools on the velocity–time graph, then answer the missions below.'));
+      banner.classList.remove('sk-hide');
+    }
+    loop.onchange(false);
+  }
+
+  // ---------- Modes ----------
+  function setMode(m) {
+    S.mode = m; modeTabs.set(m);
+    var rows = [];
+    if (m === 'drive') {
+      help.textContent = 'Set a starting speed and an acceleration, then press Start. You can change the acceleration while the car moves.';
+      rows.push(el('div', { class: 'sk-row' }, sU, sA));
+    } else if (m === 'match') {
+      help.textContent = 'Match the dashed line. Drag “Your speed” (or use the arrow keys on it) while the car drives for 10 seconds.';
+      rows.push(el('div', { class: 'sk-row' }, levelTabs, el('span', { class: 'sk-help', style: { margin: 0 } }, el('b', null, LEVELS[S.level].name + ': '), LEVELS[S.level].tip)));
+      rows.push(el('div', { class: 'sk-row' }, sV));
+    } else {
+      help.textContent = 'A car with a hidden starting speed and acceleration. Run it, then read the graphs to find out how it moved.';
+      rows.push(el('div', { class: 'sk-row' }, newMystBtn));
+    }
+    rows.push(el('div', { class: 'sk-row' }, playBtn, stepBtn, resetBtn, slowBtn, el('span', { class: 'mg-tools' }, gradBtn, areaBtn)));
+    controls.replaceChildren.apply(controls, rows);
+    stepBtn.classList.toggle('sk-hide', m === 'match');
+    setTool(m === 'match' ? null : tool);
+    gradBtn.classList.toggle('sk-hide', m === 'match'); areaBtn.classList.toggle('sk-hide', m === 'match');
+    if (missions) missions.setActive(m === 'match' ? 'match' + LEVELS[S.level].n : m === 'mystery' ? 'myst-a' : 'steady');
+    reset();
+  }
+  levelTabs.addEventListener('click', function () { if (S.mode === 'match') setMode('match'); });
+
+  // ---------- Drawing ----------
+  function drawStage() {
+    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h;
+    var light = document.documentElement.classList.contains('light');
+    var view = Math.max(gd.yMax, 40), roadY = h - 46;
+    // Sky and ground
+    var sky = ctx.createLinearGradient(0, 0, 0, roadY);
+    sky.addColorStop(0, light ? '#cfe8ff' : '#0b1740'); sky.addColorStop(1, light ? '#eef6ff' : '#1a2b63');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, roadY);
+    // Stars or clouds, then two rows of far hills (they stay put: the camera is fixed)
+    for (var i = 0; i < 26; i++) {
+      var sx = (i * 137.5) % w, sy = 8 + (i * 53) % Math.max(10, roadY - 50);
+      if (light) { if (i % 6 === 0) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(sx, sy + 6, 26, 8, 0, 0, 7); ctx.ellipse(sx + 14, sy, 16, 9, 0, 0, 7); ctx.fill(); } }
+      else { ctx.fillStyle = 'rgba(226,232,255,' + (0.35 + (i % 3) * 0.2) + ')'; ctx.fillRect(sx, sy, i % 4 ? 1.5 : 2.5, i % 4 ? 1.5 : 2.5); }
+    }
+    [[0.55, light ? '#b7dcc0' : '#14275a'], [0.75, light ? '#9fd0ac' : '#112047']].forEach(function (hl, k) {
+      ctx.fillStyle = hl[1]; ctx.beginPath(); ctx.moveTo(0, roadY - 6);
+      for (var x = 0; x <= w + 20; x += 20) ctx.lineTo(x, roadY - 6 - (roadY * (1 - hl[0])) * (0.5 + 0.5 * Math.sin(x / (90 + k * 50) + k * 2)));
+      ctx.lineTo(w, roadY - 6); ctx.closePath(); ctx.fill();
+    });
+    ctx.fillStyle = light ? '#8fd19e' : '#163a2c'; ctx.fillRect(0, roadY - 6, w, 6);
+    ctx.fillStyle = light ? '#4b5563' : '#1f2937'; ctx.fillRect(0, roadY, w, 26);
+    ctx.fillStyle = light ? '#d1d5db' : '#0f172a'; ctx.fillRect(0, roadY + 26, w, h - roadY - 26);
+    var L = 30, R = w - 40, px = function (d) { return L + (d / view) * (R - L); };
+    // Distance markers
+    var stepM = SK.niceStep(view, w < 420 ? 4 : 8);
+    ctx.font = '600 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (var m = 0; m <= view + 1e-9; m += stepM) {
+      var x = px(m);
+      ctx.fillStyle = light ? '#f8fafc' : '#94a3b8'; ctx.fillRect(x - 1, roadY + 11, 14, 3);
+      ctx.fillStyle = SK.color('--dim'); ctx.fillText(m + ' m', x, roadY + 30);
+    }
+    // Car
+    var cx = px(Math.min(S.d, view)), cy = roadY - 2, body = SK.color('--acc');
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 2, 30, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = body; ctx.beginPath();
+    ctx.moveTo(-30, -8); ctx.lineTo(-28, -20); ctx.lineTo(-14, -21); ctx.lineTo(-6, -33); ctx.lineTo(14, -33); ctx.lineTo(22, -21); ctx.lineTo(30, -19); ctx.lineTo(32, -8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = light ? '#e0f2fe' : '#bae6fd'; ctx.beginPath(); ctx.moveTo(-3, -30); ctx.lineTo(12, -30); ctx.lineTo(18, -22); ctx.lineTo(-9, -22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fde68a'; ctx.fillRect(28, -17, 4, 4);
+    ctx.fillStyle = '#0f172a';
+    [-17, 19].forEach(function (wx) { ctx.beginPath(); ctx.arc(wx, -6, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(wx, -6, 2.5, 0, 7); ctx.fill(); ctx.fillStyle = '#0f172a'; });
+    ctx.restore();
+    if (S.d > view) { ctx.fillStyle = SK.color('--ink'); ctx.textAlign = 'right'; ctx.fillText('→ ' + SK.fmt(S.d, 0) + ' m', w - 6, 8); }
+    // Velocity and acceleration arrows (hidden for the mystery car until it runs)
+    var showNums = S.mode !== 'mystery' || S.phase === 'done';
+    var room = Math.max(0, w - cx - 14), lim = function (len) { return len > 0 ? Math.min(len, room) : Math.max(len, -cx + 30); };
+    arrow(ctx, cx, cy - 48, lim(S.v * 7), SK.color('--c2'), 'v');
+    if (S.mode === 'drive' && Math.abs(S.a) > 0.01) arrow(ctx, cx, cy - 66, lim(S.a * 10), SK.color('--c3'), 'a');
+    readout.replaceChildren.apply(readout, [
+      el('span', null, 't = ', el('b', null, SK.fmt(S.t, 1) + ' s')),
+      el('span', null, 'distance = ', el('b', null, showNums ? SK.fmt(S.d, 1) + ' m' : '?')),
+      el('span', null, 'velocity = ', el('b', null, showNums ? SK.fmt(S.v, 1) + ' m/s' : '?')),
+      S.mode === 'drive' ? el('span', null, 'acceleration = ', el('b', null, SK.fmt(S.a, 1) + ' m/s²')) : null].filter(Boolean));
+  }
+  function arrow(ctx, x, y, len, col, label) {
+    if (Math.abs(len) < 2) return;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+    var s = Math.sign(len); ctx.beginPath(); ctx.moveTo(x + len + s * 8, y); ctx.lineTo(x + len - s * 2, y - 7); ctx.lineTo(x + len - s * 2, y + 7); ctx.closePath(); ctx.fill();
+    ctx.font = '800 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(label, x - 6, y);
+  }
+  function drawAll() { drawStage(); gd.draw(); gv.draw(); }
+
+  // ---------- Start ----------
+  SK.host.connect('motion-graphs').then(function () {
+    missions = SK.missions(MISSIONS);
+    app.append(
+      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🚗 Motion graphs lab'), modeTabs),
+      el('div', { class: 'sk-card' }, el('div', { class: 'mg-stagebox' }, stage, countEl), readout),
+      el('div', { class: 'sk-graphs' }, gd.wrap, gv.wrap),
+      banner, help, controls, missions.el);
+    sU.set(num('u', 0)); sA.set(num('a', 1));
+    var L = num('level', 1); S.level = Math.max(0, Math.min(2, L - 1)); levelTabs.set(S.level);
+    var m = SK.host.preset.mode;
+    setMode(m === 'match' || m === 'mystery' ? m : 'drive');
+    if (window.ResizeObserver) new ResizeObserver(function () { drawAll(); }).observe(app);
+    document.addEventListener('sk-theme', drawAll);
+    document.addEventListener('keydown', function (e) { if (e.key === ' ' && e.target === document.body) { e.preventDefault(); toggle(); } });
+  });
+})();
+</script>
+</body>
+</html>

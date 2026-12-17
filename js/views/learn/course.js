@@ -5,7 +5,7 @@ import { paths, loadCourseTree, coverStyle, progressBar, progressRing, stats, ne
 export default async function course(root, { params, session }) {
   const P = paths(session);
   const [tree, pyq] = await Promise.all([loadCourseTree(params.id, P.preview ? null : session.user.id), pyqInfo(params.id)]);
-  const totalPoints = (pyq.points.quiz_points || 0) + (pyq.points.practice_points || 0);
+  const totalPoints = (pyq.points.quiz_points || 0) + (pyq.points.practice_points || 0) + (pyq.points.sim_points || 0);
   const { course: c, chapters, pages, progress } = tree;
   const s = stats(pages, progress);
   const next = nextPage(pages, progress);
@@ -37,7 +37,7 @@ export default async function course(root, { params, session }) {
           next ? h('a', { class: 'btn hero-btn', href: P.page(next.id) }, s.done ? `Continue: ${next.title} →` : 'Start the course →')
             : pages.length ? h('span', { class: 'hero-done' }, '🏆 Course complete!') : null)),
       h('div', { class: 'course-hero-ring' }, progressRing(s.pct, 110), h('div', { class: 'small' }, `${s.done}/${s.total} pages`),
-        Object.keys(pyq.counts).length ? h('div', { class: 'points-pill', title: 'Quiz points (best quiz per chapter) + practice points' }, `⭐ ${totalPoints} points`) : null)),
+        Object.keys(pyq.counts).length || totalPoints ? h('div', { class: 'points-pill', title: 'Quiz points (best quiz per chapter) + practice points + simulator missions' }, `⭐ ${totalPoints} points`) : null)),
     c.description ? h('section', { class: 'card' }, h('p', { class: 'pre', style: { margin: 0 } }, c.description)) : null,
     chapters.length ? h('div', { class: 'modules' }, chapters.map((ch, i) => {
       const cs = stats(ch.pages, progress);
