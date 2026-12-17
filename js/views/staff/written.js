@@ -1,4 +1,4 @@
-// Staff: written work (exam-style questions on course pages). Needs migration 0013.
+// Staff: written work (exam-style questions on course pages). Needs migration 0014.
 //   #/staff/written            every written task, with how many are waiting to be marked
 //   #/staff/written/<page>?k=  mark one task: score, total, comment, status, per student
 import { sb, q, rpc } from '../../supa.js';
@@ -6,7 +6,7 @@ import { h, add, card, pageHead, toast, errorToast, modal, field, select, fmtDat
 import { findTasks, statusChip, STATUS, MODES, answerView } from '../../course/written.js';
 
 const notReady = (e) => /task_submissions|written_task|schema cache|does not exist|Could not find the function/i.test(e?.message || '');
-const setupCard = () => card('Set up needed', h('p', 'Written work needs the database update ', h('strong', '0013_written_tasks.sql'), '. Run it once in Supabase → SQL Editor, then reload this page.'));
+const setupCard = () => card('Set up needed', h('p', 'Written work needs the database update ', h('strong', '0014_written_tasks.sql'), '. Run it once in Supabase → SQL Editor, then reload this page.'));
 
 export default async function written(root, ctx) {
   if (ctx.params.id) return markTask(root, ctx);

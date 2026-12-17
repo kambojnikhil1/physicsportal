@@ -20,7 +20,7 @@ export default async function history(root, { session }) {
     myAttempts(session.user.id).then((rows) => rows.slice().sort((x, y) => new Date(y.started_at) - new Date(x.started_at))),
     q(sb.from('activity_log').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(100)),
   ]);
-  // Written work on course pages (migration 0013; empty if not run yet).
+  // Written work on course pages (migration 0014; empty if not run yet).
   const written = await sb.from('task_submissions').select('id, page_id, status, mode, score, total, comment, submitted_at, marked_at, course_pages(title)')
     .eq('student_id', session.user.id).neq('status', 'draft').order('updated_at', { ascending: false }).then((r) => r.data || []).catch(() => []);
   add(root, 

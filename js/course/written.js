@@ -1,4 +1,4 @@
-// Written tasks (exam-style questions) on course pages. Needs migration 0013.
+// Written tasks (exam-style questions) on course pages. Needs migration 0014.
 //
 // Students answer in one of three ways:
 //   ⌨️ Type (with a drawing pad, pictures and physics symbols)
@@ -87,7 +87,7 @@ export async function uploadTaskFile(blob, pageId, name = 'file') {
   const ext = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'application/pdf': 'pdf', 'image/heic': 'heic', 'image/heif': 'heif' }[type] || 'bin';
   const path = `${uid}/${pageId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await sb.storage.from(BUCKET).upload(path, body, { contentType: type, upsert: false });
-  if (error) throw new Error(/bucket not found/i.test(error.message) ? 'Uploads are not set up yet (your teacher needs to run SQL 0013).' : error.message);
+  if (error) throw new Error(/bucket not found/i.test(error.message) ? 'Uploads are not set up yet (your teacher needs to run SQL 0014).' : error.message);
   urlCache.set(path, { url: URL.createObjectURL(body), until: Date.now() + 3500000 });
   return { path, name: String(name).slice(0, 120), type, w, h: hh, size: body.size };
 }
@@ -345,7 +345,7 @@ export function mountTask(opts) {
   build(root, opts).catch((e) => {
     root.replaceChildren(h('div', { class: 'wt-head' }, h('span', { class: 'wt-icon' }, '✍️'), h('h3', opts.title || 'Your answers')),
       h('p', { class: 'form-error' }, /task_submissions|save_written_task|schema cache|does not exist/i.test(e.message)
-        ? 'Written answers are not switched on yet. Your teacher needs to run SQL 0013 in Supabase.' : e.message));
+        ? 'Written answers are not switched on yet. Your teacher needs to run SQL 0014 in Supabase.' : e.message));
   });
   return root;
 }
