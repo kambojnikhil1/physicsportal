@@ -71,7 +71,8 @@ export default async function takeTest(root, { params }) {
       const res = await rpc('submit_attempt', { p_attempt: id, p_answers: answers });
       localStorage.removeItem(key);
       clearInterval(tick);
-      toast(res.needs_marking ? 'Submitted. Your teacher will mark the written answers.' : `Submitted. Score: ${res.score}/${res.max_score}`);
+      toast(res.score !== null && res.score !== undefined && !res.needs_marking ? `Submitted. Score: ${res.score}/${res.max_score}`
+        : res.needs_marking ? 'Submitted. Your teacher will mark the written answers.' : 'Submitted. Your report will appear when your teacher releases it.');
       location.replace(`#/me/attempts/${id}`);
     } catch (e) { submitting = false; errorToast(e); }
   }

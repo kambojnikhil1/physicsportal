@@ -1,8 +1,9 @@
-import { sb, q } from '../../supa.js';
-import { h, card, pageHead, table, fmtDate, scoreText, statusBadge, stat, pct, toCSV, downloadText, levelLabel, add } from '../../ui.js';
+import { sb, q, rpc } from '../../supa.js';
+import { h, card, pageHead, table, fmtDate, scoreText, statusBadge, stat, pct, toCSV, downloadText, levelLabel, add, modal, toast, errorToast, confirmBox } from '../../ui.js';
+import { buildReport, buildSolvedPaper, printDocs, REPORT_RELEASE_OPTS, SOLUTIONS_OPTS, optLabel, lcFirst } from '../../report.js';
 
 export default async function assignment(root, { params }) {
-  const a = await q(sb.from('assignments').select('*, test:tests(id, title), batch:batches(name, level), student:profiles!assignments_student_id_fkey(full_name)').eq('id', params.id).maybeSingle());
+  const a = await q(sb.from('assignments').select('*, test:tests(id, title, report_release, report_detail, reveal_answers), batch:batches(name, level), student:profiles!assignments_student_id_fkey(full_name)').eq('id', params.id).maybeSingle());
   if (!a) { add(root, pageHead('Assignment not found')); return; }
   const [roster, attempts] = await Promise.all([
     q(sb.from('assignment_roster').select('student_id').eq('assignment_id', a.id)),
@@ -26,6 +27,51 @@ export default async function assignment(root, { params }) {
     ...rows.map((r) => [r.full_name, r.student_code || '', r.latest ? r.latest.status : 'not started', r.best?.score ?? '', r.best?.max_score ?? '', r.best ? pct(r.best.score, r.best.max_score) : '', r.attempts.length, r.best?.submitted_at || '']),
   ]));
 
+  // ---------- Release + PDF export ----------
+  const usesManual = a.test.report_release === 'manual' || a.test.reveal_answers === 'manual';
+  const releaseCard = card('Results for students', h('div', { class: 'release-row' },
+    h('div', { class: 'small' },
+      h('div', 'Score & report: ', h('strong', lcFirst(optLabel(REPORT_RELEASE_OPTS, a.test.report_release || 'after_submit'))),
+        a.test.report_detail === 'score_only' ? ' (score only)' : ''),
+      h('div', 'Solved paper: ', h('strong', lcFirst(optLabel(SOLUTIONS_OPTS, a.test.reveal_answers)))),
+      usesManual ? h('div', { class: 'muted' }, a.results_released_at ? `Released ${fmtDate(a.results_released_at)}.` : 'Not released yet.') : null),
+    h('div', { class: 'actions', style: { marginLeft: 'auto' } },
+      usesManual ? h('button', { class: a.results_released_at ? 'btn ghost' : 'btn', onclick: async () => {
+        const on = !a.results_released_at;
+        if (!(await confirmBox(on ? 'Release results to every student in this assignment now?' : 'Hide the released results again?', { okText: on ? 'Release results' : 'Hide again' }))) return;
+        try { await rpc('release_assignment_results', { p_assignment: a.id, p_release: on }); toast(on ? 'Results released' : 'Results hidden'); location.reload(); } catch (e) { errorToast(e); }
+      } }, a.results_released_at ? 'Hide results again' : 'Release results') : null,
+      h('button', { class: 'btn ghost', disabled: !finished.length || null, onclick: exportDialog }, '⤓ All reports (PDF)'))));
+
+  function exportDialog() {
+    const rep = h('input', { type: 'checkbox', checked: true });
+    const sol = h('input', { type: 'checkbox' });
+    const go = h('button', { class: 'btn', onclick: async () => {
+      if (!rep.checked && !sol.checked) return toast('Tick at least one', 'err');
+      go.disabled = true; go.textContent = 'Loading…';
+      try {
+        const picks = finished.map((r) => r.best);
+        const [papers, comments] = await Promise.all([
+          Promise.all(picks.map((x) => rpc('get_attempt_paper', { p_attempt: x.id }))),
+          q(sb.from('comments').select('id, body, created_at, attempt_id, visible_to_student, author:profiles!comments_author_id_fkey(full_name)')
+            .in('attempt_id', picks.map((x) => x.id)).eq('visible_to_student', true).order('created_at')),
+        ]);
+        const docs = [];
+        for (const p of papers) {
+          if (rep.checked) docs.push(buildReport(p, { comments: comments.filter((c) => c.attempt_id === p.attempt.id), print: true }));
+          if (sol.checked) docs.push(buildSolvedPaper(p, { print: true }));
+        }
+        m.close();
+        printDocs(`${a.test.title} - ${a.batch?.name || a.student?.full_name || ''} - ${rep.checked && sol.checked ? 'Reports and solved papers' : rep.checked ? 'Reports' : 'Solved papers'}`, docs);
+      } catch (e) { errorToast(e); go.disabled = false; go.textContent = 'Make PDF'; }
+    } }, 'Make PDF');
+    const m = modal('Export PDF', h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, `One PDF for the ${finished.length} student(s) who submitted (best attempt each), each starting on a new page. In the print window choose "Save as PDF".`),
+      h('label', { class: 'check' }, rep, 'Result reports'),
+      h('label', { class: 'check' }, sol, 'Solved papers (questions, their answers, correct answers, mark scheme)'),
+      h('div', { class: 'actions' }, go)));
+  }
+
   add(root, 
     pageHead(a.test.title, `${a.batch ? `${a.batch.name} (${levelLabel(a.batch.level)})` : a.student?.full_name} · due ${fmtDate(a.due_at)} · ${a.max_attempts} attempt(s) allowed`,
       h('a', { class: 'btn ghost', href: `#/staff/tests/${a.test.id}` }, 'Open test'),
@@ -34,6 +80,7 @@ export default async function assignment(root, { params }) {
       stat('Students', rows.length), stat('Submitted', finished.length),
       stat('Not started', rows.filter((r) => !r.attempts.length).length),
       stat('Class average', avg === null ? '—' : pct(avg, 1))),
+    releaseCard,
     card('Students', table([
       { label: 'Student', render: (r) => h('a', { href: `#/staff/students/${r.id}`, onclick: (e) => e.stopPropagation() }, r.full_name) },
       { label: 'Status', render: (r) => (r.latest ? statusBadge(r.latest.status) : h('span', { class: 'muted' }, 'Not started')) },

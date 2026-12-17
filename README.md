@@ -21,6 +21,15 @@ Setup steps: **[docs/SETUP.md](docs/SETUP.md)**.
   full history and activity, teacher comments, retest / score review / question / paper / marking / portal requests.
   Students cannot edit any score, record or profile data.
 
+## Test reports and solved papers
+
+After a student submits, they get a result report (score, each question right/wrong, topic breakdown, time taken,
+teacher comments) and their paper with answers. Each test chooses when the report appears (after submitting,
+after the deadline, after marking, or when the teacher presses **Release results**), whether it shows the full
+breakdown or the score only, and when the solved paper (correct answers, mark scheme, explanations) appears.
+The database enforces these rules (migration `0009_test_reports.sql`). Students, teachers and admin can save
+the report and solved paper as PDF; teachers can export one PDF for a whole class from the assignment page.
+
 ## Import from Canvas
 
 Courses → **Import from Canvas**. Run `tools/canvas-export.js` in the browser console on your Canvas site

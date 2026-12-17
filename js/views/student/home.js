@@ -34,7 +34,7 @@ export function assignmentCard(a) {
         a.max_attempts > 1 ? ` · ${a.attempts.length}/${a.max_attempts} attempts used` : ''),
       a.note ? h('div', { class: 'small' }, a.note) : null),
     h('div', { class: 'task-side' },
-      a.latest ? h('a', { href: `#/me/attempts/${a.latest.id}`, class: 'task-score' }, statusBadge(a.latest.status), ' ', scoreText(a.latest)) : null,
+      a.latest ? h('a', { href: `#/me/attempts/${a.latest.id}`, class: 'task-score' }, statusBadge(a.latest.status), ' ', a.latest.report_ready === false ? h('span', { class: 'muted small' }, 'Result not released yet') : scoreText(a.latest)) : null,
       action,
       !action && !a.latest ? badge(a.notYet ? 'Not open yet' : 'Missed', a.notYet ? '' : 'bad') : null));
 }
@@ -51,7 +51,8 @@ export default async function home(root, { session, query }) {
   const todo = list.filter((a) => (a.canStart && !a.done.length) || a.open);
   const rest = list.filter((a) => !todo.includes(a));
   const finished = list.flatMap((a) => a.done).filter((x) => x.max_score);
-  const avg = finished.length ? finished.reduce((s, x) => s + Number(x.score || 0) / Number(x.max_score), 0) / finished.length : null;
+  const scored = finished.filter((x) => x.score !== null && x.score !== undefined);
+  const avg = scored.length ? scored.reduce((s, x) => s + Number(x.score) / Number(x.max_score), 0) / scored.length : null;
 
   add(root, 
     pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results'),
