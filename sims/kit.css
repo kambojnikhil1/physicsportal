@@ -23,6 +23,7 @@ button { cursor: pointer; }
 .sk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 .sk-title { font-weight: 800; font-size: 17px; margin-right: auto; }
 :root.embedded .sk-title { display: none; }
+.sk-sound { min-width: 44px; padding: 0 10px; font-size: 18px; }
 .sk-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--panel-2); flex-wrap: wrap; }
 .sk-tab { border: 0; background: transparent; padding: 8px 12px; border-radius: 9px; font-weight: 600; color: var(--dim); min-height: 38px; }
 .sk-tab.on { background: var(--acc); color: var(--acc-ink); }

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thermal lab</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  .th-stage { height: 260px; }
+  :root.fs .th-stage { height: 36vh; min-height: 260px; }
+  .th-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
+  .th-big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .th-pick { display: flex; gap: 6px; align-items: center; }
+  .th-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
+  .th-state { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, el = SK.el;
+  // Data for water (SI units)
+  var C_ICE = 2100, C_WATER = 4200, C_STEAM = 2000, L_F = 334000, L_V = 2260000, M = 0.1;
+  var E1 = M * C_ICE * 20, E2 = E1 + M * L_F, E3 = E2 + M * C_WATER * 100, E4 = E3 + M * L_V;
+  var METALS = [
+    { id: 'al', name: 'Aluminium', c: 900 }, { id: 'cu', name: 'Copper', c: 390 }, { id: 'fe', name: 'Iron', c: 450 },
+    { id: 'x', name: 'Mystery metal', c: [480, 520, 560, 620, 700, 800][Math.floor(Math.random() * 6)] }
+  ];
+  var V = 12, I = 4.2, P_BLOCK = V * I;   // heater: 12 V, 4.2 A = 50.4 W
+
+  var MISSIONS = [
+    { id: 'curve', title: 'Ice to steam', text: 'Heat the ice all the way until it has all boiled away. Notice the two flat parts of the graph.', points: 10 },
+    { id: 'latent', title: 'Latent heat of fusion', text: 'Time the melting (the flat part at 0 °C). Energy = power × time. Specific latent heat = energy ÷ mass (0.1 kg).', points: 10,
+      answer: { unit: 'J/kg', check: function (v) { return SK.close(v, L_F, 0.1) || 'Not quite. L = P × t ÷ m, with t in seconds and m = 0.1 kg.'; } } },
+    { id: 'shc', title: 'Find c of the mystery metal', text: 'Heat the 1.0 kg mystery block (use the insulation). c = E ÷ (m × Δθ), using the joulemeter reading.', points: 10,
+      answer: { unit: 'J/(kg °C)', check: function (v) { return SK.close(v, METALS[3].c, 0.1) || 'Not quite. Insulate the block, and use c = E ÷ (m × temperature rise).'; } } }
+  ];
+
+  var S = { tab: 'curve', run: false, t: 0, E: 0, P: 500, speed: 20, metal: 'al', ins: true, bT: 20, bE: 0, bt: 0, heater: true };
+
+  var app = document.getElementById('app');
+  var stage = el('canvas', { class: 'sk-stage th-stage', role: 'img', 'aria-label': 'Apparatus' });
+  var meters = el('div', { class: 'th-meters', 'aria-live': 'off' });
+  var gT = new SK.Graph({ xLabel: 'time / s', yLabel: 'temperature / °C', xMax: 300, yMin: -30, yMax: 120, color: '--c2', autoX: true, autoY: false, title: 'Temperature against time' });
+  var help = el('p', { class: 'sk-help' });
+  var controls = el('div');
+  var missions;
+
+  // ---------- Heating curve physics ----------
+  function curveState(E) {
+    if (E < E1) return { T: -20 + E / (M * C_ICE), ice: 1, water: 0, steam: 0, name: 'Solid (ice) warming up' };
+    if (E < E2) { var f = (E - E1) / (M * L_F); return { T: 0, ice: 1 - f, water: f, steam: 0, name: 'Melting: temperature stays at 0 °C' }; }
+    if (E < E3) return { T: (E - E2) / (M * C_WATER), ice: 0, water: 1, steam: 0, name: 'Liquid water warming up' };
+    if (E < E4) { var g = (E - E3) / (M * L_V); return { T: 100, ice: 0, water: 1 - g, steam: g, name: 'Boiling: temperature stays at 100 °C' }; }
+    return { T: Math.min(140, 100 + (E - E4) / (M * C_STEAM)), ice: 0, water: 0, steam: 1, name: 'All boiled: steam warming up' };
+  }
+  // ---------- Specific heat physics ----------
+  function metal() { return METALS.filter(function (m) { return m.id === S.metal; })[0]; }
+  function stepBlock(dt) {
+    var loss = (S.ins ? 0.04 : 0.9) * (S.bT - 20);   // W lost to the room
+    var p = S.heater ? P_BLOCK : 0;
+    S.bT += (p - loss) * dt / (1 * metal().c);
+    if (S.heater) S.bE += p * dt;
+    S.bt += dt;
+  }
+
+  var last = 0;
+  var loop = SK.loop(function (dt) {
+    var d = dt * S.speed;
+    if (S.tab === 'curve') {
+      var before = curveState(S.E).name;
+      S.E += S.P * d; S.t += d;
+      var now = curveState(S.E);
+      if (now.name !== before) SK.sound.beep(true);                       // a ding at each change of state
+      if (now.T >= 100 && now.water > 0 && Math.random() < 0.12) SK.sound.tone(300 + Math.random() * 500, 0.06, 'sine', 0.08, 900);  // bubbling
+      if (S.t - last >= 1 || S.E >= E4) { last = S.t; gT.add(S.t, curveState(S.E).T); }
+      if (S.E >= E4 + M * C_STEAM * 10) { S.run = false; if (missions && !missions.isDone('curve')) missions.complete('curve', 100, stage); return false; }
+      bubbles(d);
+    } else {
+      stepBlock(d);
+      if (S.bt - last >= 2) { last = S.bt; gT.add(S.bt, S.bT); }
+      if (S.bT > 95) { S.heater = false; }
+    }
+  }, draw);
+
+  var bub = [];
+  function bubbles(d) {
+    var st = curveState(S.E);
+    if (st.T >= 100 && st.water > 0 && Math.random() < 0.8) bub.push({ x: Math.random(), y: 0, s: 2 + Math.random() * 4 });
+    bub.forEach(function (b) { b.y += 0.02 + b.s * 0.004; });
+    bub = bub.filter(function (b) { return b.y < 1; });
+  }
+
+  // ---------- UI ----------
+  var playBtn = SK.button('▶ Heat', function () { S.run ? stop() : start(); }, 'go');
+  var resetBtn = SK.button('↺ Reset', function () { stop(); reset(); }, '');
+  function start() { S.run = true; S.heater = true; loop.start(); playBtn.textContent = '⏸ Pause'; }
+  function stop() { S.run = false; loop.stop(); playBtn.textContent = '▶ Heat'; }
+  loop.onchange = function (on) { if (!on) { S.run = false; playBtn.textContent = '▶ Heat'; } };
+  var sP = SK.slider({ label: 'Heater power', min: 100, max: 1000, step: 50, value: 500, decimals: 0, unit: 'W', onInput: function (v) { S.P = v; } });
+  var sSpeed = SK.slider({ label: 'Speed', min: 1, max: 60, step: 1, value: 20, decimals: 0, format: function (v) { return '×' + v; }, onInput: function (v) { S.speed = v; } });
+  var tabs = SK.tabs([{ value: 'curve', label: 'Heating curve' }, { value: 'shc', label: 'Specific heat' }], 'curve', function (t) { setTab(t); });
+
+  function sel(id, label, opts, value, onChange) {
+    var s = el('select', { id: id });
+    opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: o[0] === value ? '' : null }, o[1])); });
+    s.addEventListener('change', function () { onChange(s.value); });
+    return el('span', { class: 'th-pick' }, el('label', { for: id }, label), s);
+  }
+  function reset() {
+    S.t = 0; S.E = 0; S.bT = 20; S.bE = 0; S.bt = 0; S.heater = true; last = 0; bub = [];
+    gT.o.yMin = S.tab === 'curve' ? -30 : 0; gT.o.yMax = S.tab === 'curve' ? 120 : 100; gT.o.xMax = S.tab === 'curve' ? 300 : 600;
+    gT.resetScale(); gT.clear();
+    gT.add(0, S.tab === 'curve' ? -20 : 20);
+    draw();
+  }
+  function setTab(t) {
+    stop(); S.tab = t; tabs.set(t);
+    var rows = [];
+    if (t === 'curve') {
+      help.textContent = '0.1 kg of ice at −20 °C is heated by an electric heater (no heat is lost). Watch the temperature. While it melts or boils, the energy breaks bonds between particles instead of raising the temperature.';
+      sSpeed.set(20); S.speed = 20;
+      rows.push(el('div', { class: 'sk-row' }, sP, sSpeed));
+    } else {
+      help.textContent = 'A 1.0 kg metal block with a 12 V heater and a thermometer. The joulemeter measures the energy supplied. Without insulation, some energy heats the room, so your value of c comes out too big.';
+      sSpeed.set(10); S.speed = 10;
+      var insBtn = SK.button(S.ins ? '🧥 Insulated' : 'No insulation', function () { S.ins = !S.ins; insBtn.textContent = S.ins ? '🧥 Insulated' : 'No insulation'; insBtn.classList.toggle('on', S.ins); draw(); }, S.ins ? 'on' : '');
+      rows.push(el('div', { class: 'sk-row' }, sel('th-metal', 'Block', METALS.map(function (m) { return [m.id, m.name + ' (1.0 kg)']; }), S.metal, function (v) { S.metal = v; stop(); reset(); }), insBtn, sSpeed));
+    }
+    rows.push(el('div', { class: 'sk-row' }, playBtn, resetBtn));
+    controls.replaceChildren.apply(controls, rows);
+    if (missions) missions.setActive(t === 'curve' ? 'latent' : 'shc');
+    reset();
+  }
+
+  // ---------- Drawing ----------
+  function draw() {
+    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
+    ctx.clearRect(0, 0, w, h);
+    var T = S.tab === 'curve' ? curveState(S.E).T : S.bT;
+    var heating = S.run && (S.tab === 'curve' || S.heater);
+    // Bench
+    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(0, h - 26, w, 26);
+    var cx = Math.min(w * 0.38, 260);
+    if (S.tab === 'curve') drawBeaker(ctx, cx, h, heating);
+    else drawBlock(ctx, cx, h, heating, ink, dim);
+    // Thermometer
+    var tx = cx + 150, top = 20, bot = h - 60;
+    ctx.fillStyle = SK.color('--panel'); ctx.strokeStyle = dim; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx - 8, top, 16, bot - top, 8) : ctx.rect(tx - 8, top, 16, bot - top); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tx, bot + 6, 13, 0, 7); ctx.fillStyle = '#ef4444'; ctx.fill();
+    var lo = S.tab === 'curve' ? -40 : 0, hi = S.tab === 'curve' ? 140 : 100, ty = bot - (Math.max(lo, Math.min(hi, T)) - lo) / (hi - lo) * (bot - top - 8);
+    ctx.fillRect(tx - 4, ty, 8, bot - ty + 4);
+    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (var v = lo; v <= hi; v += (S.tab === 'curve' ? 20 : 10)) { var yy = bot - (v - lo) / (hi - lo) * (bot - top - 8); ctx.fillRect(tx + 9, yy, 6, 1.5); ctx.fillText(v + '°', tx + 18, yy); }
+    meterDraw(T);
+    gT.draw();
+  }
+  function hotplate(ctx, cx, y, on) {
+    ctx.fillStyle = '#334155'; ctx.fillRect(cx - 80, y, 160, 14);
+    ctx.fillStyle = on ? '#f97316' : '#64748b'; ctx.fillRect(cx - 70, y - 4, 140, 5);
+    if (on && !SK.reduced) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#fb923c'; ctx.fillRect(cx - 70, y - 9, 140, 5); ctx.globalAlpha = 1; }
+  }
+  function drawBeaker(ctx, cx, h, on) {
+    var st = curveState(S.E), bw = 120, bh = 140, bx = cx - bw / 2, by = h - 44 - bh;
+    hotplate(ctx, cx, h - 40, on);
+    // Water
+    var lv = (st.water * 0.55 + st.ice * 0.1) * bh;
+    var water = ctx.createLinearGradient(0, by + bh - lv, 0, by + bh);
+    water.addColorStop(0, 'rgba(56,189,248,.55)'); water.addColorStop(1, 'rgba(14,116,144,.75)');
+    ctx.fillStyle = water; ctx.fillRect(bx + 3, by + bh - lv, bw - 6, lv);
+    // Ice cubes
+    var cubes = Math.ceil(st.ice * 9);
+    for (var i = 0; i < cubes; i++) {
+      var s = 30 * Math.max(0.45, st.ice), x = bx + 10 + (i % 3) * 36 + (i > 2 ? 6 : 0), y = by + bh - 8 - s - Math.floor(i / 3) * (s - 4);
+      ctx.fillStyle = 'rgba(224,242,254,.92)'; ctx.strokeStyle = 'rgba(125,211,252,.9)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, s, s, 5) : ctx.rect(x, y, s, s); ctx.fill(); ctx.stroke();
+    }
+    // Bubbles and steam
+    bub.forEach(function (b) { if (lv < 6) return; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bx + 8 + b.x * (bw - 16), by + bh - 4 - b.y * (lv - 6), b.s, 0, 7); ctx.stroke(); });
+    if (st.T >= 100 && S.run) {
+      ctx.strokeStyle = 'rgba(203,213,225,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      var t = performance.now() / 600;
+      for (var k = 0; k < 3; k++) { ctx.beginPath(); for (var j = 0; j < 12; j++) { var yy = by - 4 - j * 6, xx = bx + 30 + k * 30 + Math.sin(t + j * 0.6 + k) * 6; j ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke(); }
+    }
+    // Glass
+    ctx.strokeStyle = SK.color('--dim'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx - 4, by); ctx.lineTo(bx, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw + 4, by); ctx.stroke();
+  }
+  function drawBlock(ctx, cx, h, on, ink, dim) {
+    var bw = 130, bh = 110, bx = cx - bw / 2, by = h - 26 - bh;
+    if (S.ins) { ctx.fillStyle = '#a3a3a3'; ctx.globalAlpha = 0.5; ctx.fillRect(bx - 12, by - 12, bw + 24, bh + 12); ctx.globalAlpha = 1; }
+    var hot = Math.max(0, Math.min(1, (S.bT - 20) / 70));
+    var g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    g.addColorStop(0, '#cbd5e1'); g.addColorStop(1, hot > 0.05 ? 'rgba(' + Math.round(148 + 100 * hot) + ',' + Math.round(163 - 60 * hot) + ',' + Math.round(184 - 120 * hot) + ',1)' : '#94a3b8');
+    ctx.fillStyle = g; ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = ink; ctx.font = '700 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(metal().name + ', 1.0 kg', cx, by + bh / 2 + 4);
+    // Heater and wires
+    ctx.fillStyle = on ? '#f97316' : '#475569'; ctx.fillRect(cx - 30, by - 30, 10, 50);
+    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(cx + 16, by - 30, 8, 40);
+    ctx.strokeStyle = dim; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 25, by - 30); ctx.lineTo(cx - 25, 22); ctx.lineTo(cx - 120, 22); ctx.stroke();
+    ctx.fillStyle = SK.color('--panel'); ctx.strokeStyle = dim; ctx.fillRect(Math.max(8, cx - 210), 8, 92, 34); ctx.strokeRect(Math.max(8, cx - 210), 8, 92, 34);
+    ctx.fillStyle = ink; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.fillText('Joulemeter', Math.max(8, cx - 210) + 46, 30);
+  }
+  function meterDraw(T) {
+    var parts = [];
+    var shownT = Math.round(T * 2) / 2;   // the thermometer reads to 0.5 °C
+    parts.push(el('span', null, 'temperature ', el('span', { class: 'th-big' }, SK.fmt(shownT, 1) + ' °C')));
+    if (S.tab === 'curve') {
+      parts.push(el('span', null, 'time ', el('span', { class: 'th-big' }, SK.fmt(S.t, 0) + ' s')));
+      parts.push(el('span', null, 'power ', el('b', null, S.P + ' W')));
+      parts.push(el('span', { class: 'th-state' }, curveState(S.E).name));
+    } else {
+      parts.push(el('span', null, 'joulemeter ', el('span', { class: 'th-big' }, SK.fmt(S.bE, 0) + ' J')));
+      parts.push(el('span', null, 'time ', el('b', null, SK.fmt(S.bt, 0) + ' s')));
+      parts.push(el('span', null, 'V = ', el('b', null, V + ' V'), ' · I = ', el('b', null, I + ' A')));
+      if (!S.heater && S.bT > 90) parts.push(el('span', { class: 'th-state' }, 'Heater switched off at 95 °C for safety'));
+    }
+    meters.replaceChildren.apply(meters, parts);
+  }
+
+  SK.host.connect('thermal').then(function () {
+    missions = SK.missions(MISSIONS);
+    app.append(
+      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🔥 Thermal lab'), tabs, SK.sound.button()),
+      el('div', { class: 'sk-card' }, stage, meters), el('div', { class: 'sk-graphs' }, gT.wrap), help, controls, missions.el);
+    setTab(SK.host.preset.tab === 'shc' ? 'shc' : 'curve');
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
+    document.addEventListener('sk-theme', draw);
+  });
+})();
+</script>
+</body>
+</html>

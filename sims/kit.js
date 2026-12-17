@@ -6,6 +6,7 @@
  *   host -> sim   {ppsim:'init', preset, missions:[ids]|null, done:[ids], saving, theme:{dark, accent}}
  *   host -> sim   {ppsim:'theme', theme}
  *   host -> sim   {ppsim:'fs', on}            full screen on/off
+ *   sim  -> host  {ppsim:'pref', sound}       remember the sound switch (init carries it back as `sound`)
  *   sim  -> host  {ppsim:'height', h}
  *   sim  -> host  {ppsim:'mission', id, mission, score}
  *   host -> sim   {ppsim:'saved', id, ok, points, error}
@@ -76,6 +77,7 @@
           host.done = {};
           (d.done || []).forEach(function (m) { host.done[m] = true; });
           applyTheme(d.theme);
+          if (typeof d.sound === 'boolean') snd.on = d.sound;
           finish();
         } else if (d.ppsim === 'theme') applyTheme(d.theme);
         else if (d.ppsim === 'fs') { root.classList.toggle('fs', !!d.on); window.dispatchEvent(new Event('resize')); }
@@ -195,11 +197,73 @@
     }
   };
 
+  // ---------- Sound (Web Audio, made in code: no sound files) ----------
+  // Starts after the first tap or key press inside the sim (browsers require it).
+  var snd = { on: true, ctx: null, master: null, engine: null };
+  SK.sound = snd;
+  function audio() {
+    if (!snd.on) return null;
+    if (!snd.ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      try { snd.ctx = new AC(); snd.master = snd.ctx.createGain(); snd.master.gain.value = 0.7; snd.master.connect(snd.ctx.destination); } catch (e) { return null; }
+    }
+    if (snd.ctx.state === 'suspended') snd.ctx.resume();
+    return snd.ctx;
+  }
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { audio(); }, true); });
+  // A short tone: freq (Hz), dur (s), type, volume, optional slide to freq2.
+  snd.tone = function (freq, dur, type, vol, freq2, delay) {
+    var c = audio(); if (!c) return;
+    var t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (freq2) o.frequency.exponentialRampToValueAtTime(freq2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(snd.master); o.start(t); o.stop(t + dur + 0.05);
+  };
+  snd.click = function () { snd.tone(900, 0.05, 'square', 0.06); };
+  snd.beep = function (hi) { snd.tone(hi ? 880 : 520, hi ? 0.35 : 0.16, 'triangle', 0.25); };
+  snd.chime = function () { [523, 659, 784, 1047].forEach(function (f, i) { snd.tone(f, 0.35, 'triangle', 0.18, null, i * 0.09); }); };
+  snd.fanfare = function () { [523, 659, 784, 659, 784, 1047].forEach(function (f, i) { snd.tone(f, i === 5 ? 0.6 : 0.18, 'square', 0.08, null, i * 0.1); }); };
+  snd.buzz = function () { snd.tone(220, 0.35, 'sawtooth', 0.08, 140); };
+  // Engine hum: call engine(speed 0..1+, accel) every frame while running; engine(null) to stop.
+  snd.engine = function (level, accel) {
+    var c = snd.on ? audio() : null;
+    if (level === null || !c) {
+      if (snd.eng) { var e = snd.eng; snd.eng = null; var now = e.ctx.currentTime; e.g.gain.cancelScheduledValues(now); e.g.gain.setTargetAtTime(0.0001, now, 0.08); setTimeout(function () { try { e.o1.stop(); e.o2.stop(); } catch (x) { /* stopped */ } }, 500); }
+      return;
+    }
+    if (!snd.eng) {
+      var o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0.0001;
+      o1.connect(f); o2.connect(f); f.connect(g); g.connect(snd.master); o1.start(); o2.start();
+      snd.eng = { ctx: c, o1: o1, o2: o2, f: f, g: g };
+    }
+    var n = c.currentTime, lv = Math.max(0, Math.min(1.5, level)), push = Math.max(0, accel || 0);
+    snd.eng.o1.frequency.setTargetAtTime(48 + lv * 110 + push * 12, n, 0.08);
+    snd.eng.o2.frequency.setTargetAtTime(24 + lv * 55 + push * 6, n, 0.08);
+    snd.eng.f.frequency.setTargetAtTime(380 + lv * 900 + push * 150, n, 0.1);
+    snd.eng.g.gain.setTargetAtTime(lv < 0.01 && !push ? 0.025 : 0.05 + lv * 0.05 + push * 0.012, n, 0.1);
+  };
+  snd.set = function (on) {
+    snd.on = !!on; if (!on) snd.engine(null);
+    if (snd.btn) { snd.btn.textContent = on ? '🔊' : '🔇'; snd.btn.setAttribute('aria-pressed', String(on)); snd.btn.title = on ? 'Sound on' : 'Sound off'; }
+    try { localStorage.setItem('sk-sound', on ? '1' : '0'); } catch (e) { /* sandboxed */ }
+    post({ ppsim: 'pref', sound: snd.on });
+  };
+  // The sound on/off button for a sim's top bar.
+  snd.button = function () {
+    snd.btn = el('button', { type: 'button', class: 'sk-btn sk-sound', 'aria-label': 'Sound', onclick: function () { snd.set(!snd.on); if (snd.on) snd.click(); } });
+    snd.set(snd.on);
+    return snd.btn;
+  };
+  try { if (localStorage.getItem('sk-sound') === '0') snd.on = false; } catch (e) { /* sandboxed */ }
+
   // ---------- Number helpers ----------
   SK.niceStep = function (range, target) {
     var raw = range / (target || 5), mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
     return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
   };
+  SK.niceCeil = function (v) { if (!(v > 0)) return 1; var st = SK.niceStep(v, 4); return Math.ceil(v / st - 1e-9) * st; };
   SK.fmt = function (v, d) { var s = (+v).toFixed(d === undefined ? 1 : d); return s === '-0.0' || s === '-0' ? s.slice(1) : s; };
   // Is `answer` within `tol` (fraction) of `truth`?
   SK.close = function (answer, truth, tol) { return isFinite(answer) && Math.abs(answer - truth) <= Math.abs(truth) * (tol || 0.05) + 1e-9; };
@@ -241,12 +305,16 @@
   Graph.prototype.toX = function (px) { var b = this.box(); return Math.max(0, Math.min(this.xMax, ((px - b.l) / (b.r - b.l)) * this.xMax)); };
   Graph.prototype.toY = function (py) { var b = this.box(); return this.yMin + ((b.b - py) / (b.b - b.t)) * (this.yMax - this.yMin); };
   Graph.prototype.clear = function () { this.live = []; this.marks = null; this.draw(); };
+  // Add a point. Axes grow to keep the whole line in view (autoX for runs with no end).
   Graph.prototype.add = function (x, y) {
     this.live.push([x, y]);
-    if (this.o.autoY !== false && y > this.yMax) { this.yMax = SK.niceStep(y * 1.25, 1) * Math.ceil(y * 1.25 / SK.niceStep(y * 1.25, 1)); }
-    if (this.o.autoY !== false && y < this.yMin) { this.yMin = -SK.niceStep(-y * 1.25, 1) * Math.ceil(-y * 1.25 / SK.niceStep(-y * 1.25, 1)); }
+    if (this.o.autoY !== false && y > this.yMax) this.yMax = SK.niceCeil(y * 1.3);
+    if (this.o.autoY !== false && y < this.yMin) this.yMin = -SK.niceCeil(-y * 1.3);
+    if (this.o.autoX && x > this.xMax) this.xMax = SK.niceCeil(x * 1.5);
+    // Long runs: keep at most ~2400 points by dropping every other one.
+    if (this.live.length > 2400) this.live = this.live.filter(function (p, i, a) { return i % 2 === 0 || i === a.length - 1; });
   };
-  Graph.prototype.resetScale = function () { this.yMin = this.o.yMin || 0; this.yMax = this.o.yMax; };
+  Graph.prototype.resetScale = function () { this.yMin = this.o.yMin || 0; this.yMax = this.o.yMax; this.xMax = this.o.xMax; };
   Graph.prototype.valueAt = function (x) {
     var p = this.live; if (!p.length) return null;
     for (var i = 1; i < p.length; i++) if (p[i][0] >= x) { var a = p[i - 1], b = p[i], f = (x - a[0]) / ((b[0] - a[0]) || 1); return a[1] + f * (b[1] - a[1]); }
@@ -375,6 +443,7 @@
       var d = list.filter(function (x) { return x.id === id; })[0];
       var r = (near || wrap).getBoundingClientRect();
       SK.confetti(r.left + Math.min(r.width / 2, 120), r.top + 10);
+      snd.fanfare();
       host.report(id, score).then(function (res) {
         if (res && res.ok) SK.toast('Mission complete: ' + d.title + (res.points ? ' · +' + res.points + ' points' : ''));
         else if (res && res.error) SK.toast('Mission complete, but not saved: ' + res.error, 4000);
