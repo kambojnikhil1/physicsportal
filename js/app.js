@@ -105,7 +105,6 @@ function match(path) {
 }
 
 export const home = () => (session.profile?.role === 'student' ? '#/me' : '#/staff');
-export const isAdmin = () => session.profile?.role === 'admin';
 
 export function go(hash) {
   if (location.hash === hash) router(); else location.hash = hash;

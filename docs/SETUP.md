@@ -24,6 +24,13 @@ Those two are public by design: the database security rules decide what each log
 
 This creates every table, the security rules (Row Level Security), the test-taking functions, and the `question-images` storage bucket.
 
+5. Then run every other file in `supabase/migrations/` **in number order** (`0004_site_feedback.sql` up to the highest number),
+   one at a time, the same way. Each later feature (homepage feedback, courses, notices, practice, simulators, test reports,
+   security hardening, written work, shuffling, sign-up, Practice zone) needs its file. `0017_self_signup.sql` also needs the
+   sign-up steps further down before sign-up switches on.
+6. Optional: `supabase/data/coded_figures_batch1.sql` swaps 22 question pictures for the lighter redrawn figures in
+   `img/figures/` (`supabase/data/revert_coded_figures.sql` undoes it).
+
 ## 3. Turn off public sign-ups
 
 Only the Admin should create accounts.
