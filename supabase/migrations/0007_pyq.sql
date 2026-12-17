@@ -1,4 +1,4 @@
--- Run after 0005_courses.sql. Safe to re-run.
+-- PYQ practice + topic quiz. Run after 0005_courses.sql. Safe to re-run.
 
 -- =====================================================================
 -- Past paper questions (PYQ) per course chapter

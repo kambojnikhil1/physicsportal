@@ -90,7 +90,7 @@ export function statusIcon(st) {
   return h('span', { class: 'pstat', title: 'Not started' }, '');
 }
 
-// Past paper question counts and my points (needs migration 0006; empty if not run yet).
+// Past paper question counts and my points (needs migration 0007; empty if not run yet).
 export async function pyqInfo(courseId) {
   try {
     const [counts, points] = await Promise.all([rpc('pyq_counts', { p_course: courseId }), rpc('my_course_points', { p_course: courseId })]);

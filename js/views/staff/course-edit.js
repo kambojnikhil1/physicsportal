@@ -62,7 +62,7 @@ export default async function courseEdit(root, { params, session, query }) {
       try {
         await q(sb.from('course_chapters').update({ syllabus_codes: codes, syllabus_code: null }).eq('id', ch.id));
         m.close(); toast('Topics saved'); reload();
-      } catch (ex) { errorToast(new Error(/syllabus_codes/.test(ex.message) ? 'Run the SQL file 0006_pyq.sql in Supabase first.' : ex.message)); }
+      } catch (ex) { errorToast(new Error(/syllabus_codes/.test(ex.message) ? 'Run the SQL file 0007_pyq.sql in Supabase first.' : ex.message)); }
     };
   }
 
