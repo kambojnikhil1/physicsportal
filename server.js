@@ -98,6 +98,11 @@ const noCacheStatic = (dir) => express.static(path.join(__dirname, dir), {
 });
 app.use('/css', noCacheStatic('css'));
 app.use('/js', noCacheStatic('js'));
+app.use('/sims', noCacheStatic('sims'));
+app.use('/vendor', express.static(path.join(__dirname, 'vendor'), { maxAge: '7d' }));
+app.use('/img', express.static(path.join(__dirname, 'img'), { maxAge: '1d' }));
+app.use('/content', noCacheStatic('content'));
+app.use('/tools', noCacheStatic('tools'));
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));

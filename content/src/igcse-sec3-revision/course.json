@@ -1,0 +1,92 @@
+{
+  "id": "igcse-sec3-revision",
+  "version": 1,
+  "patch": true,
+  "title": "Summary & Revision flashcards for Sec 3 (IGCSE 1)",
+  "match": [
+    "Sec 3 Physics (IGCSE 1)",
+    "Secondary-3-Physics",
+    "Sec 3 Physics"
+  ],
+  "description": "Adds or upgrades the Summary & Revision page in each chapter of Sec 3 Physics (IGCSE 1): animated flashcards with extra detail on every term, plus quick test-yourself cards. Existing Summary & Revision pages are replaced in place (student progress kept); chapters without one get a new page just before the Exam-style Questions.",
+  "levels": [],
+  "icon": "🃏",
+  "color": "violet",
+  "chapters": [
+    {
+      "dir": "1-1-physical-quantities-and-measurement-techniques",
+      "title": "1.1 Physical Quantities and Measurement Techniques",
+      "match": "1.1"
+    },
+    {
+      "dir": "1-2-motion",
+      "title": "1.2 Motion",
+      "match": "1.2"
+    },
+    {
+      "dir": "1-3-mass-and-weight",
+      "title": "1.3 Mass and Weight",
+      "match": "1.3"
+    },
+    {
+      "dir": "1-4-density",
+      "title": "1.4 Density",
+      "match": "1.4"
+    },
+    {
+      "dir": "1-5-forces",
+      "title": "1.5 Forces",
+      "match": "1.5"
+    },
+    {
+      "dir": "1-6-momentum",
+      "title": "1.6 Momentum",
+      "match": "1.6"
+    },
+    {
+      "dir": "1-7-energy-work-and-power",
+      "title": "1.7 Energy, Work and Power",
+      "match": "1.7"
+    },
+    {
+      "dir": "1-8-pressure",
+      "title": "1.8 Pressure",
+      "match": "1.8"
+    },
+    {
+      "dir": "2-1-kinetic-particle-model-of-matter",
+      "title": "2.1 Kinetic Particle Model of Matter",
+      "match": "2.1"
+    },
+    {
+      "dir": "2-2-thermal-properties-and-temperature",
+      "title": "2.2 Thermal Properties and Temperature",
+      "match": "2.2"
+    },
+    {
+      "dir": "2-3-transfer-of-thermal-energy",
+      "title": "2.3 Transfer of Thermal Energy",
+      "match": "2.3"
+    },
+    {
+      "dir": "3-1-general-properties-of-waves",
+      "title": "3.1 General Properties of Waves",
+      "match": "3.1"
+    },
+    {
+      "dir": "3-2-light",
+      "title": "3.2 Light",
+      "match": "3.2"
+    },
+    {
+      "dir": "3-3-electromagnetic-spectrum",
+      "title": "3.3 Electromagnetic Spectrum",
+      "match": "3.3"
+    },
+    {
+      "dir": "3-4-sound",
+      "title": "3.4 Sound",
+      "match": "3.4"
+    }
+  ]
+}

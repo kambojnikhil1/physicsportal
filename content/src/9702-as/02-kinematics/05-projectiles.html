@@ -1,0 +1,31 @@
+<!-- {"title": "2.1 Projectile motion", "minutes": 25} -->
+<div class="pp-hero"><span class="pp-badge">Topic 2.1</span><h1>Projectile motion</h1><p>Sideways at a steady speed, downwards with constant acceleration. Treat the two separately and every projectile problem becomes simple.</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>describe the motion of a body with uniform velocity in one direction and uniform acceleration in a perpendicular direction</li><li>solve projectile problems by splitting the motion into horizontal and vertical parts</li></ul></div>
+
+<h2>Two independent motions</h2>
+<p>Once a projectile is launched, and with no air resistance, the only force on it is its weight, which acts vertically. So:</p>
+<div class="pp-cols"><div><h3>Horizontally</h3><ul><li>no force, so no acceleration</li><li>horizontal velocity is <strong>constant</strong></li><li>$s_x = u_x t$</li></ul></div><div><h3>Vertically</h3><ul><li>weight only, so acceleration = g downwards</li><li>use the SUVAT equations with $a = -9.81$ m s⁻² (up positive)</li></ul></div></div>
+<div class="pp-callout pp-tip"><p class="pp-callout-title">💡 Key idea</p><p><strong>Time is the link</strong> between the two directions. Usually you find t from the vertical motion, then use it for the horizontal motion (or the other way round).</p></div>
+<div class="pp-dia" data-dia="projectile" data-title="Launch it: watch the velocity components" data-speed="18" data-angle="40" data-height="0"></div>
+<p>Things to notice in the simulation:</p>
+<ul><li>The ghost dots are equally spaced horizontally: equal horizontal distances in equal times.</li><li>The vertical arrow shrinks to zero at the top, then grows downwards. The horizontal arrow never changes.</li><li>With zero launch height, 45° gives the longest range; angles that add up to 90° (30° and 60°) give the same range.</li></ul>
+
+<h2>Splitting the launch velocity</h2>
+<div class="pp-formula"><p>$$u_x = u\cos\theta \qquad u_y = u\sin\theta$$</p><small>θ = angle of launch above the horizontal</small></div>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example: horizontal launch</p><p>A ball rolls off a table 0.80 m high at 2.5 m s⁻¹. How far from the table does it land?</p><ol class="pp-steps"><li>Vertical (down positive): u = 0, a = 9.81 m s⁻², s = 0.80 m. $0.80 = \tfrac12 (9.81) t^2$, so $t = 0.40$ s</li><li>Horizontal: $s_x = u_x t = 2.5 \times 0.40$</li><li>It lands <strong>1.0 m</strong> from the table.</li></ol></div>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example: angled launch</p><p>A football is kicked at 20 m s⁻¹ at 30° above level ground. Find the time of flight, the range and the maximum height.</p><ol class="pp-steps"><li>Components: $u_x = 20\cos30° = 17.3$ m s⁻¹, $u_y = 20\sin30° = 10.0$ m s⁻¹</li><li>Time to the top (vertical velocity zero): $0 = 10.0 - 9.81t$, so $t = 1.02$ s. Time of flight = 2 × 1.02 = <strong>2.04 s</strong></li><li>Range: $17.3 \times 2.04 = $ <strong>35 m</strong></li><li>Max height: $v^2 = u^2 + 2as$ vertically: $0 = 10.0^2 - 2(9.81)h$, so $h = $ <strong>5.1 m</strong></li></ol></div>
+<div class="pp-callout pp-exam"><p class="pp-callout-title">🎯 Exam tip</p><p>Set your working out in two labelled columns, "horizontal" and "vertical", and list s, u, v, a, t in each. It stops you mixing a horizontal velocity into a vertical equation, the most common way marks are lost here.</p></div>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Common mistake</p><p>At the highest point the velocity is <strong>not</strong> zero: the vertical component is zero, but the horizontal component is still $u\cos\theta$.</p></div>
+
+<h2>Velocity at any moment</h2>
+<p>Find the two components at that time and combine them: $v = \sqrt{v_x^2 + v_y^2}$, at an angle $\tan^{-1}(v_y / v_x)$ to the horizontal.</p>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>For the ball rolling off the table above, find its velocity just before it lands.</p><ol class="pp-steps"><li>$v_x = 2.5$ m s⁻¹ (unchanged)</li><li>$v_y = 0 + 9.81 \times 0.40 = 3.9$ m s⁻¹ downwards</li><li>$v = \sqrt{2.5^2 + 3.9^2} = 4.7$ m s⁻¹ at $\tan^{-1}(3.9/2.5) = 57°$ below the horizontal</li></ol></div>
+
+<h2>What about air resistance?</h2>
+<p>Air resistance acts against the velocity, so it slows both components. The path is no longer a symmetrical parabola: the range and maximum height are smaller, and the descent is steeper than the climb. You only need to describe this qualitatively.</p>
+
+<h2>Check your understanding</h2>
+<div class="pp-quiz" data-answer="1"><p class="pp-q">One ball is dropped and another is fired horizontally from the same height at the same moment. Ignoring air resistance, which lands first?</p><ol class="pp-options"><li>The dropped ball</li><li>They land at the same time</li><li>The fired ball</li><li>It depends on their masses</li></ol><p class="pp-explain">Both start with zero vertical velocity and have the same vertical acceleration g, so they take the same time to fall. The horizontal motion does not affect the vertical motion.</p></div>
+<div class="pp-quiz" data-answer="2"><p class="pp-q">A projectile is at the top of its path. Which statement is correct?</p><ol class="pp-options"><li>Its velocity and acceleration are both zero</li><li>Its velocity is zero and its acceleration is g</li><li>Its velocity is horizontal and its acceleration is g downwards</li><li>Its velocity is horizontal and its acceleration is zero</li></ol><p class="pp-explain">At the top, only the vertical component of velocity is zero, so the velocity is horizontal. The acceleration is g downwards throughout the flight.</p></div>
+<details class="pp-reveal"><summary>A dart is thrown horizontally at 15 m s⁻¹ at a target 3.0 m away. How far below the aim point does it hit?</summary><p>Time to reach the target: 3.0 / 15 = 0.20 s. Vertical drop: ½ × 9.81 × 0.20² = 0.20 m (20 cm).</p></details>
+<div class="pp-summary"><p><strong>Summary</strong></p><ul><li>Horizontal: constant velocity, $s = u_x t$. Vertical: constant acceleration g.</li><li>The two motions are independent; time links them.</li><li>Resolve the launch velocity first; combine components at the end.</li></ul></div>

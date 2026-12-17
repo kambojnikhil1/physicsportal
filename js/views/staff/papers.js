@@ -14,7 +14,7 @@ export default async function papers(root, { session }) {
   let text = '';
 
   async function load() {
-    look = await loadLookups(true);
+    look = await loadLookups();
     rows = await q(sb.from('papers').select('*, questions(count)').order('year', { ascending: false, nullsFirst: false }).order('code'));
     counts = {};
     for (const r of rows) counts[r.id] = r.questions?.[0]?.count || 0;
@@ -43,8 +43,7 @@ export default async function papers(root, { session }) {
       };
       try {
         if (p) await q(sb.from('papers').update(row).eq('id', p.id)); else await q(sb.from('papers').insert(row));
-        invalidateLookups();
-        toast('Saved'); m.close(); load();
+        invalidateLookups(); toast('Saved'); m.close(); load();
       } catch (err) { errorToast(err); }
     } },
     h('div', { class: 'grid-2' },

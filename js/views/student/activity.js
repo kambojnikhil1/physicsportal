@@ -8,6 +8,10 @@ export function activityText(a) {
     case 'test_started': return `Started test: ${d.test || ''}`;
     case 'test_submitted': return `Submitted test: ${d.test || ''}${score}`;
     case 'test_marked': return `Test marked: ${d.test || ''}${score}`;
+    case 'topic_quiz': return `Topic quiz: ${d.chapter || ''}${score} · ${d.points ?? 0} points`;
+    case 'task_submitted': return `Handed in written work: ${d.page || ''}`;
+    case 'task_marked': return `Written work marked: ${d.page || ''}${score}`;
+    case 'page_completed': return `Completed page: ${d.page || ''}`;
     case 'comment_added': return 'New teacher comment';
     case 'request_created': return `Sent a request (${String(d.kind || '').replace('_', ' ')})`;
     case 'request_updated': return `Request updated: ${String(d.status || '').replace('_', ' ')}`;

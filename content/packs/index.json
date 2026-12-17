@@ -1,0 +1,56 @@
+{
+  "packs": [
+    {
+      "id": "9702-a2",
+      "file": "9702-a2.json",
+      "version": 2,
+      "title": "A Level Physics (9702)",
+      "icon": "🌌",
+      "chapters": 14,
+      "pages": 45,
+      "updated": "2026-12-17"
+    },
+    {
+      "id": "9702-as",
+      "file": "9702-as.json",
+      "version": 2,
+      "title": "AS Level Physics (9702)",
+      "icon": "⚛",
+      "chapters": 11,
+      "pages": 47,
+      "updated": "2026-12-17"
+    },
+    {
+      "id": "igcse-sec3-revision",
+      "file": "igcse-sec3-revision.json",
+      "version": 1,
+      "title": "Summary & Revision flashcards for Sec 3 (IGCSE 1)",
+      "icon": "🃏",
+      "patch": true,
+      "match": [
+        "Sec 3 Physics (IGCSE 1)",
+        "Secondary-3-Physics",
+        "Sec 3 Physics"
+      ],
+      "chapters": 15,
+      "pages": 15,
+      "updated": "2026-12-17"
+    },
+    {
+      "id": "igcse-sec4-revision",
+      "file": "igcse-sec4-revision.json",
+      "version": 1,
+      "title": "Summary & Revision flashcards for Sec 4 (IGCSE 2)",
+      "icon": "🃏",
+      "patch": true,
+      "match": [
+        "Sec 4 Physics (IGCSE 2)",
+        "Secondary-4-Physics",
+        "Sec 4 Physics"
+      ],
+      "chapters": 8,
+      "pages": 8,
+      "updated": "2026-12-17"
+    }
+  ]
+}

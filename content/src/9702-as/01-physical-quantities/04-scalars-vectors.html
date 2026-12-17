@@ -1,0 +1,39 @@
+<!-- {"title": "1.4 Scalars and vectors", "minutes": 20} -->
+<div class="pp-hero"><span class="pp-badge">Topic 1.4</span><h1>Scalars and vectors</h1><p>Some quantities only need a size. Others also need a direction, and they add up in a completely different way.</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>sort quantities into scalars and vectors</li><li>add and subtract two coplanar vectors</li><li>resolve a vector into two perpendicular components</li></ul></div>
+
+<h2>Scalars and vectors</h2>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Definition</p><p>A <strong>scalar</strong> has magnitude only. A <strong>vector</strong> has magnitude and direction.</p></div>
+<table><thead><tr><th>Scalars</th><th>Vectors</th></tr></thead><tbody>
+<tr><td>distance</td><td>displacement</td></tr>
+<tr><td>speed</td><td>velocity</td></tr>
+<tr><td>mass</td><td>weight (a force)</td></tr>
+<tr><td>time, temperature</td><td>acceleration</td></tr>
+<tr><td>energy, work, power</td><td>force, momentum</td></tr>
+<tr><td>pressure, density, charge</td><td>electric and gravitational field strength</td></tr>
+</tbody></table>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Common mistake</p><p>Energy and pressure feel "directional" but are scalars. Pressure acts on surfaces in every direction; the <em>force</em> from a pressure is the vector.</p></div>
+
+<h2>Adding vectors</h2>
+<p>Draw vectors <span class="pp-key">tip-to-tail</span>: the start of the second at the end of the first. The <strong>resultant</strong> runs from the start of the first to the end of the last. The order does not matter.</p>
+<div class="pp-dia" data-dia="vector-add" data-title="Try it: drag the dots to change A and B" data-ax="6" data-ay="1" data-bx="2" data-by="5"></div>
+<p>When the two vectors are at right angles, use Pythagoras and trigonometry:</p>
+<div class="pp-formula"><p>$$R = \sqrt{A^2 + B^2} \qquad \tan\theta = \frac{B}{A}$$</p><small>only for perpendicular vectors; otherwise draw a scale diagram or resolve into components</small></div>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>A boat heads due north at 4.0 m s⁻¹ across a river that flows due east at 3.0 m s⁻¹. Find its resultant velocity.</p><ol class="pp-steps"><li>The velocities are perpendicular: $v = \sqrt{4.0^2 + 3.0^2} = 5.0$ m s⁻¹</li><li>$\tan\theta = 3.0/4.0$, so $\theta = 37°$</li><li>Resultant: 5.0 m s⁻¹ at 37° east of north (a vector answer needs its direction)</li></ol></div>
+<p>For vectors that are not perpendicular, a <strong>scale drawing</strong> works: choose a scale, draw the triangle with a ruler and protractor, then measure the resultant. Resolving (below) gives an exact answer.</p>
+
+<h2>Subtracting vectors</h2>
+<p>$A - B = A + (-B)$. Reverse B, then add it tip-to-tail. Change in velocity, $\Delta v = v - u$, is the most common use.</p>
+<div class="pp-dia" data-dia="vector-add" data-mode="subtract" data-title="Try it: A − B" data-ax="5" data-ay="3" data-bx="3" data-by="-1"></div>
+
+<h2>Resolving a vector</h2>
+<p>Any vector can be replaced by two perpendicular <span class="pp-key">components</span> that together have the same effect. This is the most useful trick in mechanics: problems in two dimensions become two problems in one dimension.</p>
+<div class="pp-dia" data-dia="resolve" data-title="Try it: components of a force" data-f="60" data-angle="30"></div>
+<div class="pp-formula"><p>$$F_x = F\cos\theta \qquad F_y = F\sin\theta$$</p><small>θ measured from the x-direction</small></div>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>A suitcase is pulled with a force of 50 N along a handle at 35° above the horizontal. Find the force that moves it forwards and the force that lifts it.</p><ol class="pp-steps"><li>Horizontal: $50\cos35° = 41$ N (moves it forwards)</li><li>Vertical: $50\sin35° = 29$ N (reduces the contact force from the floor)</li></ol></div>
+<div class="pp-callout pp-exam"><p class="pp-callout-title">🎯 Exam tip</p><p>To add several non-perpendicular vectors exactly: resolve each into x and y components, add all the x components, add all the y components, then combine with Pythagoras. Draw a clear diagram and mark the angle you use.</p></div>
+
+<h2>Check your understanding</h2>
+<div class="pp-quiz" data-answer="2"><p class="pp-q">Two forces of 6 N and 8 N act at a point. Which resultant is impossible?</p><ol class="pp-options"><li>2 N</li><li>10 N</li><li>15 N</li><li>14 N</li></ol><p class="pp-explain">The resultant lies between 8 − 6 = 2 N (opposite) and 8 + 6 = 14 N (same direction). 15 N is too big.</p></div>
+<div class="pp-quiz" data-answer="0"><p class="pp-q">A velocity of 20 m s⁻¹ is at 60° to the horizontal. What is its horizontal component?</p><ol class="pp-options"><li>10 m s⁻¹</li><li>17 m s⁻¹</li><li>20 m s⁻¹</li><li>40 m s⁻¹</li></ol><p class="pp-explain">20 cos 60° = 10 m s⁻¹.</p></div>
+<div class="pp-cards"><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Vector</p></div><div class="pp-back"><p>Has magnitude and direction</p></div></div></div><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Resultant</p></div><div class="pp-back"><p>The single vector with the same effect as all the vectors together</p></div></div></div><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Component next to angle θ</p></div><div class="pp-back"><p>F cos θ</p></div></div></div></div>

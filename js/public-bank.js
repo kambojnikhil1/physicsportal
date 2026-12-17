@@ -1,5 +1,5 @@
-// Shared loader for Practice mode and the Topic-wise Worksheet Generator.
-// Uses live Supabase data for staff or when 0004_public_practice.sql is installed,
+// Shared loader for Guest Practice mode and the Topic-wise Worksheet Generator.
+// Uses live Supabase data for staff or when 0019_public_practice_and_flags.sql is installed,
 // and gracefully falls back to a built-in curated Physics bank so guests can
 // practice and teachers can build worksheets immediately without logging in.
 import { sb, configured, q, rpc } from './supa.js';

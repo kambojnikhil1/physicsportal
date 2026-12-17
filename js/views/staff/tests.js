@@ -1,11 +1,8 @@
 import { sb, q } from '../../supa.js';
+import { REPORT_RELEASE_OPTS, REPORT_DETAIL_OPTS, SOLUTIONS_OPTS } from '../../report.js';
 import { h, clear, card, pageHead, table, modal, field, select, formData, errorToast, levelLabel, levelOptions, fmtDate, debounce, add } from '../../ui.js';
 
-export const REVEAL_OPTS = [
-  { value: 'after_due', label: 'After the deadline' },
-  { value: 'after_submit', label: 'Straight after submitting' },
-  { value: 'never', label: 'Never (score only)' },
-];
+export const REVEAL_OPTS = SOLUTIONS_OPTS;
 
 export function testSettingsFields(t = {}) {
   return [
@@ -14,8 +11,16 @@ export function testSettingsFields(t = {}) {
     h('div', { class: 'grid-3' },
       field('Level', select(levelOptions(), t.level || '', { name: 'level' })),
       field('Time limit (minutes)', h('input', { name: 'time_limit_minutes', type: 'number', min: 1, value: t.time_limit_minutes ?? '', placeholder: 'No limit' })),
-      field('Show answers', select(REVEAL_OPTS, t.reveal_answers || 'after_due', { name: 'reveal_answers' }))),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'shuffle_questions', checked: !!t.shuffle_questions }), 'Shuffle question order for each student'),
+      field('Shuffle', h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'shuffle_questions', checked: t.shuffle_questions ?? true }), 'Shuffle question order'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'shuffle_choices', checked: t.shuffle_choices ?? true }), 'Shuffle answer choices'))),
+    h('div', { class: 'grid-3' },
+      field('Student sees score & report', select(REPORT_RELEASE_OPTS, t.report_release || 'after_submit', { name: 'report_release' })),
+      field('Report shows', select(REPORT_DETAIL_OPTS, t.report_detail || 'full', { name: 'report_detail' })),
+      field('Solved paper (answers & mark scheme)', select(SOLUTIONS_OPTS, t.reveal_answers || 'after_due', { name: 'reveal_answers' }))),
+    h('p', { class: 'muted small' }, 'Each student gets their own order, the same every time they reopen the test. Choices tied to a diagram (labels A–D drawn in the figure, "Graph A", picture choices) or to an order (ranges, "both A and B") are never shuffled. '
+      + 'Marking always uses the real answer. '),
+    h('p', { class: 'muted small' }, '"When I release" waits for you to press Release results on the assignment. Solutions also show the full report. '
+      + 'With more than one attempt allowed, solutions never show while a student still has an attempt left.'),
   ];
 }
 
@@ -24,7 +29,8 @@ export function readTestSettings(form) {
   return {
     title: d.title.trim(), description: d.description || null, level: d.level || null,
     time_limit_minutes: d.time_limit_minutes ? Number(d.time_limit_minutes) : null,
-    reveal_answers: d.reveal_answers, shuffle_questions: d.shuffle_questions,
+    reveal_answers: d.reveal_answers, report_release: d.report_release || 'after_submit', report_detail: d.report_detail || 'full',
+    shuffle_questions: d.shuffle_questions, shuffle_choices: d.shuffle_choices,
   };
 }
 

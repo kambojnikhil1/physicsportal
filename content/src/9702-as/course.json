@@ -1,0 +1,26 @@
+{
+  "id": "9702-as",
+  "version": 2,
+  "title": "AS Level Physics (9702)",
+  "subtitle": "Cambridge International AS Physics: topics 1 to 11",
+  "description": "Notes for every AS topic of the Cambridge International AS & A Level Physics 9702 syllabus, with interactive graphs and diagrams, key definitions, worked examples, exam tips and quick checks.",
+  "levels": [
+    "as",
+    "a2"
+  ],
+  "icon": "⚛",
+  "color": "ocean",
+  "chapters": [
+    { "dir": "01-physical-quantities", "title": "1 Physical quantities and units", "syllabus_codes": ["A1"] },
+    { "dir": "02-kinematics", "title": "2 Kinematics", "syllabus_codes": ["A2"] },
+    { "dir": "03-dynamics", "title": "3 Dynamics", "syllabus_codes": ["A3"] },
+    { "dir": "04-forces", "title": "4 Forces, density and pressure", "syllabus_codes": ["A4"] },
+    { "dir": "05-work-energy-power", "title": "5 Work, energy and power", "syllabus_codes": ["A5"] },
+    { "dir": "06-deformation", "title": "6 Deformation of solids", "syllabus_codes": ["A6"] },
+    { "dir": "07-waves", "title": "7 Waves", "syllabus_codes": ["A7"] },
+    { "dir": "08-superposition", "title": "8 Superposition", "syllabus_codes": ["A8"] },
+    { "dir": "09-electricity", "title": "9 Electricity", "syllabus_codes": ["A9"] },
+    { "dir": "10-dc-circuits", "title": "10 D.C. circuits", "syllabus_codes": ["A10"] },
+    { "dir": "11-particle-physics", "title": "11 Particle physics", "syllabus_codes": ["A11"] }
+  ]
+}

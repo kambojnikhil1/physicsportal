@@ -1,11 +1,12 @@
 import { sb, q, rpc } from '../../supa.js';
+import { router } from '../../app.js';
 import {
   h, clear, card, pageHead, table, modal, field, select, toast, errorToast, confirmBox, badge,
-  levelLabel, fmtDate, fmtNum, toLocalInput, fromLocalInput, DIFFICULTY, add } from '../../ui.js';
+  levelLabel, fmtDate, fmtNum, toLocalInput, fromLocalInput, DIFFICULTY, add, cohortBadge } from '../../ui.js';
 import { renderQuestion, snippet } from '../../render.js';
 import { loadLookups, questionBrowser } from './questions.js';
 import { testSettingsFields, readTestSettings, REVEAL_OPTS } from './tests.js';
-import { router } from '../../app.js';
+import { REPORT_RELEASE_OPTS, optLabel, lcFirst } from '../../report.js';
 
 export default async function testEdit(root, { params, session }) {
   const id = params.id;
@@ -24,12 +25,14 @@ export default async function testEdit(root, { params, session }) {
 
   async function loadItems() {
     const rows = await q(sb.from('test_questions')
-      .select('question_id, position, marks, question:questions(id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, explanation)')
+      .select('question_id, position, marks, question:questions(id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, explanation, shuffle_choices, dup_key)')
       .eq('test_id', id).order('position'));
     items = rows;
     drawItems();
   }
 
+  // Same question twice: same id, or the same question reprinted in another paper (same dup_key).
+  const sameAs = (a, b) => a.id === b.id || (!!a.dup_key && a.dup_key === b.dup_key);
   function drawItems() {
     const total = items.reduce((s, it) => s + Number(it.marks ?? it.question.marks ?? 0), 0);
     totalBox.textContent = `${items.length} question${items.length === 1 ? '' : 's'} · ${fmtNum(total)} marks`;
@@ -39,6 +42,7 @@ export default async function testEdit(root, { params, session }) {
           badge(it.question.type === 'mcq' ? 'MCQ' : 'Structured', it.question.type === 'mcq' ? 'info' : 'warn'),
           it.question.chapter_code ? badge(it.question.chapter_code) : null,
           it.question.difficulty ? badge(DIFFICULTY[it.question.difficulty]) : null,
+          (() => { const k = items.findIndex((o) => sameAs(o.question, it.question)); return k < i ? badge(`Same as Q${k + 1}: remove one`, 'bad') : null; })(),
           h('span', { class: 'muted small' }, it.question.source_ref || '')),
         h('div', { class: 'q-row-text' }, snippet(it.question.stem, 160))),
       h('div', { class: 'ti-side' },
@@ -75,6 +79,8 @@ export default async function testEdit(root, { params, session }) {
   }
   async function addQuestion(question) {
     if (items.some((it) => it.question_id === question.id)) return;
+    const twin = items.find((it) => sameAs(it.question, question));
+    if (twin) { toast(`This is the same question as ${twin.question.source_ref || `Q${items.indexOf(twin) + 1}`}, already in this test.`, 'err'); return; }
     try {
       await q(sb.from('test_questions').insert({ test_id: id, question_id: question.id, position: items.length + 1 }));
       items.push({ question_id: question.id, position: items.length + 1, marks: null, question });
@@ -82,7 +88,7 @@ export default async function testEdit(root, { params, session }) {
     } catch (e) { errorToast(e); }
   }
 
-  // Random set from chapters (lightweight ID scan first, then fetch picked items)
+  // Random set from chapters (two-step lightweight ID scan first, then fetch selected rows)
   function addRandom() {
     const chosen = h('div', { class: 'check-list tall' }, look.chapters.map((c) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: c.code }), `${c.code} ${c.name}`)));
     const n = h('input', { type: 'number', min: 1, max: 60, value: 10 });
@@ -91,19 +97,19 @@ export default async function testEdit(root, { params, session }) {
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();
       const codes = [...chosen.querySelectorAll('input:checked')].map((i) => i.value);
-      let qry = sb.from('questions').select('id').eq('is_active', true).limit(1000);
+      let qry = sb.from('questions').select('id, dup_key').eq('is_active', true).limit(4000);
       if (codes.length) qry = qry.in('chapter_code', codes);
       if (type.value) qry = qry.eq('type', type.value);
       if (diff.value) qry = qry.eq('difficulty', Number(diff.value));
       try {
-        const existing = new Set(items.map((it) => it.question_id));
-        const pool = (await q(qry)).map((x) => x.id).filter((qid) => !existing.has(qid));
+        const pool = (await q(qry)).filter((x) => !items.some((it) => sameAs(it.question, x)));
         for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-        const pickIds = pool.slice(0, Number(n.value));
-        if (!pickIds.length) return toast('No questions match those choices', 'err');
+        const pickMeta = [];
+        for (const x of pool) { if (pickMeta.length >= Number(n.value)) break; if (!pickMeta.some((y) => sameAs(y, x))) pickMeta.push(x); }
+        if (!pickMeta.length) return toast('No questions match those choices', 'err');
         const pick = await q(sb.from('questions')
-          .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, explanation')
-          .in('id', pickIds));
+          .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, explanation, shuffle_choices, dup_key')
+          .in('id', pickMeta.map((p) => p.id)));
         await q(sb.from('test_questions').insert(pick.map((x, i) => ({ test_id: id, question_id: x.id, position: items.length + i + 1 }))));
         pick.forEach((x) => { items.push({ question_id: x.id, position: items.length + 1, marks: null, question: x }); browserPicked.add(x.id); });
         drawItems(); toast(`Added ${pick.length} questions`); m.close();
@@ -132,7 +138,8 @@ export default async function testEdit(root, { params, session }) {
 
   add(root, 
     pageHead(test.title, [levelLabel(test.level), test.time_limit_minutes ? `${test.time_limit_minutes} min` : 'No time limit',
-      `Answers: ${REVEAL_OPTS.find((r) => r.value === test.reveal_answers)?.label.toLowerCase()}`, `by ${test.owner?.full_name || '—'}`].join(' · '),
+      `Report: ${lcFirst(optLabel(REPORT_RELEASE_OPTS, test.report_release || 'after_submit'))}${test.report_detail === 'score_only' ? ' (score only)' : ''}`,
+      `Solutions: ${lcFirst(optLabel(REVEAL_OPTS, test.reveal_answers))}`, `by ${test.owner?.full_name || '—'}`].join(' · '),
     h('button', { class: 'btn ghost', onclick: () => previewAll() }, 'Preview'),
     canEdit ? h('button', { class: 'btn ghost', onclick: () => editSettings() }, 'Settings') : null,
     h('button', { class: 'btn', onclick: () => assignDialog(test, () => loadAssign(), session) }, 'Assign')),
@@ -173,12 +180,12 @@ export default async function testEdit(root, { params, session }) {
 // Assign a test to classes and/or individual students. Exported for the retest flow.
 export async function assignDialog(test, onDone, session, preset = {}) {
   const [batches, students] = await Promise.all([
-    q(sb.from('batches').select('id, name, level').eq('archived', false).order('name')),
+    q(sb.from('batches').select('*').eq('archived', false).order('name')),
     q(sb.from('profiles').select('id, full_name, student_code').eq('role', 'student').eq('is_active', true).order('full_name')),
   ]);
   const now = new Date();
   const due = new Date(now.getTime() + 7 * 864e5); due.setHours(23, 59, 0, 0);
-  const bList = h('div', { class: 'check-list' }, batches.map((b) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: b.id }), `${b.name} · ${levelLabel(b.level)}`)));
+  const bList = h('div', { class: 'check-list' }, batches.map((b) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: b.id }), `${b.name} · ${levelLabel(b.level)} `, cohortBadge(b.cohort))));
   if (!batches.length) bList.append(h('span', { class: 'muted small' }, 'No classes available.'));
   const sList = h('div', { class: 'check-list tall' }, students.map((s) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: s.id, checked: preset.studentId === s.id }), s.full_name, s.student_code ? h('span', { class: 'muted small' }, ` ${s.student_code}`) : null)));
   const openAt = h('input', { type: 'datetime-local', value: toLocalInput(now) });

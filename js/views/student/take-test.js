@@ -32,14 +32,21 @@ export default async function takeTest(root, { params, session }) {
     const qq = qs[current];
     clear(stage).append(
       renderQuestion(qq, {
-        number: current + 1, answer: answers[qq.id] || '',
+        number: current + 1, answer: answers[qq.id] || '', seed: paper.test.shuffle_choices === false ? null : id,
         onPick: (label) => { answers[qq.id] = label; changed(); draw(); },
         onType: (text) => { answers[qq.id] = text; changed(); drawNav(); },
       }),
       h('div', { class: 'actions split' },
         h('div', { class: 'actions' },
           h('button', { class: 'btn ghost', disabled: current === 0 || null, onclick: () => { current--; draw(); } }, '‹ Previous'),
-          flagQuestionButton(qq, { session, testId: paper.test.id, attemptId: id, testTitle: paper.test.title, number: current + 1, context: 'test' })),
+          flagQuestionButton(qq, {
+            session,
+            testId: paper.test.id,
+            attemptId: id,
+            testTitle: paper.test.title,
+            number: current + 1,
+            context: 'test',
+          })),
         current < qs.length - 1
           ? h('button', { class: 'btn', onclick: () => { current++; draw(); } }, 'Next ›')
           : h('button', { class: 'btn', onclick: () => submit(false) }, 'Finish & submit')));
@@ -57,6 +64,8 @@ export default async function takeTest(root, { params, session }) {
     if (!dirty || submitting) return;
     dirty = false;
     try { await rpc('save_attempt_answers', { p_attempt: id, p_answers: answers }); saveState.textContent = 'Saved'; } catch (e) {
+      // The server refuses changes once time is up or the attempt is closed: stop retrying.
+      if (/time is up|attempt is closed|too long/i.test(e?.message || '')) { saveState.textContent = e.message; return; }
       dirty = true; saveState.textContent = 'Not saved (offline?) — will retry';
       setTimeout(save, 5000);
       console.warn(e);
@@ -74,7 +83,8 @@ export default async function takeTest(root, { params, session }) {
       const res = await rpc('submit_attempt', { p_attempt: id, p_answers: answers });
       localStorage.removeItem(key);
       clearInterval(tick);
-      toast(res.needs_marking ? 'Submitted. Your teacher will mark the written answers.' : `Submitted. Score: ${res.score}/${res.max_score}`);
+      toast(res.score !== null && res.score !== undefined && !res.needs_marking ? `Submitted. Score: ${res.score}/${res.max_score}`
+        : res.needs_marking ? 'Submitted. Your teacher will mark the written answers.' : 'Submitted. Your report will appear when your teacher releases it.');
       location.replace(`#/me/attempts/${id}`);
     } catch (e) { submitting = false; errorToast(e); }
   }

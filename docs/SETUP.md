@@ -88,6 +88,37 @@ A username such as `aarav.s` is stored as `aarav.s@students.example.com`. No ema
 Students type just `aarav.s` on the login page. The domain is set in two places that must match:
 `USERNAME_EMAIL_DOMAIN` in `js/config.js` and in `supabase/functions/admin-users/index.ts`.
 
+## Public sign-up (BW and General classes)
+
+Anyone can make a student account from the **Sign up** page. They are put in
+the **General** class for the level they choose. Your school classes are
+**BW** classes: General and BW students never share a class, test, result,
+notice or roster, and nobody can be in both. To reach a BW class a student
+types that class's **join code** (Classes > open a class > Make code) and a
+teacher approves the request under **Sign-ups**.
+
+Sign-up stays **off** until you do these steps once:
+
+1. Run `supabase/migrations/0017_self_signup.sql` in the SQL Editor.
+2. Make a free Cloudflare Turnstile widget (dash.cloudflare.com > Turnstile >
+   Add widget). Hostname: `kambojnikhil1.github.io`. Mode: Managed.
+   You get a **site key** and a **secret key**.
+3. Supabase > Edge Functions > Secrets: add `TURNSTILE_SECRET_KEY` = the
+   secret key.
+4. Supabase > Edge Functions > Deploy a new function named `public-signup`
+   with the code from `supabase/functions/public-signup/index.ts`. In its
+   settings turn **Verify JWT** OFF (visitors are not logged in).
+5. Put the **site key** in `js/config.js` as `TURNSTILE_SITE_KEY`.
+   (Claude can do this once you send the site key; it is public.)
+6. Keep Supabase's own "Allow new users to sign up" **off** (step 3 above).
+   The function makes accounts itself, after the robot check and limits.
+
+Turn sign-up off at any time with the switch on the **Sign-ups** page, and
+change the hourly/daily limits there. Courses have a "Which groups see it"
+setting: existing courses are open to both; untick General to keep one for BW.
+General students see courses, simulators, notices, requests, profile and help,
+but not the test results area (that is for BW classes).
+
 ## Who can do what
 
 | | Admin | Teacher | Student |

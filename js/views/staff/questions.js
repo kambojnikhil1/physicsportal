@@ -1,85 +1,40 @@
-import { sb, q } from '../../supa.js';
+import { sb, q, imageUrl } from '../../supa.js';
 import {
   h, clear, card, pageHead, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, DIFFICULTY, badge, debounce, add } from '../../ui.js';
-import { renderQuestion, snippet } from '../../render.js';
+import { renderQuestion, snippet, noShuffleReason } from '../../render.js';
 import { invalidateBankCache } from '../../public-bank.js';
 import { openFlagModal } from '../flag.js';
 
 const PAGE = 25;
-let lookupCache = null;
+let cachedLookups = null;
 
 export function invalidateLookups() {
-  lookupCache = null;
+  cachedLookups = null;
 }
 
 export async function loadLookups(force = false) {
-  if (lookupCache && !force) return lookupCache;
+  if (cachedLookups && !force) return cachedLookups;
   const [chapters, papers] = await Promise.all([
     q(sb.from('chapters').select('*').order('sort_order')),
     q(sb.from('papers').select('id, code, title, year, session').order('year', { ascending: false }).order('code')),
   ]);
-  lookupCache = { chapters, papers };
-  return lookupCache;
+  cachedLookups = { chapters, papers };
+  return cachedLookups;
 }
 
 // Shared filter bar + paged list. Used here and in the test builder.
-// opts: {onPick(question) -> adds to a test, pickedIds:Set, admin, bulkSelect:boolean}
+// opts: {onPick(question) -> adds to a test, pickedIds:Set, admin, bulkIds:Set, onBulkChange}
 export function questionBrowser(look, opts = {}) {
   const f = { text: '', tag: '', paper: '', chapter: '', type: '', difficulty: '', level: '', active: 'true' };
   let page = 0;
-  let lastRows = [];
-  const selectedIds = new Set();
   const listBox = h('div');
   const pager = h('div', { class: 'pager' });
-  const bulkBar = h('div', { class: 'bulk-bar' });
-
-  function drawBulkBar() {
-    if (!opts.admin || !opts.bulkSelect) return;
-    clear(bulkBar);
-    if (!selectedIds.size) {
-      bulkBar.style.display = 'none';
-      return;
-    }
-    bulkBar.style.display = 'flex';
-    const chapSel = select([{ value: '', label: 'Set chapter…' }, ...look.chapters.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }))], '', {
-      onchange: async (e) => {
-        if (!e.target.value) return;
-        await applyBulk({ chapter_code: e.target.value }, `Chapter set to ${e.target.value}`);
-      },
-    });
-    const diffSel = select([{ value: '', label: 'Set difficulty…' }, { value: 1, label: 'Easy' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Hard' }], '', {
-      onchange: async (e) => {
-        if (!e.target.value) return;
-        await applyBulk({ difficulty: Number(e.target.value) }, `Difficulty updated`);
-      },
-    });
-    bulkBar.append(
-      h('strong', { class: 'small' }, `${selectedIds.size} selected`),
-      chapSel,
-      diffSel,
-      h('button', { class: 'btn ghost small', type: 'button', onclick: () => applyBulk({ is_active: true }, 'Marked visible') }, 'Show'),
-      h('button', { class: 'btn ghost small', type: 'button', onclick: () => applyBulk({ is_active: false }, 'Hidden') }, 'Hide'),
-      h('button', { class: 'link small', type: 'button', onclick: () => { selectedIds.clear(); drawBulkBar(); listBox.querySelectorAll('.q-row-check').forEach((c) => { c.checked = false; }); } }, 'Clear'),
-    );
-  }
-
-  async function applyBulk(patch, msg) {
-    const ids = [...selectedIds];
-    if (!ids.length) return;
-    try {
-      await q(sb.from('questions').update(patch).in('id', ids));
-      invalidateBankCache();
-      toast(`${msg} (${ids.length})`);
-      selectedIds.clear();
-      run();
-    } catch (err) { errorToast(err); }
-  }
 
   async function run() {
     clear(listBox).append(h('div', { class: 'loading' }, 'Loading…'));
     let qry = sb.from('questions')
-      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, tags, images, is_active, question_number, mark_scheme, explanation, paper:papers(code)', { count: 'exact' })
+      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, images, is_active, question_number, mark_scheme, explanation, shuffle_choices, dup_key, tags, paper:papers(code)', { count: 'exact' })
       .order('created_at', { ascending: false }).order('source_ref').order('question_number');
     if (f.paper) qry = qry.eq('paper_id', f.paper);
     if (f.chapter) qry = qry.eq('chapter_code', f.chapter);
@@ -99,20 +54,11 @@ export function questionBrowser(look, opts = {}) {
     }
     const { data, error, count } = await qry.range(page * PAGE, page * PAGE + PAGE - 1);
     if (error) { errorToast(error); return; }
-    lastRows = data;
     clear(listBox);
     if (!data.length) listBox.append(h('div', { class: 'empty' }, 'No questions match.'));
     for (const row of data) listBox.append(rowNode(row));
-    drawBulkBar();
     clear(pager).append(
       h('span', { class: 'muted small' }, `${count} question${count === 1 ? '' : 's'}`),
-      opts.admin && opts.bulkSelect && data.length
-        ? h('button', { class: 'link small', type: 'button', onclick: () => {
-            lastRows.forEach((r) => selectedIds.add(r.id));
-            listBox.querySelectorAll('.q-row-check').forEach((c) => { c.checked = true; });
-            drawBulkBar();
-          } }, 'Select page')
-        : null,
       h('button', { class: 'btn ghost small', disabled: page === 0 || null, onclick: () => { page--; run(); } }, '‹ Prev'),
       h('span', { class: 'small' }, `Page ${page + 1} of ${Math.max(1, Math.ceil(count / PAGE))}`),
       h('button', { class: 'btn ghost small', disabled: (page + 1) * PAGE >= count || null, onclick: () => { page++; run(); } }, 'Next ›'));
@@ -120,24 +66,24 @@ export function questionBrowser(look, opts = {}) {
 
   function rowNode(row) {
     const picked = opts.pickedIds?.has(row.id);
-    const chk = opts.admin && opts.bulkSelect
+    const bulkChk = opts.bulkIds
       ? h('input', {
-          type: 'checkbox',
-          class: 'q-row-check',
-          checked: selectedIds.has(row.id),
-          onclick: (e) => e.stopPropagation(),
-          onchange: (e) => {
-            if (e.target.checked) selectedIds.add(row.id);
-            else selectedIds.delete(row.id);
-            drawBulkBar();
-          },
-          'aria-label': `Select ${row.source_ref || 'question'}`,
-        })
+        type: 'checkbox',
+        class: 'q-row-check',
+        checked: opts.bulkIds.has(row.id),
+        'aria-label': 'Select question for bulk action',
+        onclick: (e) => e.stopPropagation(),
+        onchange: (e) => {
+          if (e.target.checked) opts.bulkIds.add(row.id);
+          else opts.bulkIds.delete(row.id);
+          opts.onBulkChange?.();
+        },
+      })
       : null;
 
     return h('div', { class: `q-row ${row.is_active ? '' : 'inactive'}` },
-      chk,
-      h('div', { class: 'q-row-main', onclick: () => (opts.onOpen ? opts.onOpen(row, run) : null) },
+      bulkChk,
+      h('div', { class: 'q-row-main', onclick: () => opts.onOpen ? opts.onOpen(row, run) : null },
         h('div', { class: 'q-row-meta' },
           badge(row.type === 'mcq' ? 'MCQ' : 'Structured', row.type === 'mcq' ? 'info' : 'warn'),
           row.chapter_code ? badge(row.chapter_code) : null,
@@ -146,7 +92,6 @@ export function questionBrowser(look, opts = {}) {
           h('span', { class: 'muted small' }, row.source_ref || row.paper?.code || ''),
           h('span', { class: 'muted small' }, `${row.marks} mk`),
           row.images?.length ? h('span', { class: 'muted small' }, '🖼') : null,
-          ...(row.tags || []).slice(0, 2).map((t) => badge(`#${t}`)),
           row.is_active ? null : badge('Hidden', 'bad')),
         h('div', { class: 'q-row-text' }, snippet(row.stem))),
       opts.onPick ? h('button', { class: `btn small ${picked ? 'ghost' : ''}`, disabled: picked || null, onclick: (e) => {
@@ -157,7 +102,7 @@ export function questionBrowser(look, opts = {}) {
   const set = (k) => (e) => { f[k] = e.target.value; page = 0; run(); };
   const bar = h('div', { class: 'filters' },
     h('input', { type: 'search', placeholder: 'Search text or paper ref', oninput: debounce((e) => { f.text = e.target.value.trim(); page = 0; run(); }, 350) }),
-    h('input', { type: 'search', placeholder: 'Filter by tag', style: { flex: '0 1 140px' }, oninput: debounce((e) => { f.tag = e.target.value.trim(); page = 0; run(); }, 350) }),
+    h('input', { type: 'search', placeholder: 'Filter by tag', style: { maxWidth: '140px' }, oninput: debounce((e) => { f.tag = e.target.value.trim(); page = 0; run(); }, 350) }),
     select([{ value: '', label: 'All papers' }, ...look.papers.map((p) => ({ value: p.id, label: p.code }))], '', { onchange: set('paper') }),
     select([{ value: '', label: 'All chapters' }, ...look.chapters.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }))], '', { onchange: set('chapter') }),
     select([{ value: '', label: 'Any type' }, { value: 'mcq', label: 'MCQ' }, { value: 'structured', label: 'Structured' }], '', { onchange: set('type') }),
@@ -166,28 +111,64 @@ export function questionBrowser(look, opts = {}) {
     opts.admin ? select([{ value: 'true', label: 'Visible' }, { value: 'false', label: 'Hidden' }, { value: '', label: 'Visible + hidden' }], 'true', { onchange: set('active') }) : null);
 
   run();
-  return { el: h('div', bar, bulkBar, listBox, pager), refresh: run };
+  return { el: h('div', bar, listBox, pager), refresh: run };
 }
 
 export default async function questions(root, { session }) {
   const admin = session.profile.role === 'admin';
   const look = await loadLookups();
+  const bulkIds = admin ? new Set() : null;
+  const bulkBar = h('div', { class: 'bulk-bar', style: { display: 'none' } });
 
-  const browser = questionBrowser(look, { admin, bulkSelect: admin, onOpen: (row, refresh) => preview(row, refresh) });
+  function drawBulkBar() {
+    if (!admin || !bulkIds.size) {
+      bulkBar.style.display = 'none';
+      return;
+    }
+    bulkBar.style.display = 'flex';
+    const chPick = select([{ value: '', label: 'Set chapter…' }, ...look.chapters.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }))], '');
+    const diffPick = select([{ value: '', label: 'Set difficulty…' }, { value: 1, label: 'Easy' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Hard' }], '');
+    const applyPatch = async (patch, label) => {
+      try {
+        await q(sb.from('questions').update(patch).in('id', [...bulkIds]));
+        invalidateBankCache();
+        toast(`${label} applied to ${bulkIds.size} question(s)`);
+        bulkIds.clear();
+        drawBulkBar();
+        browser.refresh();
+      } catch (err) { errorToast(err); }
+    };
+    clear(bulkBar).append(
+      h('strong', `${bulkIds.size} selected`),
+      chPick,
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => { if (chPick.value) applyPatch({ chapter_code: chPick.value }, `Chapter ${chPick.value}`); } }, 'Apply chapter'),
+      diffPick,
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => { if (diffPick.value) applyPatch({ difficulty: Number(diffPick.value) }, `Difficulty ${DIFFICULTY[diffPick.value]}`); } }, 'Apply difficulty'),
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => applyPatch({ is_active: true }, 'Shown') }, 'Show'),
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => applyPatch({ is_active: false }, 'Hidden') }, 'Hide'),
+      h('button', { class: 'link small', type: 'button', onclick: () => { bulkIds.clear(); drawBulkBar(); browser.refresh(); } }, 'Clear'));
+  }
+
+  const browser = questionBrowser(look, {
+    admin,
+    bulkIds,
+    onBulkChange: drawBulkBar,
+    onOpen: (row, refresh) => preview(row, refresh),
+  });
 
   function preview(row, refresh) {
     const body = h('div', { class: 'stack' },
       h('p', { class: 'muted small' }, [row.source_ref, row.paper?.code, row.chapter_code && look.chapters.find((c) => c.code === row.chapter_code)?.name].filter(Boolean).join(' · ')),
       renderQuestion(row, { showKey: true, schemeOpen: true }),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn ghost', onclick: () => openFlagModal(row, { session, context: 'bank' }) }, '⚑ Flag a problem'),
+        h('button', { class: 'btn ghost', onclick: () => openFlagModal(row, { session, testTitle: 'Question bank', context: 'question-bank' }) }, '⚑ Flag a problem'),
         admin ? h('button', { class: 'btn', onclick: () => { m.close(); editQuestion(row, refresh); } }, 'Edit') : null));
     const m = modal('Question', body, { wide: true });
   }
 
   async function editQuestion(row, refresh) {
     const full = row?.id ? await q(sb.from('questions').select('*').eq('id', row.id).single()) : null;
-    questionEditor(full, look, () => (refresh || browser.refresh)());
+    questionEditor(full, look, () => { invalidateBankCache(); (refresh || browser.refresh)(); });
   }
 
   function bulkLevel() {
@@ -201,8 +182,8 @@ export default async function questions(root, { session }) {
         const level = lvl.value || null;
         await q(sb.from('questions').update({ level }).in('chapter_code', codes));
         await q(sb.from('chapters').update({ levels: level ? [level] : [] }).in('code', codes));
-        invalidateLookups();
         invalidateBankCache();
+        invalidateLookups();
         toast(`Level set for ${codes.length} chapter(s)`); m.close(); browser.refresh();
       } catch (err) { errorToast(err); }
     } },
@@ -213,10 +194,10 @@ export default async function questions(root, { session }) {
   }
 
   add(root,
-    pageHead('Question bank', admin ? 'Browse, add and edit questions, answers, figures, chapters and difficulty.' : 'Browse questions. Use “Flag a problem” to report an issue.',
+    pageHead('Question bank', admin ? 'Browse, bulk-edit, and manage questions, answers, figures, chapters and difficulty.' : 'Browse questions. Use “Flag a problem” to report an issue.',
       admin ? h('button', { class: 'btn ghost', onclick: bulkLevel }, 'Set level by chapter') : null,
       admin ? h('button', { class: 'btn', onclick: () => editQuestion(null) }, '+ New question') : null),
-    card(null, browser.el));
+    card(null, bulkBar, browser.el));
 }
 
 // ---------- Editor (admin) ----------
@@ -225,6 +206,7 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
   qn = qn || { type: 'mcq', stem: '', options: ['A', 'B', 'C', 'D'].map((l) => ({ label: l, text: '' })), answer: '', marks: 1, mark_scheme: [], images: [], difficulty: 2, is_active: true, paper_id: presetPaper };
   let images = [...(qn.images || [])];
   const previewBox = h('div', { class: 'preview-box' });
+  const shuffleHint = h('span');
 
   const opts = h('div', { class: 'stack small-gap' });
   const optRow = (o) => h('div', { class: 'opt-edit' }, h('input', { class: 'opt-l', value: o.label, size: 2 }), h('input', { class: 'opt-t', value: o.text, placeholder: 'Option text' }),
@@ -245,7 +227,7 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
         ['{{figure}}', '{{f1}}', '{{f2}}', '{{f3}}', 'full-question'].map((p) => h('option', { value: p, selected: im.placeholder === p }, p))),
       h('button', { class: 'icon-btn', type: 'button', title: 'Remove image', onclick: () => { images.splice(i, 1); drawImgs(); updatePreview(); } }, '✕'))));
   };
-  const imgSrc = (path) => sb.storage.from('question-images').getPublicUrl(path).data.publicUrl;
+  const imgSrc = (path) => imageUrl(path);
   const upload = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', multiple: true, onchange: async (e) => {
     for (const file of e.target.files) {
       const path = `custom/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
@@ -267,7 +249,13 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
       'Put {{figure}} where an image goes and \\( ... \\) around maths. Tables imported from the bank are kept as they are.'),
     h('div', { class: 'mcq-only' }, h('div', { class: 'field-label' }, 'Options'), opts,
       h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const n = readOpts().length; opts.append(optRow({ label: String.fromCharCode(65 + n), text: '' })); } }, '+ Option'),
-      field('Correct answer', h('input', { name: 'answer', value: qn.answer || '', size: 3, placeholder: 'e.g. B' }))),
+      h('div', { class: 'grid-2' },
+        field('Correct answer', h('input', { name: 'answer', value: qn.answer || '', size: 3, placeholder: 'e.g. B' })),
+        field('Choice order in tests & quizzes', select([
+          { value: '', label: 'Automatic' },
+          { value: 'never', label: 'Always keep this order' },
+          { value: 'always', label: 'Always shuffle' },
+        ], qn.shuffle_choices === false ? 'never' : qn.shuffle_choices === true ? 'always' : '', { name: 'shuffle_choices' }), shuffleHint))),
     h('div', { class: 'structured-only' }, field('Mark scheme', scheme)),
     h('div', { class: 'grid-3' },
       field('Marks', h('input', { name: 'marks', type: 'number', min: 0, step: '0.5', value: qn.marks ?? 1, required: true })),
@@ -298,9 +286,17 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
       chapter_code: d.chapter_code || null, difficulty: d.difficulty ? Number(d.difficulty) : null, level: d.level || null,
       topic: d.topic || null, tags: d.tags.split(',').map((t) => t.trim()).filter(Boolean),
       images, explanation: d.explanation || null, is_active: d.is_active,
+      shuffle_choices: d.shuffle_choices === 'never' ? false : d.shuffle_choices === 'always' ? true : null,
     };
   }
   function updatePreview() {
+    try {
+      const c = current();
+      const why = noShuffleReason({ ...c, shuffle_choices: null });
+      shuffleHint.textContent = c.shuffle_choices === false ? 'Choices always appear as A, B, C, D here.'
+        : c.shuffle_choices === true ? (why ? `Careful: automatic would keep the order because ${why}.` : 'Choices are shuffled for each student.')
+          : why ? `Keeps its order: ${why}.` : 'Choices are shuffled for each student (A–D letters are re-lettered on screen; marking uses the real answer).';
+    } catch (_) { /* ignore */ }
     try { clear(previewBox).append(h('div', { class: 'muted small' }, 'Preview'), renderQuestion({ id: 'preview', ...current() }, { showKey: true, schemeOpen: true })); } catch (_) { /* ignore */ }
   }
   async function save(e) {
@@ -310,13 +306,12 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
     try {
       if (isNew) await q(sb.from('questions').insert(row));
       else await q(sb.from('questions').update(row).eq('id', qn.id));
-      invalidateBankCache();
       toast('Question saved'); m.close(); onSaved?.();
     } catch (err) { errorToast(err); }
   }
   async function del() {
     if (!(await confirmBox('Delete this question permanently? If it is used in a test, hide it instead.', { danger: true, okText: 'Delete' }))) return;
-    try { await q(sb.from('questions').delete().eq('id', qn.id)); invalidateBankCache(); toast('Deleted'); m.close(); onSaved?.(); } catch (err) {
+    try { await q(sb.from('questions').delete().eq('id', qn.id)); toast('Deleted'); m.close(); onSaved?.(); } catch (err) {
       errorToast(/foreign key|violates/i.test(err.message) ? new Error('This question is used in a test. Untick “Visible” to hide it instead.') : err);
     }
   }

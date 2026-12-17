@@ -1,7 +1,7 @@
-import { sb, q, adminUsers } from '../../supa.js';
+import { sb, q, adminUsers, PROFILE_COLS, addEmails } from '../../supa.js';
 import {
   h, clear, card, pageHead, table, modal, field, select, formData, toast, errorToast, confirmBox,
-  badge, randomPassword, parseCSV, toCSV, downloadText, debounce, levelLabel, add } from '../../ui.js';
+  badge, randomPassword, parseCSV, toCSV, downloadText, debounce, levelLabel, add, cohortBadge } from '../../ui.js';
 import { USERNAME_EMAIL_DOMAIN } from '../../config.js';
 
 const ACCOUNT_TOOL_ERROR = 'The account tool on Supabase did not answer as expected. In Supabase > Edge Functions, check that "admin-users" holds the code from supabase/functions/admin-users/index.ts, then try again.';
@@ -12,12 +12,13 @@ export default async function users(root, { session }) {
   let batches = [];
   let links = { students: [], teachers: [] };
   let people = [];
-  const filters = { role: '', batch: '', text: '' };
+  const filters = { role: '', batch: '', group: '', text: '' };
   const listBox = h('div');
 
   async function load() {
     [people, batches, links.students, links.teachers] = await Promise.all([
-      q(sb.from('profiles').select('*').order('role').order('full_name')),
+      sb.from('profiles').select(`${PROFILE_COLS}, self_signup`).order('role').order('full_name')
+        .then((r) => (r.error ? q(sb.from('profiles').select(PROFILE_COLS).order('role').order('full_name')) : r.data)).then(addEmails),
       q(sb.from('batches').select('*').order('archived').order('name')),
       q(sb.from('batch_students').select('batch_id, student_id')),
       q(sb.from('batch_teachers').select('batch_id, teacher_id')),
@@ -37,15 +38,18 @@ export default async function users(root, { session }) {
     const t = filters.text.toLowerCase();
     const rows = people.filter((p) => (!filters.role || p.role === filters.role)
       && (!filters.batch || batchesOf(p).some((b) => b.id === filters.batch))
+      && (!filters.group || (filters.group === 'none' ? p.role === 'student' && !batchesOf(p).length
+        : filters.group === 'self' ? p.self_signup : p.role === 'student' && batchesOf(p).some((b) => (b.cohort || 'bw') === filters.group)))
       && (!t || [p.full_name, p.username, p.email, p.student_code].some((v) => (v || '').toLowerCase().includes(t))));
     clear(listBox).append(
       h('p', { class: 'muted small' }, `${rows.length} of ${people.length} accounts`),
       table([
-        { label: 'Name', render: (p) => h('div', h('strong', p.full_name || '(no name)'), p.is_active ? null : badge('Disabled', 'bad')) },
+        { label: 'Name', render: (p) => h('div', h('strong', p.full_name || '(no name)'), p.is_active ? null : badge('Disabled', 'bad'),
+          p.self_signup ? badge('Signed up', 'info') : null) },
         { label: 'Login', render: loginOf },
         { label: 'Role', render: (p) => h('span', { class: `role-tag ${p.role}` }, p.role) },
         { label: 'Code', key: 'student_code' },
-        { label: 'Classes', render: (p) => batchesOf(p).map((b) => b.name).join(', ') || '—' },
+        { label: 'Classes', render: (p) => (batchesOf(p).length ? h('span', batchesOf(p).map((b) => h('span', { class: 'nowrap' }, b.name, ' ', p.role === 'student' ? cohortBadge(b.cohort) : null, ' '))) : '—') },
         { label: '', class: 'right', render: (p) => h('div', { class: 'row-actions' },
           p.role === 'student' ? h('a', { class: 'btn ghost small', href: `#/staff/students/${p.id}`, onclick: (e) => e.stopPropagation() }, 'Record') : null,
           h('button', { class: 'btn ghost small', onclick: (e) => { e.stopPropagation(); editUser(p); } }, 'Edit')) },
@@ -231,13 +235,15 @@ export default async function users(root, { session }) {
   // ---------- Page ----------
   const roleSel = select([{ value: '', label: 'All roles' }, ...ROLE_OPTS], '', { onchange: (e) => { filters.role = e.target.value; draw(); } });
   const batchSel = h('select', { onchange: (e) => { filters.batch = e.target.value; draw(); } });
+  const groupSel = select([{ value: '', label: 'BW + General' }, { value: 'bw', label: 'BW students' }, { value: 'general', label: 'General students' },
+    { value: 'self', label: 'Signed up themselves' }, { value: 'none', label: 'Students in no class' }], '', { onchange: (e) => { filters.group = e.target.value; draw(); } });
   const search = h('input', { type: 'search', placeholder: 'Search name, login, code', oninput: debounce((e) => { filters.text = e.target.value; draw(); }) });
 
   add(root, 
     pageHead('Users', 'Add, edit or remove student, teacher and admin accounts.',
       h('button', { class: 'btn ghost', onclick: bulkAdd }, 'Add from CSV'),
       h('button', { class: 'btn', onclick: addUser }, '+ Add account')),
-    card(null, h('div', { class: 'filters' }, search, roleSel, batchSel), listBox));
+    card(null, h('div', { class: 'filters' }, search, roleSel, groupSel, batchSel), listBox));
   await load();
-  batchSel.append(h('option', { value: '' }, 'All classes'), ...batches.map((b) => h('option', { value: b.id }, b.name)));
+  batchSel.append(h('option', { value: '' }, 'All classes'), ...batches.map((b) => h('option', { value: b.id }, `${b.name}${b.cohort === 'general' ? ' (General)' : ''}`)));
 }

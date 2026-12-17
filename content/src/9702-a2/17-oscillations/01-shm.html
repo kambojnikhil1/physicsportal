@@ -1,0 +1,27 @@
+<!-- {"title": "17.1 Simple harmonic oscillations", "minutes": 30} -->
+<div class="pp-hero"><span class="pp-badge">Topic 17.1</span><h1>Simple harmonic motion</h1><p>Springs, pendulums, guitar strings and atoms in a crystal: the same equation describes them all.</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>understand and use the terms displacement, amplitude, period, frequency, angular frequency and phase difference, and express the period in terms of frequency and angular frequency</li><li>understand that simple harmonic motion occurs when acceleration is proportional to displacement from a fixed point and in the opposite direction</li><li>use a = −ω²x and recall and use, as a solution, x = x₀ sin ωt</li><li>use the equations v = v₀ cos ωt and v = ±ω√(x₀² − x²)</li><li>analyse and interpret graphical representations of the variations of displacement, velocity and acceleration for simple harmonic motion</li></ul></div>
+
+<h2>Describing oscillations</h2>
+<table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Displacement x</td><td>distance from the equilibrium position in a stated direction</td></tr>
+<tr><td>Amplitude x₀</td><td>maximum displacement</td></tr>
+<tr><td>Period T</td><td>time for one complete oscillation</td></tr>
+<tr><td>Frequency f</td><td>number of oscillations per unit time, f = 1/T</td></tr>
+<tr><td>Angular frequency ω</td><td>ω = 2πf = 2π/T (rad s⁻¹)</td></tr>
+<tr><td>Phase difference</td><td>how far one oscillation is ahead of another, as an angle (2π rad = one full cycle)</td></tr></tbody></table>
+
+<h2>The defining equation</h2>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Definition</p><p><strong>Simple harmonic motion</strong> is motion in which the acceleration is proportional to the displacement from a fixed point and is always directed towards that point (opposite to the displacement).</p></div>
+<div class="pp-formula"><p>$$a = -\omega^2 x$$</p><small>the minus sign means the acceleration always points back towards equilibrium</small></div>
+<div class="pp-dia" data-dia="shm" data-title="Mass on a spring: watch x and a together"></div>
+
+<h2>Solutions</h2>
+<p>If timing starts at the equilibrium position:</p>
+<div class="pp-formula"><p>$$x = x_0\sin\omega t \qquad v = v_0\cos\omega t$$</p><p>$$v = \pm\,\omega\sqrt{x_0^2 - x^2} \qquad v_0 = \omega x_0 \qquad a_{\max} = \omega^2 x_0$$</p><small>if timing starts at maximum displacement, use x = x₀ cos ωt instead</small></div>
+<figure class="pp-diagram"><svg viewBox="0 0 460 250" width="460" role="img" aria-label="Displacement, velocity and acceleration graphs against time for simple harmonic motion"><g class="pd-tick"><text x="18" y="44">x</text><text x="18" y="124">v</text><text x="18" y="204">a</text></g><line x1="40" y1="40" x2="440" y2="40" class="pd-axis"></line><line x1="40" y1="120" x2="440" y2="120" class="pd-axis"></line><line x1="40" y1="200" x2="440" y2="200" class="pd-axis"></line><path d="M40,40 C66,14 94,14 120,40 C146,66 174,66 200,40 C226,14 254,14 280,40 C306,66 334,66 360,40 C386,14 414,14 440,40" class="pd-curve pd-a" fill="none"></path><path d="M40,94 C60,94 72,108 80,120 C88,132 100,146 120,146 C140,146 152,132 160,120 C168,108 180,94 200,94 C220,94 232,108 240,120 C248,132 260,146 280,146 C300,146 312,132 320,120 C328,108 340,94 360,94 C380,94 392,108 400,120 C408,132 420,146 440,146" class="pd-curve pd-c" fill="none"></path><path d="M40,200 C66,226 94,226 120,200 C146,174 174,174 200,200 C226,226 254,226 280,200 C306,174 334,174 360,200 C386,226 414,226 440,200" class="pd-curve pd-b" fill="none"></path><text x="445" y="44" class="pd-tick">t</text><text x="240" y="238" class="pd-tick" text-anchor="middle">v leads x by T/4 (π/2); a is in antiphase with x (π)</text></svg><figcaption>x = x₀ sin ωt, v = v₀ cos ωt, a = −ω²x₀ sin ωt.</figcaption></figure>
+<div class="pp-callout pp-exam"><p class="pp-callout-title">🎯 Exam tip</p><p>Velocity is maximum at the equilibrium position (x = 0) and zero at the extremes. Acceleration is zero at equilibrium and maximum at the extremes. The gradient of the x–t graph gives v; the gradient of v–t gives a.</p></div>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>A mass oscillates with s.h.m. of amplitude 4.0 cm and period 0.50 s. Find (a) its maximum speed, (b) its speed when the displacement is 2.0 cm.</p><ol class="pp-steps"><li>ω = 2π/T = 2π/0.50 = 12.6 rad s⁻¹</li><li>(a) $v_0 = \omega x_0 = 12.6 \times 0.040 = 0.50$ m s⁻¹</li><li>(b) $v = \omega\sqrt{x_0^2 - x^2} = 12.6\sqrt{0.040^2 - 0.020^2} = 0.44$ m s⁻¹</li></ol></div>
+<div class="pp-callout pp-tip"><p class="pp-callout-title">💡 Two classic oscillators</p><p>Mass–spring: $T = 2\pi\sqrt{m/k}$. Simple pendulum (small angles): $T = 2\pi\sqrt{l/g}$. Neither depends on the amplitude. These are not on the syllabus list to recall, but they appear in data questions and practicals.</p></div>
+<div class="pp-quiz" data-answer="0"><p class="pp-q">In s.h.m., where is the magnitude of the acceleration greatest?</p><ol class="pp-options"><li>at maximum displacement</li><li>at the equilibrium position</li><li>halfway between</li><li>it is constant</li></ol><p class="pp-explain">|a| = ω²|x|, greatest where |x| = x₀.</p></div>
+<div class="pp-summary"><p><strong>Summary</strong></p><ul><li>s.h.m.: a = −ω²x, with ω = 2πf.</li><li>x = x₀ sin ωt, v = v₀ cos ωt, v = ±ω√(x₀² − x²).</li><li>v₀ = ωx₀, a max = ω²x₀. Period does not depend on amplitude.</li></ul></div>

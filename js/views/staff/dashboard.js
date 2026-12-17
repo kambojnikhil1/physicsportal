@@ -18,18 +18,22 @@ export default async function dashboard(root, { session }) {
       .in('status', ['open', 'in_review']).order('created_at', { ascending: false }).limit(6)),
   ]);
 
+  const flagAlert = notif.flags > 0
+    ? h('div', { class: 'note warn-note', style: { marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' } },
+        h('span', h('strong', `⚑ ${notif.flags} question error flag${notif.flags === 1 ? '' : 's'}`), ' waiting for teacher/admin review.'),
+        h('a', { class: 'btn small', href: '#/staff/requests' }, 'Review queue →'))
+    : null;
+
   add(root,
     pageHead(`Hello, ${session.profile.full_name?.split(' ')[0] || 'there'}`, admin ? 'Admin dashboard' : 'Teacher dashboard'),
-    notif.flags > 0 ? h('div', { class: 'note warn-note actions split', style: { marginBottom: '1.25rem' } },
-      h('span', h('strong', `${notif.flags} flagged question error${notif.flags === 1 ? '' : 's'}`), ' waiting for review from students or practice visitors.'),
-      h('a', { class: 'btn small', href: '#/staff/requests?kind=question' }, 'Review question flags')) : null,
+    flagAlert,
     h('div', { class: 'stats' },
       stat(admin ? 'Students' : 'My students', students, admin ? '#/staff/users' : '#/staff/students'),
       stat(admin ? 'Classes' : 'My classes', batches, '#/staff/batches'),
       stat('Questions', questions, '#/staff/questions'),
       stat('Tests', tests, '#/staff/tests'),
       stat('Awaiting marking', toMark, '#/staff/results?status=submitted'),
-      stat('Open requests & flags', notif.total, '#/staff/requests')),
+      stat('Open alerts & requests', notif.total, '#/staff/requests')),
     h('div', { class: 'grid-2' },
       card('Latest submissions', table([
         { label: 'Student', render: (r) => r.student?.full_name },
@@ -38,12 +42,12 @@ export default async function dashboard(root, { session }) {
         { label: 'Status', render: (r) => statusBadge(r.status) },
         { label: 'When', render: (r) => fmtDate(r.submitted_at) },
       ], recent, { empty: 'No submissions yet.', onRow: (r) => { location.hash = `#/staff/attempts/${r.id}`; } })),
-      card('Open requests & flags', table([
+      card('Open requests', table([
         { label: 'From', render: (r) => r.who?.full_name },
         { label: 'Type', render: (r) => requestKindLabel(r.kind) },
         { label: 'Status', render: (r) => statusBadge(r.status) },
         { label: 'When', render: (r) => fmtDate(r.created_at, false) },
-      ], reqs, { empty: notif.flags ? 'Only guest practice flags open — click to view.' : 'No open requests.', onRow: () => { location.hash = '#/staff/requests'; } }))),
+      ], reqs, { empty: 'No open requests.', onRow: () => { location.hash = '#/staff/requests'; } }))),
     questions === 0 && admin ? card('Get started',
       h('ol', { class: 'steps' },
         h('li', h('a', { href: '#/staff/import' }, 'Import the question bank'), ' from the old site export.'),

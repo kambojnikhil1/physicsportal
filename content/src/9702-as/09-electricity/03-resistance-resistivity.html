@@ -1,0 +1,27 @@
+<!-- {"title": "9.3 Resistance and resistivity", "minutes": 25} -->
+<div class="pp-hero"><span class="pp-badge">Topic 9.3</span><h1>Resistance and resistivity</h1><p>Why does a lamp's resistance change while a resistor's stays put? And why do long thin wires resist more?</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>define resistance and the ohm, and use $V = IR$</li><li>sketch and explain the I–V characteristics of a metallic conductor at constant temperature, a semiconductor diode and a filament lamp</li><li>explain that the resistance of a filament lamp increases as current increases because its temperature increases</li><li>state Ohm's law</li><li>recall and use $R = \rho L/A$</li><li>understand that the resistance of a light-dependent resistor (LDR) decreases as the light intensity increases, and that the resistance of a thermistor decreases as the temperature increases (NTC thermistors only)</li></ul></div>
+
+<h2>Resistance</h2>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Definition</p><p><strong>Resistance</strong> is the ratio of the potential difference across a component to the current through it: $R = V/I$. One ohm is one volt per ampere.</p></div>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Ohm's law</p><p>The current in a metallic conductor is proportional to the potential difference across it, provided physical conditions such as temperature stay constant.</p></div>
+
+<h2>I–V characteristics</h2>
+<div class="pp-dia" data-dia="iv-curves" data-title="Explore the I–V characteristics" data-kind="lamp" data-v="3"></div>
+<div class="pp-callout pp-exam"><p class="pp-callout-title">🎯 Exam tip</p><p>Explaining the lamp: as the current increases, the filament's temperature increases, so its metal ions vibrate with larger amplitude, the electrons collide with them more often, and the resistance increases. So the current rises less than proportionally: the graph curves towards the V-axis.</p></div>
+
+<h2>Sensors: LDR and thermistor</h2>
+<div class="pp-cols"><div><h3>Light-dependent resistor</h3><p>Resistance <strong>decreases</strong> as light intensity increases (more charge carriers are released). Used in automatic street lights.</p></div><div><h3>NTC thermistor</h3><p>Resistance <strong>decreases</strong> as temperature increases (more charge carriers at higher temperature). Used in thermostats and fire alarms.</p></div></div>
+
+<h2>Resistivity</h2>
+<p>The resistance of a wire is proportional to its length and inversely proportional to its cross-sectional area. The constant of proportionality depends on the material: its <span class="pp-key">resistivity</span>.</p>
+<div class="pp-formula"><p>$$R = \frac{\rho L}{A}$$</p><small>ρ = resistivity (Ω m), L = length (m), A = cross-sectional area (m²)</small></div>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Definition</p><p>The <strong>resistivity</strong> of a material is numerically equal to the resistance of a 1 m length of it with a cross-sectional area of 1 m², at a stated temperature. ($\rho = RA/L$)</p></div>
+<table><thead><tr><th>Material</th><th>Resistivity at 20 °C / Ω m</th></tr></thead><tbody><tr><td>Copper</td><td>1.7 × 10⁻⁸</td></tr><tr><td>Nichrome</td><td>1.1 × 10⁻⁶</td></tr><tr><td>Silicon (pure)</td><td>about 2 × 10³</td></tr><tr><td>Glass</td><td>about 10¹⁰ to 10¹⁴</td></tr></tbody></table>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>Find the resistance of 2.0 m of nichrome wire of diameter 0.30 mm.</p><ol class="pp-steps"><li>$A = \pi d^2/4 = \pi (0.30 \times 10^{-3})^2/4 = 7.07 \times 10^{-8}$ m²</li><li>$R = \rho L/A = 1.1 \times 10^{-6} \times 2.0 / 7.07 \times 10^{-8}$</li><li>$R = 31$ Ω</li></ol></div>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Common mistake</p><p>Doubling the diameter does not halve the resistance: it makes the area four times larger, so R falls to a quarter.</p></div>
+<p><strong>Measuring resistivity:</strong> measure the diameter with a micrometer at several places, then measure R (from V and I) for several lengths L of the wire using a crocodile clip. Plot R against L: gradient $= \rho/A$, so $\rho = \text{gradient} \times A$. Keep the current small so the wire does not heat up.</p>
+
+<h2>Check your understanding</h2>
+<div class="pp-quiz" data-answer="1"><p class="pp-q">A wire is stretched to twice its length (its volume stays the same). Its resistance becomes…</p><ol class="pp-options"><li>2R</li><li>4R</li><li>R/2</li><li>R</li></ol><p class="pp-explain">Same volume: doubling L halves A. R = ρL/A, so R is multiplied by 2 × 2 = 4.</p></div>
+<div class="pp-cards"><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Ohm's law</p></div><div class="pp-back"><p>I ∝ V for a metallic conductor at constant temperature</p></div></div></div><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Resistivity formula</p></div><div class="pp-back"><p>R = ρL/A</p></div></div></div><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Thermistor (NTC)</p></div><div class="pp-back"><p>Resistance falls as temperature rises</p></div></div></div></div>

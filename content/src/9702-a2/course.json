@@ -1,0 +1,28 @@
+{
+  "id": "9702-a2",
+  "version": 2,
+  "title": "A Level Physics (9702)",
+  "subtitle": "Cambridge International A Level Physics: topics 12 to 25",
+  "description": "Notes for every A Level topic of the Cambridge International AS & A Level Physics 9702 syllabus, with interactive graphs and diagrams, key definitions, worked examples, exam tips and quick checks.",
+  "levels": [
+    "a2"
+  ],
+  "icon": "🌌",
+  "color": "galaxy",
+  "chapters": [
+    { "dir": "12-circular-motion", "title": "12 Motion in a circle", "syllabus_codes": ["A12"] },
+    { "dir": "13-gravitational-fields", "title": "13 Gravitational fields", "syllabus_codes": ["A13"] },
+    { "dir": "14-temperature", "title": "14 Temperature", "syllabus_codes": ["A14"] },
+    { "dir": "15-ideal-gases", "title": "15 Ideal gases", "syllabus_codes": ["A15"] },
+    { "dir": "16-thermodynamics", "title": "16 Thermodynamics", "syllabus_codes": ["A16"] },
+    { "dir": "17-oscillations", "title": "17 Oscillations", "syllabus_codes": ["A17"] },
+    { "dir": "18-electric-fields", "title": "18 Electric fields", "syllabus_codes": ["A18"] },
+    { "dir": "19-capacitance", "title": "19 Capacitance", "syllabus_codes": ["A19"] },
+    { "dir": "20-magnetic-fields", "title": "20 Magnetic fields", "syllabus_codes": ["A20"] },
+    { "dir": "21-alternating-currents", "title": "21 Alternating currents", "syllabus_codes": ["A21"] },
+    { "dir": "22-quantum-physics", "title": "22 Quantum physics", "syllabus_codes": ["A22"] },
+    { "dir": "23-nuclear-physics", "title": "23 Nuclear physics", "syllabus_codes": ["A23"] },
+    { "dir": "24-medical-physics", "title": "24 Medical physics", "syllabus_codes": ["A24"] },
+    { "dir": "25-astronomy-cosmology", "title": "25 Astronomy and cosmology", "syllabus_codes": ["A25"] }
+  ]
+}

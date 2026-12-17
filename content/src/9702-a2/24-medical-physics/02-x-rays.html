@@ -1,0 +1,20 @@
+<!-- {"title": "24.2 Production and use of X-rays", "minutes": 25} -->
+<div class="pp-hero"><span class="pp-badge">Topic 24.2</span><h1>X-rays and CT scans</h1><p>From a single shadow picture to a full 3D map of the body.</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>explain that X-rays are produced by electron bombardment of a metal target and calculate the minimum wavelength of X-rays produced from the accelerating p.d.</li><li>understand the use of X-rays in imaging internal body structures, including an understanding of the term contrast in X-ray imaging</li><li>recall and use I = I₀e^(−μx) for the attenuation of X-rays in matter</li><li>understand that computed tomography (CT) scanning produces a 3D image of an internal structure by first combining multiple X-ray images taken in the same section from different angles to obtain a 2D image of the section, then repeating this process along an axis and combining 2D images of multiple sections</li></ul></div>
+
+<h2>Producing X-rays</h2>
+<p>In an X-ray tube, electrons from a heated cathode are accelerated through a large p.d. (tens of kV) and hit a metal target such as tungsten. As they decelerate rapidly, they emit X-ray photons with a range of energies (most of the energy becomes heat, so the anode is cooled and often rotated).</p>
+<div class="pp-formula"><p>$$eV = \frac{hc}{\lambda_{\min}}$$</p><small>the most energetic photon carries all the kinetic energy of one electron, giving the minimum wavelength</small></div>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>Find the minimum X-ray wavelength from a tube operating at 80 kV.</p><ol class="pp-steps"><li>λ = hc/eV = 6.63 × 10⁻³⁴ × 3.00 × 10⁸ / (1.60 × 10⁻¹⁹ × 80 000)</li><li>λ min = 1.6 × 10⁻¹¹ m</li></ol></div>
+
+<h2>Attenuation and contrast</h2>
+<div class="pp-formula"><p>$$I = I_0\,e^{-\mu x}$$</p><small>half-value thickness x½ = ln2 / μ</small></div>
+<div class="pp-dia" data-dia="attenuation" data-title="How much gets through?" data-mat="bone"></div>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Contrast</p><p><strong>Contrast</strong> is the difference in degree of blackening between neighbouring areas of the image. Good contrast needs tissues with very different attenuation coefficients, like bone and soft tissue. Soft tissues have similar μ, so a contrast medium (such as barium or iodine, which absorb strongly) may be swallowed or injected.</p></div>
+
+<h2>CT scanning</h2>
+<p>A single X-ray image is a 2D shadow: structures overlap. In computed tomography (CT):</p>
+<ol><li>An X-ray tube and detectors rotate around the patient, taking many images of one thin <strong>section</strong> (slice) from different angles.</li><li>A computer combines them to calculate the attenuation at every point (voxel) of that section, giving a 2D image of the slice.</li><li>The patient moves along the axis and the process repeats for many slices.</li><li>The 2D slices are combined into a 3D image that can be rotated and viewed from any direction.</li></ol>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Risk</p><p>X-rays are ionising, and a CT scan gives a much larger dose than a single X-ray image. Doses are kept as low as possible.</p></div>
+<div class="pp-quiz" data-answer="1"><p class="pp-q">The accelerating p.d. of an X-ray tube is doubled. The minimum wavelength…</p><ol class="pp-options"><li>doubles</li><li>halves</li><li>is unchanged</li><li>quarters</li></ol><p class="pp-explain">λ min = hc/eV ∝ 1/V.</p></div>
+<div class="pp-summary"><p><strong>Summary</strong></p><ul><li>X-rays: fast electrons hit a metal target; λ min = hc/eV.</li><li>I = I₀e^(−μx); contrast needs different μ values.</li><li>CT: many angles → 2D slice; many slices → 3D image.</li></ul></div>

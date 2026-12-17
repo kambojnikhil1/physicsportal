@@ -1,8 +1,9 @@
 import { sb, q, rpc } from '../../supa.js';
-import { h, card, pageHead, fmtDate, fmtNum, scoreText, statusBadge, toast, errorToast, confirmBox, add } from '../../ui.js';
-import { renderQuestion } from '../../render.js';
-import { assignDialog } from './test-edit.js';
 import { router } from '../../app.js';
+import { h, card, pageHead, fmtDate, fmtNum, scoreText, statusBadge, toast, errorToast, confirmBox, add } from '../../ui.js';
+import { renderQuestion, shownLabel } from '../../render.js';
+import { assignDialog } from './test-edit.js';
+import { buildReport, exportButtons, paperSeed } from '../../report.js';
 
 export default async function attemptReview(root, { params, session }) {
   const id = params.id;
@@ -20,6 +21,7 @@ export default async function attemptReview(root, { params, session }) {
   };
 
   const qBox = h('div', { class: 'stack' });
+  const seed = paperSeed(paper);
   paper.questions.forEach((qq, i) => {
     const awarded = scores[qq.id];
     const input = h('input', { type: 'number', min: 0, max: qq.marks, step: '0.5', value: awarded ?? '', class: 'mark-input',
@@ -28,9 +30,9 @@ export default async function attemptReview(root, { params, session }) {
         updateTotal();
       } });
     qBox.append(h('div', { class: `review-q ${qq.type === 'structured' && awarded === undefined ? 'needs' : ''}` },
-      renderQuestion(qq, { number: i + 1, answer: answers[qq.id] ?? (qq.type === 'mcq' ? null : ''), showKey: true, schemeOpen: qq.type === 'structured' }),
+      renderQuestion(qq, { number: i + 1, answer: answers[qq.id] ?? (qq.type === 'mcq' ? null : ''), showKey: true, schemeOpen: qq.type === 'structured', seed }),
       h('div', { class: 'mark-row' }, h('label', 'Marks awarded ', input, ` / ${fmtNum(qq.marks)}`),
-        qq.type === 'mcq' ? h('span', { class: 'muted small' }, ` Auto-marked. Student chose ${answers[qq.id] || 'nothing'}.`) : null)));
+        qq.type === 'mcq' ? h('span', { class: 'muted small' }, ` Auto-marked. Student chose ${shownLabel(qq, answers[qq.id], seed) || 'nothing'}${seed && answers[qq.id] && shownLabel(qq, answers[qq.id], seed) !== answers[qq.id] ? ` (choices were shuffled: that is ${answers[qq.id]} in the original paper)` : ''}.`) : null)));
   });
   updateTotal();
 
@@ -54,6 +56,7 @@ export default async function attemptReview(root, { params, session }) {
   add(root, 
     pageHead(`${meta.student.full_name}: ${paper.test.title}`,
       `Attempt #${meta.attempt_no} · started ${fmtDate(meta.started_at)} · submitted ${fmtDate(meta.submitted_at)}`,
+      ...(meta.status === 'in_progress' ? [] : exportButtons(paper, comments)),
       h('a', { class: 'btn ghost', href: `#/staff/students/${meta.student.id}` }, 'Student record'),
       h('button', { class: 'btn ghost', onclick: () => assignDialog({ id: meta.test_id, title: paper.test.title }, () => toast('Retest assigned'), session, { studentId: meta.student.id, note: 'Retest' }) }, 'Give a retest')),
     card(null, h('div', { class: 'score-bar' },
@@ -61,6 +64,7 @@ export default async function attemptReview(root, { params, session }) {
       h('div', 'Current score ', h('strong', scoreText(meta))),
       h('div', 'New total ', totalBox),
       meta.status === 'in_progress' ? h('span', { class: 'muted' }, 'The student is still working on this.') : h('button', { class: 'btn', onclick: saveMarks }, 'Save marks'))),
+    meta.status === 'in_progress' ? null : h('details', { class: 'card rp-staff' }, h('summary', { class: 'card-title' }, 'Report (as the student will see it once released)'), buildReport(paper, { comments: comments.filter((c) => c.visible_to_student) })),
     qBox,
     card('Comments on this attempt', commentList, h('div', { class: 'stack' }, ta,
       h('div', { class: 'actions split' }, h('label', { class: 'check' }, priv, 'Private (staff only)'),
