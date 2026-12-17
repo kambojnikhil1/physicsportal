@@ -385,3 +385,54 @@ button.option:hover:not(:disabled) { box-shadow: var(--glow); }
   .main { padding: 0; }
   .card, .question { box-shadow: none; break-inside: avoid; }
 }
+
+/* ---------- Notices (announcements) ---------- */
+.actions.left { justify-content: flex-start; }
+.nav-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: .45rem; border-radius: 99px;
+  background: var(--bad); color: #fff; font-size: .72rem; font-weight: 800; line-height: 1; vertical-align: 1px; }
+.ticker { display: flex; align-items: stretch; min-height: 40px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, var(--panel-solid)), color-mix(in srgb, var(--panel-solid) 85%, transparent));
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+.card .ticker { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tk-label { display: flex; align-items: center; gap: .4rem; flex-shrink: 0; padding: 0 .9rem; font-weight: 700; color: var(--accent-ink);
+  background: var(--accent); white-space: nowrap; font-size: .9rem; }
+.tk-label:hover { text-decoration: none; filter: brightness(1.08); }
+.tk-count { background: var(--bad); color: #fff; border-radius: 99px; padding: 1px 7px; font-size: .72rem; font-weight: 800; }
+.tk-viewport { position: relative; flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center;
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.tk-viewport.still { overflow-x: auto; scrollbar-width: thin; mask-image: none; }
+.tk-track { display: flex; width: max-content; }
+.tk-viewport.moving .tk-track { animation: tk-scroll var(--tk-dur, 30s) linear infinite; }
+.tk-viewport.moving:hover .tk-track, .tk-viewport.moving:focus-within .tk-track { animation-play-state: paused; }
+@keyframes tk-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tk-group { display: flex; align-items: center; gap: 2.5rem; padding: 0 1.25rem; }
+.tk-viewport.moving .tk-group { padding-right: 2.5rem; }
+.tk-item { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; color: var(--ink); font-weight: 600; padding: .25rem .6rem; border-radius: 8px; }
+.tk-item:hover { text-decoration: none; background: var(--raised); }
+.tk-item .tk-meta { color: var(--muted); font-weight: 500; }
+.tk-item.pri-important .tk-title { color: var(--warn); }
+.tk-item.pri-urgent .tk-title { color: var(--bad); }
+.tk-item.blink { animation: tk-blink 1.4s ease-in-out infinite; }
+.tk-item.blink.pri-urgent, .tk-item.blink.pri-important { box-shadow: inset 0 0 0 1px currentColor; }
+@keyframes tk-blink { 0%, 100% { background: color-mix(in srgb, var(--bad) 22%, transparent); } 50% { background: transparent; opacity: .55; } }
+.tk-viewport.still .tk-item.blink { animation: none; background: color-mix(in srgb, var(--bad) 18%, transparent); }
+:root[data-motion="off"] .tk-track, :root[data-motion="off"] .tk-item.blink { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .tk-track, .tk-item.blink { animation: none !important; } }
+
+.notices { display: flex; flex-direction: column; gap: .75rem; }
+.notice { display: flex; gap: .9rem; padding: .9rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; background: var(--panel); }
+.notice.pri-important { border-left-color: var(--warn); }
+.notice.pri-urgent { border-left-color: var(--bad); }
+.notice.unread { background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.notice.focus { box-shadow: var(--glow); }
+.notice-icon { font-size: 1.5rem; line-height: 1.2; }
+.notice-main { flex: 1; min-width: 0; }
+.notice-main > * + * { margin-top: .3rem; }
+.notice-head { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.notice-head h3 { margin: 0 .2rem 0 0; font-size: 1.02rem; }
+.notice-body { margin: .45rem 0; }
+.notices.compact .notice { padding: .7rem .85rem; }
+.notices.compact .notice-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task.flash { box-shadow: var(--glow); border-color: var(--accent); }
+@media (max-width: 600px) { .tk-label { padding: 0 .6rem; } .tk-label .tk-text { display: none; } }
+@media print { .ticker-slot { display: none !important; } }

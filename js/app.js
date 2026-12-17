@@ -4,6 +4,7 @@ import { PORTAL_NAME } from './config.js';
 import { renderLogin, renderNotConfigured } from './views/login.js';
 import { renderLanding } from './views/home.js';
 import * as theme from './theme.js';
+import * as notices from './notices.js';
 
 const app = document.getElementById('app');
 
@@ -28,12 +29,14 @@ const routes = [
   { path: '/staff/requests', view: () => import('./views/staff/requests.js'), roles: STAFF },
   { path: '/staff/import', view: () => import('./views/staff/import.js'), roles: ['admin'] },
   { path: '/staff/account', view: () => import('./views/account.js'), roles: STAFF },
+  { path: '/staff/notices', view: () => import('./views/staff/notices.js'), roles: STAFF },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
   { path: '/me', view: () => import('./views/student/home.js'), roles: ['student'] },
   { path: '/me/take/:id', view: () => import('./views/student/take-test.js'), roles: ['student'] },
   { path: '/me/attempts/:id', view: () => import('./views/student/attempt.js'), roles: ['student'] },
+  { path: '/me/notices', view: () => import('./views/student/notices.js'), roles: ['student'] },
   { path: '/me/history', view: () => import('./views/student/history.js'), roles: ['student'] },
   { path: '/me/requests', view: () => import('./views/student/requests.js'), roles: ['student'] },
   { path: '/me/profile', view: () => import('./views/student/profile.js'), roles: ['student'] },
@@ -44,16 +47,16 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/results', 'Results'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
-    ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
+    ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
   ],
   student: [
-    ['#/me', 'Home'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
+    ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
     ['#/welcome', 'About & help'],
   ],
 };
@@ -92,7 +95,8 @@ function shell() {
   const header = h('header', { class: 'topbar' },
     menuBtn, h('a', { class: 'brand', href: home() }, h('span', { class: 'logo' }, h('span', '⚛')), PORTAL_NAME), userMenu);
   const main = h('main', { class: 'main', id: 'main' });
-  clear(app).append(header, h('div', { class: 'layout' }, nav, main));
+  clear(app).append(header, role === 'student' ? notices.tickerSlot() : null, h('div', { class: 'layout' }, nav, main));
+  if (role === 'student') notices.startStudent(session.user.id);
   nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
 }
 
@@ -158,6 +162,7 @@ async function loadProfile(user) {
 async function onSession(s) {
   if (!s?.user) {
     session.user = null; session.profile = null;
+    notices.stop();
     theme.setUser(null);
     showPublic();
     return;
@@ -180,6 +185,7 @@ async function onSession(s) {
 }
 
 export async function logout() {
+  notices.stop();
   await sb.auth.signOut();
   session.user = null; session.profile = null;
   theme.setUser(null);

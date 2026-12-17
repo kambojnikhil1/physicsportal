@@ -1,6 +1,8 @@
 import { sb, q, rpc } from '../../supa.js';
 import { h, card, pageHead, fmtDate, scoreText, statusBadge, errorToast, stat, pct, badge, add } from '../../ui.js';
 import { myAssignments } from './common.js';
+import { loadMine, isUnread } from '../../notices.js';
+import { noticeCard } from './notices.js';
 
 export async function startTest(assignmentId) {
   try {
@@ -24,7 +26,7 @@ export function assignmentCard(a) {
     : a.canStart
       ? h('button', { class: 'btn', onclick: () => startTest(a.id) }, a.done.length ? 'Try again' : 'Start')
       : null;
-  return h('div', { class: `task ${a.closed ? 'closed' : ''}` },
+  return h('div', { class: `task ${a.closed ? 'closed' : ''}`, id: `task-${a.id}` },
     h('div', { class: 'task-main' },
       h('div', { class: 'task-title' }, a.test?.title || 'Test'),
       h('div', { class: 'muted small' }, dueText(a),
@@ -37,11 +39,15 @@ export function assignmentCard(a) {
       !action && !a.latest ? badge(a.notYet ? 'Not open yet' : 'Missed', a.notYet ? '' : 'bad') : null));
 }
 
-export default async function home(root, { session }) {
-  const [list, comments] = await Promise.all([
+export default async function home(root, { session, query }) {
+  const [list, comments, nst] = await Promise.all([
     myAssignments(session.user.id),
     q(sb.from('comments').select('id, body, created_at, author:profiles!comments_author_id_fkey(full_name)').eq('student_id', session.user.id).order('created_at', { ascending: false }).limit(3)),
+    loadMine(session.user.id),
   ]);
+  // Unread notices first; otherwise the two most important live ones.
+  const unread = nst.list.filter(isUnread);
+  const topNotices = (unread.length ? unread : nst.list).slice(0, 3);
   const todo = list.filter((a) => (a.canStart && !a.done.length) || a.open);
   const rest = list.filter((a) => !todo.includes(a));
   const finished = list.flatMap((a) => a.done).filter((x) => x.max_score);
@@ -51,9 +57,16 @@ export default async function home(root, { session }) {
     pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results'),
     h('div', { class: 'stats' },
       stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),
+    topNotices.length ? card(unread.length ? `New notices (${unread.length})` : 'Notices',
+      h('div', { class: 'notices compact' }, topNotices.map((n) => noticeCard(n))),
+      h('a', { href: '#/me/notices' }, nst.list.length > topNotices.length ? `See all ${nst.list.length} notices` : 'Open notices')) : null,
     card('To do', todo.length ? h('div', { class: 'tasks' }, todo.map(assignmentCard)) : h('p', { class: 'muted' }, 'Nothing due right now. 🎉')),
     card('Other assigned tests', rest.length ? h('div', { class: 'tasks' }, rest.map(assignmentCard)) : h('p', { class: 'muted' }, list.length ? 'Nothing else.' : 'No tests assigned yet.')),
     comments.length ? card('Latest teacher comments', h('div', { class: 'comments' }, comments.map((c) => h('div', { class: 'comment' },
       h('div', { class: 'comment-head' }, h('strong', c.author?.full_name || 'Teacher'), h('span', { class: 'muted small' }, ` · ${fmtDate(c.created_at)}`)),
       h('p', { class: 'pre' }, c.body)))), h('a', { href: '#/me/profile' }, 'See all')) : null);
+
+  // Arrived from a notice's "Go to test" button: show that test.
+  const target = query?.get('a') && document.getElementById(`task-${query.get('a')}`);
+  if (target) { target.scrollIntoView({ block: 'center' }); target.classList.add('flash'); }
 }
