@@ -262,7 +262,9 @@ export function renderContent(html, opts = {}) {
     const id = youTubeId(f.src);
     if (id && !/youtube-nocookie/.test(f.src)) f.src = `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
   });
-  const bridge = opts.pageId && !opts.preview ? {
+  // simBridge: save simulator missions without a page (the Simulators tab).
+  const bridge = opts.simBridge && !opts.preview ? { simDone: (sim, m, score) => simDone(null, sim, m, score), simProgress: (sim) => simProgress(sim) }
+    : opts.pageId && !opts.preview ? {
     vote: (k, c) => rpc('poll_vote', { p_page: opts.pageId, p_key: String(k), p_choice: Number(c) }),
     results: (k) => rpc('poll_results', { p_page: opts.pageId, p_key: String(k) }),
     simDone: (sim, m, score) => simDone(opts.pageId, sim, m, score),

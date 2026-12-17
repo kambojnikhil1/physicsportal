@@ -1037,6 +1037,181 @@ D.grating = (wrap) => {
   draw();
 };
 
+
+// Small circuit drawing helpers (schematic symbols on a grid).
+function resistorSym(g, x1, y1, x2, y2, label, cls = 'ink') {
+  const mx = (x1 + x2) / 2; const my = (y1 + y2) / 2; const horiz = Math.abs(x2 - x1) > Math.abs(y2 - y1);
+  const w = horiz ? 44 : 18; const h = horiz ? 18 : 44;
+  if (horiz) { el('line', { x1, y1, x2: mx - w / 2, y2: my, class: 'pd-line pd-ink' }, g); el('line', { x1: mx + w / 2, y1: my, x2, y2, class: 'pd-line pd-ink' }, g); }
+  else { el('line', { x1, y1, x2: mx, y2: my - h / 2, class: 'pd-line pd-ink' }, g); el('line', { x1: mx, y1: my + h / 2, x2, y2, class: 'pd-line pd-ink' }, g); }
+  el('rect', { x: mx - w / 2, y: my - h / 2, width: w, height: h, rx: 2, class: `pd-line pd-${cls}`, fill: 'none' }, g);
+  if (label) el('text', { x: horiz ? mx : mx + 16, y: horiz ? my - 16 : my + 4, class: `pd-label pd-fill-${cls === 'ink' ? 'ink' : cls}`, 'text-anchor': horiz ? 'middle' : 'start' }, g, label);
+}
+function cellSym(g, x, y, label) { // vertical cell centred at x,y (long plate = +, at top)
+  el('line', { x1: x - 16, y1: y - 4, x2: x + 16, y2: y - 4, class: 'pd-line pd-ink pd-thick' }, g);
+  el('line', { x1: x - 8, y1: y + 4, x2: x + 8, y2: y + 4, class: 'pd-line pd-ink pd-thick' }, g);
+  if (label) el('text', { x: x - 22, y: y + 4, class: 'pd-label', 'text-anchor': 'end' }, g, label);
+}
+function wire(g, pts) { el('polyline', { points: pts.map((p) => p.join(',')).join(' '), class: 'pd-line pd-ink', fill: 'none' }, g); }
+function meter(g, x, y, ch, val) {
+  el('circle', { cx: x, cy: y, r: 14, class: 'pd-line pd-ink', fill: 'var(--panel-solid,#111836)' }, g);
+  el('text', { x, y: y + 5, class: 'pd-label', 'text-anchor': 'middle' }, g, ch);
+  if (val) el('text', { x: x + 20, y: y + 5, class: 'pd-label pd-fill-c' }, g, val);
+}
+
+// 9.3 I–V characteristics of components.
+D['iv-curves'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 270);
+  const c = controls(wrap);
+  const kinds = { resistor: 'Fixed resistor (ohmic)', lamp: 'Filament lamp', diode: 'Semiconductor diode' };
+  const pick = hel('select', { class: 'pd-select' }, c);
+  for (const [k, v] of Object.entries(kinds)) { const o = hel('option', { value: k }, pick, v); if (k === (wrap.dataset.kind || 'lamp')) o.selected = true; }
+  const vS = slider(c, { label: 'Voltage V', min: -6, max: 6, step: 0.1, value: num(wrap, 'v', 3), unit: 'V' }, draw);
+  pick.addEventListener('change', draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const I = {
+    resistor: (v) => v / 20 * 1000 / 1000 * 1,
+    lamp: (v) => Math.sign(v) * 0.24 * (1 - Math.exp(-Math.abs(v) / 2.2)) * 1.05,
+    diode: (v) => (v < 0 ? -0.000 : Math.max(0, 0.002 * (Math.exp((v - 0.35) / 0.06) - 1))),
+  };
+  function draw() {
+    clear(layer);
+    const kd = pick.value; const f = (v) => clamp(I[kd](v), -0.35, 0.35);
+    const g1 = el('g', {}, layer);
+    const A = axes(svgProxy(svg, g1), { xmin: -6, xmax: 6, ymin: -0.35, ymax: 0.35, xstep: 2, ystep: 0.1, xlabel: 'V / V', ylabel: 'I / A', w: 380, h: 220, x: 60 });
+    el('path', { d: pathOf(f, -6, 6, A.X, A.Y, 300), class: 'pd-curve pd-a' }, A.plotG);
+    const v = vS.value; const i = f(v);
+    el('line', { x1: A.X(0), y1: A.Y(0), x2: A.X(v), y2: A.Y(i), class: 'pd-line pd-c', 'stroke-dasharray': '4 4' }, A.plotG);
+    el('circle', { cx: A.X(v), cy: A.Y(i), r: 6, class: 'pd-fill-c' }, A.plotG);
+    const R = Math.abs(i) > 1e-4 ? v / i : Infinity;
+    const expl = { resistor: 'Straight line through the origin: I ∝ V, so R is constant (at constant temperature).', lamp: 'As current rises the filament heats up, its resistance increases, so the curve flattens. Symmetrical for ±V.', diode: 'Very high resistance in reverse and below about 0.6 V forward; above that the current rises steeply (low resistance).' };
+    clear(info); hel('p', {}, info, expl[kd]);
+    out([['V', `${fmt(v, 1)} V`], ['I', `${fmt(i * 1000, 1)} mA`, 'a'], ['R = V / I (not the gradient)', Number.isFinite(R) ? `${fmt(R, 1)} Ω` : 'very large', 'c']]);
+  }
+  const info = hel('div', { class: 'pd-note' }, wrap);
+  note(wrap, 'Resistance at a point is V ÷ I for that point (the dashed line from the origin), not the gradient of the curve.');
+  draw();
+};
+
+// 10.1 e.m.f. and internal resistance: terminal p.d. drops as current rises.
+D['internal-resistance'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 260);
+  const c = controls(wrap);
+  const E = slider(c, { label: 'e.m.f. E', min: 1.5, max: 12, step: 0.5, value: num(wrap, 'emf', 6), unit: 'V' }, draw);
+  const r = slider(c, { label: 'Internal resistance r', min: 0.1, max: 4, step: 0.1, value: num(wrap, 'r', 1), unit: 'Ω' }, draw);
+  const R = slider(c, { label: 'Load resistance R', min: 0.5, max: 20, step: 0.5, value: num(wrap, 'load', 5), unit: 'Ω' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  function draw() {
+    clear(layer);
+    const i = E.value / (R.value + r.value); const V = i * R.value;
+    // circuit
+    const g = el('g', {}, layer);
+    el('rect', { x: 62, y: 30, width: 128, height: 60, rx: 8, class: 'pd-line pd-muted', fill: 'none', 'stroke-dasharray': '5 4' }, g);
+    el('text', { x: 126, y: 104, class: 'pd-tick', 'text-anchor': 'middle' }, g, 'the cell');
+    wire(g, [[40, 60], [76, 60]]);
+    el('line', { x1: 76, y1: 44, x2: 76, y2: 76, class: 'pd-line pd-ink pd-thick' }, g); el('line', { x1: 84, y1: 52, x2: 84, y2: 68, class: 'pd-line pd-ink pd-thick' }, g);
+    el('text', { x: 80, y: 40, class: 'pd-label', 'text-anchor': 'middle' }, g, 'E');
+    wire(g, [[84, 60], [110, 60]]);
+    resistorSym(g, 110, 60, 175, 60, 'r', 'b');
+    wire(g, [[175, 60], [216, 60]]); meter(g, 230, 60, 'A', ''); el('text', { x: 230, y: 34, class: 'pd-label pd-fill-c', 'text-anchor': 'middle' }, g, `${fmt(i, 2)} A`);
+    wire(g, [[244, 60], [300, 60], [300, 100]]);
+    resistorSym(g, 300, 100, 300, 160, 'R', 'a');
+    wire(g, [[300, 160], [300, 210], [40, 210], [40, 60]]);
+    wire(g, [[300, 100], [360, 100], [360, 116]]); wire(g, [[300, 160], [360, 160], [360, 144]]);
+    meter(g, 360, 130, 'V', `${fmt(V, 2)} V`);
+    // graph V against I
+    const g2 = el('g', { transform: 'translate(410,0)' }, layer);
+    const imax = E.value / r.value;
+    const A = axes(svgProxy(svg, g2), { xmin: 0, xmax: Math.max(imax, 1) * 1.05, ymin: 0, ymax: E.value * 1.15, xlabel: 'I / A', ylabel: 'V / V', w: 240, h: 200, x: 50 });
+    el('line', { x1: A.X(0), y1: A.Y(E.value), x2: A.X(imax), y2: A.Y(0), class: 'pd-line pd-a pd-thick' }, A.plotG);
+    el('circle', { cx: A.X(i), cy: A.Y(V), r: 6, class: 'pd-fill-c' }, A.plotG);
+    el('text', { x: A.X(0) + 6, y: A.Y(E.value) - 6, class: 'pd-tick' }, A.plotG, 'intercept = E');
+    el('text', { x: A.X(imax * 0.5) + 8, y: A.Y(E.value * 0.5) - 4, class: 'pd-tick' }, A.plotG, 'gradient = −r');
+    out([['current I = E/(R + r)', `${fmt(i, 2)} A`], ['terminal p.d. V = E − Ir', `${fmt(V, 2)} V`, 'c'], ['"lost volts" Ir', `${fmt(i * r.value, 2)} V`, 'b'], ['power in R', `${fmt(i * i * R.value, 2)} W`, 'a']]);
+  }
+  note(wrap, 'Some of the e.m.f. is used driving current through the cell itself (Ir, the "lost volts"). The bigger the current, the lower the terminal p.d. Maximum power goes to the load when R = r.');
+  draw();
+};
+
+// 10.3 Potential divider, optionally with an LDR or thermistor.
+D['potential-divider'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 250);
+  const c = controls(wrap);
+  const Vin = slider(c, { label: 'Supply V_in', min: 1, max: 12, step: 0.5, value: num(wrap, 'vin', 9), unit: 'V' }, draw);
+  const R1 = slider(c, { label: 'Top resistor R₁', min: 0.5, max: 20, step: 0.5, value: num(wrap, 'r1', 4), unit: 'kΩ' }, draw);
+  const mode = hel('select', { class: 'pd-select' }, c);
+  [['fixed', 'Bottom: fixed resistor'], ['ldr', 'Bottom: LDR'], ['ntc', 'Bottom: thermistor (NTC)']].forEach(([v, t]) => { const o = hel('option', { value: v }, mode, t); if (v === (wrap.dataset.bottom || 'fixed')) o.selected = true; });
+  const X = slider(c, { label: 'R₂ / light / temperature', min: 0, max: 100, step: 1, value: num(wrap, 'x', 40) }, draw);
+  mode.addEventListener('change', draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  function r2() { const x = X.value; if (mode.value === 'fixed') return 0.5 + x * 0.2; if (mode.value === 'ldr') return 0.3 + 40 * Math.exp(-x / 18); return 0.4 + 30 * Math.exp(-x / 25); }
+  function draw() {
+    clear(layer);
+    const R2 = r2(); const Vout = (Vin.value * R2) / (R1.value + R2);
+    const g = el('g', {}, layer);
+    cellSym(g, 80, 130, 'V_in');
+    wire(g, [[80, 126], [80, 40], [240, 40], [240, 60]]); wire(g, [[80, 134], [80, 220], [240, 220], [240, 200]]);
+    resistorSym(g, 240, 60, 240, 120, `R₁ = ${fmt(R1.value, 1)} kΩ`, 'b');
+    resistorSym(g, 240, 140, 240, 200, `R₂ = ${fmt(R2, 2)} kΩ`, 'a');
+    wire(g, [[240, 120], [240, 140]]);
+    if (mode.value !== 'fixed') { el('circle', { cx: 240, cy: 170, r: 20, class: 'pd-line pd-a', fill: 'none' }, g); el('text', { x: 200, y: 175, class: 'pd-tick', 'text-anchor': 'end' }, g, mode.value === 'ldr' ? 'LDR' : 'thermistor'); }
+    wire(g, [[240, 130], [380, 130]]); wire(g, [[240, 220], [380, 220]]);
+    el('circle', { cx: 380, cy: 130, r: 4, class: 'pd-fill-ink' }, g); el('circle', { cx: 380, cy: 220, r: 4, class: 'pd-fill-ink' }, g);
+    el('line', { x1: 400, y1: 134, x2: 400, y2: 216, class: 'pd-line pd-c pd-thick', 'marker-end': arrowAttr(svg, 'c'), 'marker-start': arrowAttr(svg, 'c') }, g);
+    el('text', { x: 412, y: 180, class: 'pd-big pd-fill-c' }, g, `V_out = ${fmt(Vout, 2)} V`);
+    // bar
+    el('rect', { x: 600, y: 40, width: 40, height: 180, rx: 6, class: 'pd-body' }, g);
+    const hgt = (Vout / Vin.value) * 180; el('rect', { x: 600, y: 220 - hgt, width: 40, height: hgt, rx: 6, class: 'pd-fill-c' }, g);
+    el('text', { x: 620, y: 238, class: 'pd-tick', 'text-anchor': 'middle' }, g, 'V_out / V_in');
+    const lab = mode.value === 'fixed' ? 'R₂ directly' : mode.value === 'ldr' ? 'light level (brighter →)' : 'temperature (hotter →)';
+    X.input.previousElementSibling.textContent = mode.value === 'fixed' ? 'R₂' : mode.value === 'ldr' ? 'Light level' : 'Temperature';
+    out([['V_out = V_in × R₂ / (R₁ + R₂)', `${fmt(Vout, 2)} V`, 'c'], ['slider controls', lab]]);
+  }
+  note(wrap, 'The supply p.d. is shared in the ratio of the resistances. An LDR\'s resistance falls as light increases; an NTC thermistor\'s resistance falls as temperature increases. Either way V_out across it falls.');
+  draw();
+};
+
+// 11.1 Rutherford α-scattering: deflection depends on how close the α-particle passes the nucleus.
+D['alpha-scattering'] = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 280);
+  const c = controls(wrap);
+  const b = slider(c, { label: 'Aim (distance from centre line)', min: 0, max: 100, step: 2, value: num(wrap, 'b', 20), unit: 'units' }, draw);
+  const many = toggle(c, 'Fire a whole beam', false, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const nx = 380; const ny = 140; const kq = 40;
+  function trace(b0) {
+    let x = 20; let y = ny - b0; let vx = 4; let vy = 0; let d = `M${x},${y}`;
+    for (let i = 0; i < 4000; i++) {
+      const dx = x - nx; const dy = y - ny; const r2 = dx * dx + dy * dy; const r = Math.sqrt(r2);
+      const a = kq / Math.max(r2, 25); vx += (a * dx) / r * 0.5; vy += (a * dy) / r * 0.5;
+      x += vx * 0.5; y += vy * 0.5; if (i % 3 === 0) d += `L${x.toFixed(1)},${y.toFixed(1)}`;
+      if (x < 0 || x > W || y < 0 || y > 280) break;
+    }
+    return { d, angle: (Math.atan2(-vy, vx) * 180) / Math.PI };
+  }
+  function draw() {
+    clear(layer);
+    el('rect', { x: 330, y: 0, width: 100, height: 280, class: 'pd-area', opacity: 0.35 }, layer);
+    el('text', { x: 380, y: 270, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'thin gold foil (one nucleus shown)');
+    el('circle', { cx: nx, cy: ny, r: 6, class: 'pd-fill-b' }, layer);
+    if (many.checked) {
+      for (const b0 of [-110, -90, -70, -50, -35, -20, -8, -2, 0.3, 3, 9, 22, 36, 52, 72, 92, 112]) { const t = trace(b0); el('path', { d: t.d, class: 'pd-line pd-c', opacity: 0.55 }, layer); }
+      out([['most', 'pass straight through (atom mostly empty space)'], ['a few', 'deflected through large angles (small, dense, positive nucleus)', 'c']]);
+    } else {
+      const t = trace(b.value === 0 ? 0.01 : b.value);
+      el('path', { d: t.d, class: 'pd-line pd-c pd-thick' }, layer);
+      const ang = Math.abs(t.angle);
+      out([['deflection', `${fmt(ang, 0)}°`, 'c'], ['', ang > 90 ? 'bounced back: passed very close to the nucleus' : ang > 10 ? 'noticeable deflection' : 'almost undeflected']]);
+    }
+  }
+  note(wrap, 'The positive α-particle is repelled by the positive nucleus. Only particles aimed very close to a nucleus are deflected strongly; because nuclei are tiny, that happens rarely.');
+  draw();
+};
+
 // ---------- Public ------------------------------------------------------------
 export const DIAGRAMS = Object.keys(D);
 // Names shown in the composer's "Interactive diagram" list.
@@ -1062,6 +1237,10 @@ export const DIAGRAM_LABELS = {
   'double-slit': 'Young\'s double slit fringes',
   'two-source': 'Two-source interference pattern',
   grating: 'Diffraction grating orders',
+  'iv-curves': 'I–V characteristics (resistor, lamp, diode)',
+  'internal-resistance': 'e.m.f. and internal resistance',
+  'potential-divider': 'Potential divider (with LDR / thermistor)',
+  'alpha-scattering': 'Rutherford α-particle scattering',
 };
 
 export function renderDiagrams(root) {

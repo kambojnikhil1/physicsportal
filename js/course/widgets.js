@@ -182,8 +182,11 @@ export function enhance(root, bridge) {
       if (d.ppsim === 'ready') {
         var done = bridge && bridge.simProgress ? bridge.simProgress(sim).catch(function () { return []; }) : Promise.resolve([]);
         done.then(function (list) {
-          send({ ppsim: 'init', preset: preset, missions: missions, done: list || [], saving: !!(bridge && bridge.simDone), theme: theme() });
+          var snd = null; try { snd = localStorage.getItem('pp-sim-sound'); } catch (e) { /* sandboxed page */ }
+          send({ ppsim: 'init', preset: preset, missions: missions, done: list || [], saving: !!(bridge && bridge.simDone), theme: theme(), sound: snd === null ? undefined : snd === '1' });
         });
+      } else if (d.ppsim === 'pref') {
+        try { localStorage.setItem('pp-sim-sound', d.sound ? '1' : '0'); } catch (e) { /* sandboxed page */ }
       } else if (d.ppsim === 'height') {
         lastH = Math.max(300, Math.min(4000, Number(d.h) || 0));
         if (!isFs()) frame.style.height = lastH + 'px';
