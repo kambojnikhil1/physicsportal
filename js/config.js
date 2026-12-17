@@ -2,8 +2,8 @@
 // (Supabase dashboard > Project Settings > API keys).
 // The publishable/anon key is SAFE to put here: it can only do what the
 // database security rules allow. NEVER put the secret / service_role key here.
-export const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
-export const SUPABASE_ANON_KEY = 'YOUR-PUBLISHABLE-OR-ANON-KEY';
+export const SUPABASE_URL = 'https://avkzwjbzrdvyiqiguthp.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_hiW4kEbcROmYIQ8Qw-gc9g_RLzh1LES';
 
 // Students without an email log in with a username; it is turned into
 // <username>@<this domain> behind the scenes. Must match the admin-users function.
