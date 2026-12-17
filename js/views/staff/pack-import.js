@@ -27,6 +27,7 @@ export default async function packImport(root, { session }) {
 
   async function choose(pack) {
     clear(optionsBox); clear(log);
+    if (pack.patch) return choosePatch(pack);
     const c = pack.course;
     const dupe = existing.find((x) => norm(x.title) === norm(c.title));
     const opt = { title: c.title, levels: new Set(c.levels || []), publish: false, mode: dupe ? 'update' : 'new' };
@@ -60,7 +61,7 @@ export default async function packImport(root, { session }) {
         if (opt.publish) patch.published = true;
         course = await q(sb.from('courses').update(patch).eq('id', dupe.id).select().single());
         [oldChapters, oldPages] = await Promise.all([
-          q(sb.from('course_chapters').select('id, title, sort_order').eq('course_id', course.id)),
+          q(sb.from('course_chapters').select('*').eq('course_id', course.id)),
           q(sb.from('course_pages').select('id, chapter_id, title').eq('course_id', course.id)),
         ]);
         say(`✓ updating ${course.title}`);
@@ -82,6 +83,9 @@ export default async function packImport(root, { session }) {
           }
         } else {
           await q(sb.from('course_chapters').update({ sort_order: ci }).eq('id', row.id));
+          if (ch.syllabus_codes?.length && !(row.syllabus_codes || []).length) {
+            try { await q(sb.from('course_chapters').update({ syllabus_codes: ch.syllabus_codes }).eq('id', row.id)); } catch { /* 0007 not run yet */ }
+          }
         }
         const inserts = [];
         for (const [pi, pg] of ch.pages.entries()) {
@@ -98,6 +102,82 @@ export default async function packImport(root, { session }) {
     } catch (err) { say(`✗ ${err.message}`, 'bad'); errorToast(err); } finally { btn.disabled = false; }
   }
 
+  // ---------- Patch packs: add or replace a few pages inside an existing course ----------
+  // Pack: { patch: true, course: { title, match: [course titles] }, chapters: [{ title, match: '1.1',
+  //   pages: [{ title, kind, minutes, html, replaces: 'regex', before: 'regex' }] }] }
+  // Chapters are found by title or by their number prefix (e.g. "1.1 …"). A page replaces the
+  // existing page whose title matches `replaces` (keeping its place, visibility and student
+  // progress); otherwise it is added just before the first page matching `before`, or at the end.
+  async function choosePatch(pack) {
+    const c = pack.course;
+    const names = [c.title, ...(c.match || [])].map(norm);
+    const guess = existing.find((x) => names.includes(norm(x.title))) || existing.find((x) => names.some((n) => norm(x.title).includes(n)));
+    const sel = h('select', {}, h('option', { value: '' }, '— choose a course —'), existing.map((x) => h('option', { value: x.id, selected: guess && guess.id === x.id }, x.title)));
+    const planBox = h('div', { class: 'stack' });
+    let plan = null;
+    const runBtn = h('button', { class: 'btn', disabled: true, onclick: () => runPatch(plan, runBtn) }, 'Apply to this course');
+    async function makePlan() {
+      clear(planBox); runBtn.disabled = true; plan = null;
+      if (!sel.value) return;
+      const [chs, pgs] = await Promise.all([
+        q(sb.from('course_chapters').select('id, title').eq('course_id', sel.value)),
+        q(sb.from('course_pages').select('id, chapter_id, title, sort_order').eq('course_id', sel.value).order('sort_order')),
+      ]);
+      plan = { course: sel.value, steps: [] };
+      for (const ch of pack.chapters) {
+        const row = chs.find((x) => norm(x.title) === norm(ch.title)) || (ch.match && chs.find((x) => norm(x.title).startsWith(`${norm(ch.match)} `)));
+        if (!row) { plan.steps.push({ skip: true, label: `${ch.title}: chapter not found in this course, skipped` }); continue; }
+        const pages = pgs.filter((x) => x.chapter_id === row.id);
+        for (const pg of ch.pages) {
+          const rx = pg.replaces ? new RegExp(pg.replaces, 'i') : null;
+          const old = pages.find((x) => norm(x.title) === norm(pg.title)) || (rx && pages.find((x) => rx.test(x.title)));
+          plan.steps.push(old ? { pg, chapter: row, old, label: `${row.title}: replace “${old.title}”` }
+            : { pg, chapter: row, pages, label: `${row.title}: add “${pg.title}”` });
+        }
+      }
+      const n = plan.steps.filter((x) => !x.skip).length;
+      add(planBox, h('p', { class: 'small' }, `${n} pages will be updated or added. Nothing is deleted.`),
+        h('ul', { class: 'small' }, plan.steps.map((st) => h('li', { class: st.skip ? 'muted' : '' }, st.label))));
+      runBtn.disabled = !n;
+    }
+    sel.onchange = makePlan;
+    add(optionsBox, card(`${c.icon || '🃏'} ${c.title}`,
+      c.description ? h('p', { class: 'muted small' }, c.description) : null,
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Add to which course'), sel),
+      planBox, h('div', { class: 'actions' }, runBtn)));
+    await makePlan();
+    optionsBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function runPatch(plan, btn) {
+    if (!plan) return;
+    btn.disabled = true; clear(log);
+    let added = 0; let updated = 0;
+    try {
+      for (const st of plan.steps) {
+        if (st.skip) continue;
+        const { pg } = st;
+        const fields = { title: pg.title, kind: pg.kind || 'notes', minutes: pg.minutes || null, content: pg.html, editor: 'composer' };
+        if (st.old) {
+          await q(sb.from('course_pages').update(fields).eq('id', st.old.id)); updated++;
+        } else {
+          const fresh = await q(sb.from('course_pages').select('id, title, sort_order').eq('chapter_id', st.chapter.id).order('sort_order'));
+          const brx = pg.before ? new RegExp(pg.before, 'i') : null;
+          let at = brx ? fresh.findIndex((x) => brx.test(x.title)) : -1;
+          if (at < 0) at = fresh.length;
+          const later = fresh.slice(at);
+          for (const [i, x] of later.entries()) await q(sb.from('course_pages').update({ sort_order: at + i + 1 }).eq('id', x.id));
+          await q(sb.from('course_pages').insert({ ...fields, course_id: plan.course, chapter_id: st.chapter.id, sort_order: at, published: pg.published !== false }));
+          added++;
+        }
+        say(`✓ ${st.label}`);
+      }
+      say(`Done: ${updated} pages updated, ${added} added.`, 'good');
+      say(h('span', {}, '→ ', h('a', { href: `#/staff/courses/${plan.course}` }, 'Open the course in the course builder')), 'good');
+      toast('Import finished');
+    } catch (err) { say(`✗ ${err.message}`, 'bad'); errorToast(err); } finally { btn.disabled = false; }
+  }
+
   const fileInput = h('input', { type: 'file', accept: '.json,application/json', onchange: async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try { await choose(checkPack(JSON.parse(await f.text()))); } catch (err) { errorToast(err); }
@@ -108,7 +188,7 @@ export default async function packImport(root, { session }) {
       h('a', { class: 'btn ghost', href: '#/staff/courses' }, '← Courses')),
     card('Ready-made courses',
       index.length ? h('div', { class: 'stack' }, index.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' } },
-        h('div', {}, h('strong', `${p.icon || '📘'} ${p.title} `), existing.some((x) => norm(x.title) === norm(p.title)) ? badge('In the portal', 'good') : null,
+        h('div', {}, h('strong', `${p.icon || '📘'} ${p.title} `), p.patch ? badge('Adds pages to an existing course') : existing.some((x) => norm(x.title) === norm(p.title)) ? badge('In the portal', 'good') : null,
           h('div', { class: 'muted small' }, `${p.chapters} chapters · ${p.pages} pages · updated ${p.updated || ''}`)),
         h('button', { class: 'btn ghost', onclick: async () => {
           try { await choose(checkPack(await (await fetch(`${base}${p.file}`, { cache: 'no-cache' })).json())); } catch (err) { errorToast(err); }

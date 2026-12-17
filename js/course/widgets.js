@@ -103,22 +103,116 @@ export function enhance(root, bridge) {
     if (bridge) bridge.results(key).then(show).catch(function () {});
   });
 
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   root.querySelectorAll('.pp-flip').forEach(function (card) {
     if (card.__pp) return; card.__pp = true;
     card.setAttribute('tabindex', '0');
-    card.addEventListener('click', function (e) { if (!e.target.closest('a')) card.classList.toggle('pp-flipped'); });
-    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.classList.toggle('pp-flipped'); } });
+    card.setAttribute('role', 'button');
+    function flip() { card.classList.toggle('pp-flipped'); card.__seen = true; if (card.__deck) card.__deck(); }
+    card.addEventListener('click', function (e) { if (!e.target.closest('a, button')) flip(); });
+    card.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); flip(); } });
+    // Gentle 3D tilt and a light spot that follows the pointer.
+    if (!calm) {
+      card.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'touch') return;
+        var r = card.getBoundingClientRect(); var x = (e.clientX - r.left) / r.width; var y = (e.clientY - r.top) / r.height;
+        card.style.setProperty('--ry', ((x - 0.5) * 14).toFixed(1) + 'deg');
+        card.style.setProperty('--rx', ((0.5 - y) * 10).toFixed(1) + 'deg');
+        card.style.setProperty('--mx', (x * 100).toFixed(0) + '%'); card.style.setProperty('--my', (y * 100).toFixed(0) + '%');
+      });
+      card.addEventListener('pointerleave', function () { card.style.setProperty('--ry', '0deg'); card.style.setProperty('--rx', '0deg'); });
+    }
     // Size the card to its taller face.
     var f = card.querySelector('.pp-front'), b = card.querySelector('.pp-back'), inner = card.querySelector('.pp-flip-inner');
     function fit() {
       if (!f || !b || !inner) return;
       [f, b].forEach(function (x) { x.style.position = 'relative'; });
-      var hgt = Math.max(150, f.scrollHeight, b.scrollHeight);
+      var hgt = Math.max(170, f.scrollHeight, b.scrollHeight);
       [f, b].forEach(function (x) { x.style.position = ''; });
       inner.style.height = hgt + 'px';
     }
+    card.__fit = fit;
     fit();
     setTimeout(fit, 400);
+  });
+
+  // Flashcard decks: numbering, "know it / again" marks, progress, shuffle, entrance animation.
+  root.querySelectorAll('.pp-cards').forEach(function (deck) {
+    if (deck.__pp) return; deck.__pp = true;
+    var cards = [].slice.call(deck.querySelectorAll('.pp-flip'));
+    if (!cards.length) return;
+    cards.forEach(function (card, i) {
+      card.setAttribute('data-n', String(i + 1));
+      var f = card.querySelector('.pp-front');
+      if (f && !f.querySelector('.pp-num')) { var n = document.createElement('span'); n.className = 'pp-num'; n.textContent = (i + 1) + '/' + cards.length; f.insertBefore(n, f.firstChild); }
+      var b = card.querySelector('.pp-back');
+      if (b && !b.querySelector('.pp-mark')) {
+        var m = document.createElement('div'); m.className = 'pp-mark';
+        m.innerHTML = '<button type="button" class="pp-yes">✓ I knew it</button><button type="button" class="pp-no">↻ Again</button>';
+        b.appendChild(m);
+        m.querySelector('.pp-yes').addEventListener('click', function (e) { e.stopPropagation(); mark(card, true); });
+        m.querySelector('.pp-no').addEventListener('click', function (e) { e.stopPropagation(); mark(card, false); });
+      }
+      card.style.setProperty('--i', String(i));
+    });
+    var bar = null; var fill = null; var label = null; var done = null;
+    if (cards.length >= 3) {
+      bar = document.createElement('div'); bar.className = 'pp-deckbar';
+      bar.innerHTML = '<div class="pp-deckprog"><span class="lbl"></span><span class="bar"><i></i></span></div><button type="button" class="pp-shuffle">🔀 Shuffle</button><button type="button" class="pp-reset">↺ Start again</button>';
+      deck.parentNode.insertBefore(bar, deck);
+      fill = bar.querySelector('i'); label = bar.querySelector('.lbl');
+      bar.querySelector('.pp-shuffle').addEventListener('click', function () {
+        var order = cards.slice().sort(function () { return Math.random() - 0.5; });
+        order.forEach(function (c, i) { c.classList.remove('pp-in'); c.style.setProperty('--i', String(i)); deck.appendChild(c); });
+        if (deck.classList.contains('pp-anim')) requestAnimationFrame(function () { requestAnimationFrame(function () { order.forEach(function (c) { c.classList.add('pp-in'); }); }); });
+      });
+      bar.querySelector('.pp-reset').addEventListener('click', function () {
+        cards.forEach(function (c) { c.classList.remove('pp-flipped', 'pp-known', 'pp-again'); c.__seen = false; });
+        update();
+      });
+    }
+    function update() {
+      if (!bar) return;
+      var known = cards.filter(function (c) { return c.classList.contains('pp-known'); }).length;
+      var seen = cards.filter(function (c) { return c.__seen; }).length;
+      label.textContent = known + ' of ' + cards.length + ' known · ' + seen + ' flipped';
+      fill.style.width = (100 * known / cards.length) + '%';
+      if (known === cards.length && !done) {
+        done = document.createElement('p'); done.className = 'pp-deckdone'; done.textContent = '🎉 You know every card in this set!';
+        deck.parentNode.insertBefore(done, deck.nextSibling);
+        var r = deck.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + Math.min(r.height, 300) / 2);
+      } else if (known < cards.length && done) { done.remove(); done = null; }
+    }
+    function mark(card, yes) {
+      card.classList.remove('pp-known', 'pp-again');
+      card.classList.add(yes ? 'pp-known' : 'pp-again');
+      card.__seen = true;
+      setTimeout(function () { card.classList.remove('pp-flipped'); }, 350);
+      update();
+    }
+    cards.forEach(function (c) { c.__deck = update; });
+    // Every card in a set gets the height of the tallest face, so the grid stays tidy.
+    function fitDeck() {
+      var m = 170;
+      cards.forEach(function (c) {
+        var faces = [c.querySelector('.pp-front'), c.querySelector('.pp-back')].filter(Boolean);
+        faces.forEach(function (x) { x.style.position = 'relative'; });
+        faces.forEach(function (x) { m = Math.max(m, x.scrollHeight); });
+        faces.forEach(function (x) { x.style.position = ''; });
+      });
+      cards.forEach(function (c) { var inner = c.querySelector('.pp-flip-inner'); if (inner) inner.style.height = m + 'px'; c.__fit = fitDeck; });
+    }
+    fitDeck(); setTimeout(fitDeck, 450);
+    window.addEventListener('resize', function () { if (deck.isConnected) fitDeck(); });
+    update();
+    if (!calm && 'IntersectionObserver' in window) {
+      deck.classList.add('pp-anim');
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (en) { if (en.isIntersecting) { cards.forEach(function (c) { c.classList.add('pp-in'); }); io.disconnect(); } });
+      }, { threshold: 0.1 });
+      io.observe(deck);
+      setTimeout(function () { cards.forEach(function (c) { c.classList.add('pp-in'); }); }, 1500);
+    }
   });
 
   // Built-in simulators (sims/<id>.html), run in a sandboxed frame.

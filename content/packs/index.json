@@ -6,7 +6,7 @@
       "title": "A Level Physics (9702)",
       "icon": "🌌",
       "chapters": 14,
-      "pages": 31,
+      "pages": 45,
       "updated": "2026-12-17"
     },
     {
@@ -15,7 +15,27 @@
       "title": "AS Level Physics (9702)",
       "icon": "⚛",
       "chapters": 11,
-      "pages": 36,
+      "pages": 47,
+      "updated": "2026-12-17"
+    },
+    {
+      "id": "igcse-sec3-revision",
+      "file": "igcse-sec3-revision.json",
+      "title": "Summary & Revision flashcards for Sec 3 (IGCSE 1)",
+      "icon": "🃏",
+      "patch": true,
+      "chapters": 15,
+      "pages": 15,
+      "updated": "2026-12-17"
+    },
+    {
+      "id": "igcse-sec4-revision",
+      "file": "igcse-sec4-revision.json",
+      "title": "Summary & Revision flashcards for Sec 4 (IGCSE 2)",
+      "icon": "🃏",
+      "patch": true,
+      "chapters": 8,
+      "pages": 8,
       "updated": "2026-12-17"
     }
   ]
