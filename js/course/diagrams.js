@@ -662,6 +662,119 @@ D.upthrust = (wrap) => {
   draw();
 };
 
+
+// 5 Energy transfers on a track: GPE ↔ KE, with optional friction losses.
+D['energy-track'] = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 290);
+  const c = controls(wrap);
+  const mS = slider(c, { label: 'Mass', min: 0.5, max: 5, step: 0.5, value: num(wrap, 'm', 2), unit: 'kg' }, reset);
+  const fS = slider(c, { label: 'Friction force', min: 0, max: 4, step: 0.5, value: num(wrap, 'friction', 0), unit: 'N' }, reset);
+  const play = button(c, '▶ Release', () => (running ? stop() : start()), 'pd-primary');
+  const out = readout(wrap);
+  const g = 9.81; const x0 = 30; const x1 = 470; const base = 250; const pxm = 40; // 40 px per metre
+  const yOf = (x) => { const u = (x - x0) / (x1 - x0); return 4.6 * (0.5 + 0.5 * Math.cos(u * Math.PI * 2.2)) * (1 - 0.45 * u) + 0.1; }; // height in m
+  const trackG = el('g', {}, svg); const live = el('g', {}, svg);
+  let d = '';
+  for (let i = 0; i <= 200; i++) { const x = x0 + ((x1 - x0) * i) / 200; d += `${i ? 'L' : 'M'}${x},${base - yOf(x) * pxm}`; }
+  el('path', { d: `${d}L${x1},${base}L${x0},${base}Z`, class: 'pd-body' }, trackG);
+  el('line', { x1: 0, y1: base, x2: x1 + 10, y2: base, class: 'pd-ground' }, trackG);
+  // arc length lookup
+  const S = [0]; const X = [x0];
+  for (let i = 1; i <= 600; i++) { const xa = x0 + ((x1 - x0) * (i - 1)) / 600; const xb = x0 + ((x1 - x0) * i) / 600; S.push(S[i - 1] + Math.hypot((xb - xa) / pxm, yOf(xb) - yOf(xa))); X.push(xb); }
+  const xAt = (s) => { let i = S.findIndex((v) => v >= s); if (i <= 0) return i === 0 ? x0 : x1; const f = (s - S[i - 1]) / (S[i] - S[i - 1]); return X[i - 1] + f * (X[i] - X[i - 1]); };
+  let s; let v; let heat; let running = false; let raf = 0; let last = 0; let dir = 1;
+  const h0 = yOf(x0 + 0.001);
+  function reset() { stop(); s = 0; v = 0; heat = 0; dir = 1; frame(); }
+  function energies() { const m = mS.value; const h = yOf(xAt(s)); return { gpe: m * g * h, ke: 0.5 * m * v * v, th: heat, tot: m * g * h0 }; }
+  function frame() {
+    clear(live);
+    const x = xAt(s); const y = base - yOf(x) * pxm;
+    el('circle', { cx: x, cy: y - 10, r: 10, class: 'pd-ball' }, live);
+    const e = energies(); const bx = 530; const bw = 46; const top = 30; const hmax = 210; const sc = hmax / Math.max(e.tot, 1);
+    [['GPE', e.gpe, 'b'], ['KE', e.ke, 'a'], ['thermal', e.th, 'c']].forEach(([lab, val, cl], i) => {
+      const hh = Math.max(0, val * sc);
+      el('rect', { x: bx + i * (bw + 14), y: top + hmax - hh, width: bw, height: hh, rx: 4, class: `pd-fill-${cl}` }, live);
+      el('text', { x: bx + i * (bw + 14) + bw / 2, y: top + hmax + 16, class: 'pd-tick', 'text-anchor': 'middle' }, live, lab);
+      el('text', { x: bx + i * (bw + 14) + bw / 2, y: top + hmax - hh - 6, class: 'pd-tick', 'text-anchor': 'middle' }, live, `${fmt(val, 0)} J`);
+    });
+    el('line', { x1: bx - 6, y1: top, x2: bx + 3 * bw + 34, y2: top, class: 'pd-line pd-muted', 'stroke-dasharray': '4 4' }, live);
+    el('text', { x: bx - 6, y: top - 8, class: 'pd-tick' }, live, `total ${fmt(e.tot, 0)} J`);
+    out([['height', `${fmt(yOf(x), 2)} m`, 'b'], ['speed', `${fmt(Math.abs(v), 2)} m s⁻¹`, 'a'], ['GPE + KE + thermal', `${fmt(e.gpe + e.ke + e.th, 0)} J`, 'c']]);
+  }
+  function start() {
+    if (s > 0 && !running && Math.abs(v) < 1e-6 && heat > 0) reset();
+    running = true; play.textContent = '⏸ Pause'; last = performance.now();
+    const step = (now) => {
+      let dt = Math.min(0.04, (now - last) / 1000); last = now;
+      for (let k = 0; k < 8; k++) {
+        const h = dt / 8; const m = mS.value;
+        const x = xAt(s); const slope = (yOf(x + 0.5) - yOf(x - 0.5)) / (1 / pxm); const sinA = slope / Math.hypot(1, slope);
+        let a = -g * sinA;
+        if (fS.value > 0) { if (Math.abs(v) > 1e-3) a -= Math.sign(v) * fS.value / m; else if (Math.abs(g * sinA) <= fS.value / m) { v = 0; a = 0; } }
+        const vNew = v + a * h; const ds = (v + vNew) / 2 * h;
+        heat += fS.value * Math.abs(ds); v = vNew; s = clamp(s + ds, 0, S[S.length - 1]);
+        if (s <= 0 || s >= S[S.length - 1]) v = -v * 0.0;
+      }
+      // keep energy book-keeping exact
+      const e = energies(); const keNeeded = e.tot - e.gpe - e.th; const m = mS.value;
+      if (keNeeded <= 0) { heat = Math.max(0, e.tot - e.gpe); v = 0; } else v = Math.sign(v || 1) * Math.sqrt((2 * keNeeded) / m);
+      frame();
+      const stuck = fS.value > 0 && Math.abs(v) < 0.02 && heat > 1;
+      if (running && !stuck && wrap.isConnected) raf = requestAnimationFrame(step); else stop();
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function stop() { running = false; cancelAnimationFrame(raf); play.textContent = '▶ Release'; }
+  note(wrap, 'With no friction, GPE and KE swap back and forth and the total never changes. Add friction: work done against it becomes thermal energy, so the ball never climbs back to its starting height. The total (dashed line) is always the same.');
+  reset();
+};
+
+// 6 Force–extension graph: Hooke's law region, elastic limit, plastic deformation and work done.
+D['force-extension'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 270);
+  const c = controls(wrap);
+  const fS = slider(c, { label: 'Load F', min: 0, max: 60, step: 1, value: num(wrap, 'f', 20), unit: 'N' }, draw);
+  const unload = toggle(c, 'Remove the load (unload)', false, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const k = 2000; const FL = 40; // limit of proportionality (N); elastic limit just after
+  const ext = (F) => (F <= FL ? F / k : FL / k + ((F - FL) / k) * (1 + ((F - FL) / 6) ** 1.4)); // m
+  const Fmax = 60; let maxF = 0;
+  function draw() {
+    clear(layer);
+    const F = fS.value; if (!unload.checked) maxF = F;
+    const g1 = el('g', {}, layer);
+    const A = axes(svgProxy(svg, g1), { xmin: 0, xmax: ext(Fmax) * 1000 * 1.05, ymin: 0, ymax: 65, xlabel: 'extension x / mm', ylabel: 'F / N', w: 380, h: 210 });
+    let d = ''; for (let i = 0; i <= 120; i++) { const f = (Fmax * i) / 120; d += `${i ? 'L' : 'M'}${A.X(ext(f) * 1000)},${A.Y(f)}`; }
+    el('path', { d, class: 'pd-curve pd-muted', opacity: 0.5 }, A.plotG);
+    el('circle', { cx: A.X(ext(FL) * 1000), cy: A.Y(FL), r: 4, class: 'pd-fill-ink' }, A.plotG);
+    el('text', { x: A.X(ext(FL) * 1000) + 10, y: A.Y(FL) + 16, class: 'pd-tick' }, A.plotG, 'limit of proportionality');
+    const peak = maxF;
+    let area = `M${A.X(0)},${A.Y(0)}`; for (let i = 0; i <= 60; i++) { const f = (peak * i) / 60; area += `L${A.X(ext(f) * 1000)},${A.Y(f)}`; } area += `L${A.X(ext(peak) * 1000)},${A.Y(0)}Z`;
+    el('path', { d: area, class: 'pd-area' }, A.plotG);
+    el('path', { d: area.replace(/Z$/, ''), class: 'pd-curve pd-a', fill: 'none' }, A.plotG);
+    let perm = 0;
+    if (unload.checked && peak > FL) {
+      perm = ext(peak) - peak / k;
+      el('line', { x1: A.X(ext(peak) * 1000), y1: A.Y(peak), x2: A.X(perm * 1000), y2: A.Y(0), class: 'pd-line pd-b pd-thick' }, A.plotG);
+      el('text', { x: A.X(perm * 1000), y: A.Y(0) - 8, class: 'pd-tick pd-fill-b', 'text-anchor': 'middle' }, A.plotG, 'permanent extension');
+    } else if (unload.checked) {
+      el('text', { x: A.X(1), y: A.Y(58), class: 'pd-tick pd-fill-good' }, A.plotG, 'returns to original length: elastic');
+    }
+    // spring picture
+    const sx = 560; const top = 20; const L0 = 90; const len = L0 + (unload.checked ? perm : ext(F)) * 1000 * 4;
+    el('line', { x1: sx - 50, y1: top, x2: sx + 50, y2: top, class: 'pd-ground' }, layer);
+    let z = `M${sx},${top}`; const n = 14; for (let i = 1; i <= n; i++) z += `L${sx + (i % 2 ? 14 : -14)},${top + (len * i) / (n + 1)}`; z += `L${sx},${top + len}`;
+    el('path', { d: z, class: 'pd-line pd-ink' }, layer);
+    if (!unload.checked && F > 0) { el('rect', { x: sx - 16, y: top + len, width: 32, height: 12 + F / 3, rx: 3, class: 'pd-body2' }, layer); el('text', { x: sx + 24, y: top + len + 14, class: 'pd-label' }, layer, `${F} N`); }
+    const E = unload.checked ? 0 : 0.5 * Math.min(F, FL) * Math.min(ext(F), FL / k);
+    out(unload.checked ? [['permanent extension', `${fmt(perm * 1000, 1)} mm`, 'b'], ['', peak > FL ? 'loaded past the elastic limit: plastic deformation' : 'still elastic: no permanent change']] :
+      [['extension', `${fmt(ext(F) * 1000, 1)} mm`, 'a'], ['spring constant (straight part)', `${k} N m⁻¹`], F <= FL ? ['elastic potential energy ½Fx', `${fmt(E, 3)} J`, 'c'] : ['beyond the limit of proportionality', 'F ∝ x no longer holds', 'c']]);
+  }
+  note(wrap, 'Up to the limit of proportionality the graph is straight (Hooke\'s law, F = kx). Load past the elastic limit, then tick "Remove the load": the wire comes back along a line parallel to the loading line and keeps a permanent extension. The shaded area is the work done stretching it.');
+  draw();
+};
+
 // ---------- Public ------------------------------------------------------------
 export const DIAGRAMS = Object.keys(D);
 // Names shown in the composer's "Interactive diagram" list.
@@ -678,6 +791,8 @@ export const DIAGRAM_LABELS = {
   collision: 'Collisions and conservation of momentum',
   moments: 'Balancing a beam (principle of moments)',
   upthrust: 'Pressure with depth and upthrust',
+  'energy-track': 'Energy on a track (GPE, KE, thermal)',
+  'force-extension': 'Force–extension, elastic and plastic',
 };
 
 export function renderDiagrams(root) {
