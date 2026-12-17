@@ -4,6 +4,7 @@ import { sb, q } from '../supa.js';
 import { h, add, pageHead } from '../ui.js';
 import { renderContent } from '../course/content.js';
 import * as B from '../course/blocks.js';
+import { exportMenu } from '../course/export.js';
 import { SIMS, BLOCKS, simById } from '../../sims/catalog.js';
 
 async function myMissions(session) {
@@ -46,7 +47,8 @@ function one(root, id, base, session) {
   const content = renderContent(B.lab(s).replace(/<p><br><\/p>$/, ''), { simBridge: session.profile.role === 'student', preview: session.profile.role !== 'student' });
   add(root,
     h('a', { href: base, class: 'back-link' }, '← All simulators'),
-    h('div', { class: 'sim-page-head' }, h('h1', `${s.icon} ${s.title}`), h('span', { class: 'muted' }, s.chapter)),
+    h('div', { class: 'sim-page-head' }, h('h1', `${s.icon} ${s.title}`), h('span', { class: 'muted' }, s.chapter),
+      exportMenu(() => ({ title: `${s.icon} ${s.title}`, subtitle: s.chapter, pages: [{ title: s.title, html: B.lab(s) }] }), { label: 'Export simulator' })),
     content.el);
   return content.destroy;
 }

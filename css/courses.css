@@ -359,3 +359,16 @@ body.learn-focus .learn-top .ltool:last-child { display: none; }
 @media (prefers-reduced-motion: reduce) { .sim-card { transition: none; } .sim-card:hover { transform: none; } }
 .place-row { align-items: flex-start; padding: .55rem .7rem; border-radius: 10px; background: var(--raised, rgba(255,255,255,.04)); }
 .place-icon { font-size: 1.4rem; line-height: 1; }
+
+/* Export menu (HTML file / PDF): js/course/export.js */
+.xp-menu { position: relative; display: inline-block; }
+.xp-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .35rem; }
+.xp-menu > summary::-webkit-details-marker { display: none; }
+.xp-menu[open] > summary { color: var(--accent); border-color: var(--accent); }
+.xp-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 240px; display: grid; gap: 4px; padding: 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-solid, var(--panel)); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .6); }
+.xp-pop button { display: grid; gap: 1px; text-align: left; font: inherit; color: var(--ink); background: transparent; border: 0; border-radius: 10px; padding: .55rem .75rem; cursor: pointer; }
+.xp-pop button:hover, .xp-pop button:focus-visible { background: var(--accent-soft, rgba(127, 127, 255, .12)); }
+.xp-pop small { color: var(--muted); font-size: .78rem; }
+.module-export { display: flex; justify-content: flex-end; padding: 0 1rem .9rem; }
+.sim-page-head .xp-menu { margin-left: auto; align-self: center; }
+.module-export .xp-pop { top: auto; bottom: calc(100% + 6px); }
