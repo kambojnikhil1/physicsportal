@@ -168,22 +168,28 @@ function feedbackForm(session) {
     .map(([v, l]) => h('option', { value: v }, l)));
   const contact = h('input', { name: 'contact', maxlength: 120, placeholder: 'Optional: email or phone if you want a reply' });
   const msg = h('textarea', { name: 'message', rows: 4, required: true, maxlength: 2000, placeholder: 'What would make this portal better for you?' });
+  // Hidden from people (and screen readers); simple bots fill every box, so a value here means spam.
+  const trap = h('input', { name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true',
+    style: { position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: '0' } });
+  const shownAt = Date.now();
   const btn = h('button', { class: 'btn', type: 'submit' }, 'Send feedback');
   const form = h('form', { class: 'hp-feedback', onsubmit: async (e) => {
     e.preventDefault(); err.textContent = '';
     if (msg.value.trim().length < 3) { err.textContent = 'Please write a little more.'; return; }
     btn.disabled = true; btn.textContent = 'Sending…';
+    const thanks = () => form.replaceChildren(h('div', { class: 'hp-thanks' }, h('div', { class: 'hp-thanks-icon' }, '🚀'),
+      h('h3', 'Thank you!'), h('p', { class: 'muted' }, 'Your feedback has been sent. Every message is read.')));
+    if (trap.value || Date.now() - shownAt < 2500) { thanks(); return; }  // bot: pretend it worked
     try {
       const { error } = await sb.from('site_feedback').insert({
         name: name.value.trim() || null, class_label: cls.value || null, kind: kind.value,
         contact: contact.value.trim() || null, message: msg.value.trim(),
       });
       if (error) throw error;
-      form.replaceChildren(h('div', { class: 'hp-thanks' }, h('div', { class: 'hp-thanks-icon' }, '🚀'),
-        h('h3', 'Thank you!'), h('p', { class: 'muted' }, 'Your feedback has been sent. Every message is read.')));
+      thanks();
       toast('Feedback sent');
     } catch (ex) {
-      errorToast(ex); err.textContent = 'Could not send right now. Please try again, or message on Telegram / Viber.';
+      errorToast(ex); err.textContent = /wait a few minutes|full for today/i.test(ex?.message || '') ? ex.message : 'Could not send right now. Please try again, or message on Telegram / Viber.';
       btn.disabled = false; btn.textContent = 'Send feedback';
     }
   } },
@@ -194,7 +200,7 @@ function feedbackForm(session) {
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Type'), kind),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Reply to'), contact)),
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Message'), msg),
-  err, btn);
+  trap, err, btn);
   return form;
 }
 
