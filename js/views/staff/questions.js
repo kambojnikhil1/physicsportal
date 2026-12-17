@@ -1,4 +1,4 @@
-import { sb, q } from '../../supa.js';
+import { sb, q, imageUrl } from '../../supa.js';
 import {
   h, clear, card, pageHead, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, DIFFICULTY, badge, debounce, add } from '../../ui.js';
@@ -174,7 +174,7 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
         ['{{figure}}', '{{f1}}', '{{f2}}', '{{f3}}', 'full-question'].map((p) => h('option', { value: p, selected: im.placeholder === p }, p))),
       h('button', { class: 'icon-btn', type: 'button', title: 'Remove image', onclick: () => { images.splice(i, 1); drawImgs(); updatePreview(); } }, '✕'))));
   };
-  const imgSrc = (path) => sb.storage.from('question-images').getPublicUrl(path).data.publicUrl;
+  const imgSrc = (path) => imageUrl(path);
   const upload = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', multiple: true, onchange: async (e) => {
     for (const file of e.target.files) {
       const path = `custom/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
