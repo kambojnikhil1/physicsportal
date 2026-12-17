@@ -293,3 +293,10 @@ a.tb { color: var(--ink); }
 .topic-pick legend { font-weight: 700; font-size: .82rem; color: var(--accent); padding: 0 .3rem; }
 .practice-dots { max-height: 82px; overflow-y: auto; padding: 2px; }
 .practice-dots .q-dot { width: 30px; height: 30px; font-size: .78rem; }
+
+/* Full-screen image zoom on course pages */
+.pp-zoom { position: fixed; inset: 0; z-index: 1000; background: rgba(3, 6, 20, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; padding: 3rem 1rem 1.5rem; cursor: zoom-out; animation: ppZoomIn .15s ease-out; }
+.pp-zoom img { max-width: min(96vw, 1800px); max-height: calc(100vh - 7rem); object-fit: contain; background: #fff; padding: 10px; border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.pp-zoom-cap { color: #e7ecff; font-size: .95rem; text-align: center; max-width: 70ch; }
+.pp-zoom-x { position: absolute; top: .8rem; right: 1rem; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .1); color: #fff; font-size: 1.1rem; cursor: pointer; }
+@keyframes ppZoomIn { from { opacity: 0; } to { opacity: 1; } }

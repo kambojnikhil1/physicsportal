@@ -5,8 +5,10 @@ import { kindOptions } from '../../course/data.js';
 import { renderContent, needsSandbox } from '../../course/content.js';
 import { createComposer } from '../../course/composer.js';
 import * as B from '../../course/blocks.js';
+import { optimizeFile } from '../../course/images.js';
 
 export async function uploadCourseFile(courseId, file) {
+  file = await optimizeFile(file);  // smaller images, text and graph values kept sharp
   if (file.size > 50 * 1024 * 1024) throw new Error('File is larger than 50 MB.');
   const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
   const path = `${courseId}/${Date.now().toString(36)}-${safe}`;

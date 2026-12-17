@@ -98,6 +98,23 @@ export function openPlayer(url) {
   document.body.append(back);
 }
 
+// ---------- Image zoom: click a picture to see it full screen (read small values on graphs) ----
+function zoomable(root) {
+  root.addEventListener('click', (e) => {
+    const img = e.target.closest?.('img');
+    if (!img || img.closest('a, button, .pp-quiz, .pp-poll, .pp-flip') || !root.contains(img)) return;
+    const cap = img.closest('figure')?.querySelector('figcaption')?.textContent || img.alt || '';
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+    const box = h('div', { class: 'pp-zoom', role: 'dialog', 'aria-label': cap || 'Image', onclick: close },
+      h('img', { src: img.currentSrc || img.src, alt: img.alt || '' }),
+      cap ? h('div', { class: 'pp-zoom-cap' }, cap) : null,
+      h('button', { type: 'button', class: 'pp-zoom-x', 'aria-label': 'Close' }, '✕'));
+    document.body.append(box);
+    document.addEventListener('keydown', onKey);
+  });
+}
+
 // ---------- Sandboxed frame ------------------------------------------------
 const frames = new Map(); // contentWindow -> handler
 window.addEventListener('message', (e) => {
@@ -233,6 +250,12 @@ export function renderContent(html, opts = {}) {
     vote: (k, c) => rpc('poll_vote', { p_page: opts.pageId, p_key: String(k), p_choice: Number(c) }),
     results: (k) => rpc('poll_results', { p_page: opts.pageId, p_key: String(k) }),
   } : null;
+  // Links between imported pages use the student address; staff previews use theirs.
+  if (location.hash.startsWith('#/staff')) {
+    el.querySelectorAll('a[href^="#/me/pages/"]').forEach((a) => a.setAttribute('href', a.getAttribute('href').replace('#/me/pages/', '#/staff/learn/page/')));
+  }
+  el.querySelectorAll('a[href^="#/"]').forEach((a) => { a.removeAttribute('target'); a.removeAttribute('rel'); });
+  zoomable(el);
   queueMicrotask(() => enhance(el, bridge));
   return { el, mode: 'standard', destroy: () => {} };
 }
