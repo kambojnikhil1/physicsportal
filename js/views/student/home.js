@@ -3,6 +3,7 @@ import { h, card, pageHead, fmtDate, scoreText, statusBadge, errorToast, stat, p
 import { myAssignments } from './common.js';
 import { loadMine, isUnread } from '../../notices.js';
 import { noticeCard } from './notices.js';
+import { practiceCard } from './practice-card.js';
 
 export async function startTest(assignmentId) {
   try {
@@ -56,6 +57,7 @@ export default async function home(root, { session, query }) {
 
   add(root, 
     pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results'),
+    practiceCard(),
     h('div', { class: 'stats' },
       stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),
     topNotices.length ? card(unread.length ? `New notices (${unread.length})` : 'Notices',
