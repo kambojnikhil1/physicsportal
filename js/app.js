@@ -5,6 +5,7 @@ import { renderLogin, renderNotConfigured } from './views/login.js';
 import { renderLanding } from './views/home.js';
 import * as theme from './theme.js';
 import * as notices from './notices.js';
+import { loadStyle } from './course/style.js';
 
 const app = document.getElementById('app');
 
@@ -30,6 +31,12 @@ const routes = [
   { path: '/staff/import', view: () => import('./views/staff/import.js'), roles: ['admin'] },
   { path: '/staff/account', view: () => import('./views/account.js'), roles: STAFF },
   { path: '/staff/notices', view: () => import('./views/staff/notices.js'), roles: STAFF },
+  { path: '/staff/courses', view: () => import('./views/staff/courses.js'), roles: STAFF },
+  { path: '/staff/courses/:id', view: () => import('./views/staff/course-edit.js'), roles: STAFF },
+  { path: '/staff/pages/:id/edit', view: () => import('./views/staff/page-edit.js'), roles: STAFF },
+  { path: '/staff/course-style', view: () => import('./views/staff/course-style.js'), roles: ['admin'] },
+  { path: '/staff/learn/:id', view: () => import('./views/learn/course.js'), roles: STAFF },
+  { path: '/staff/learn/page/:id', view: () => import('./views/learn/page.js'), roles: STAFF },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
@@ -41,22 +48,25 @@ const routes = [
   { path: '/me/requests', view: () => import('./views/student/requests.js'), roles: ['student'] },
   { path: '/me/profile', view: () => import('./views/student/profile.js'), roles: ['student'] },
   { path: '/me/account', view: () => import('./views/account.js'), roles: ['student'] },
+  { path: '/me/courses', view: () => import('./views/learn/courses.js'), roles: ['student'] },
+  { path: '/me/courses/:id', view: () => import('./views/learn/course.js'), roles: ['student'] },
+  { path: '/me/pages/:id', view: () => import('./views/learn/page.js'), roles: ['student'] },
 ];
 
 const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
-    ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
+    ['#/staff/courses', 'Courses'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
     ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
-    ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
+    ['#/staff/courses', 'Courses'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
     ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
   ],
   student: [
-    ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
+    ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
     ['#/welcome', 'About & help'],
   ],
 };
@@ -100,7 +110,11 @@ function shell() {
   nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
 }
 
+// Pages that belong under another menu item.
+const NAV_ALIAS = [[/^\/staff\/(pages|learn|course-style)\b/, '/staff/courses'], [/^\/me\/pages\b/, '/me/courses']];
+
 function highlightNav(path) {
+  for (const [re, to] of NAV_ALIAS) if (re.test(path)) path = to;
   let best = null;
   for (const a of document.querySelectorAll('#nav a')) {
     const href = a.dataset.href.slice(1);
@@ -172,6 +186,7 @@ async function onSession(s) {
     session.user = s.user;
     theme.setUser(s.user.id);
     session.profile = await loadProfile(s.user);
+    loadStyle();  // universal course style (fonts etc.); not awaited
     clear(app);
     if (!location.hash || location.hash === '#/' || location.hash === '#/login') location.replace(home());
     shell();
