@@ -244,8 +244,18 @@
     snd.eng.f.frequency.setTargetAtTime(380 + lv * 900 + push * 150, n, 0.1);
     snd.eng.g.gain.setTargetAtTime(lv < 0.01 && !push ? 0.025 : 0.05 + lv * 0.05 + push * 0.012, n, 0.1);
   };
+  // A steady tone (e.g. a signal generator): hum(freq, volume 0..1) every change; hum(null) to stop.
+  snd.hum = function (freq, vol) {
+    var c = snd.on ? audio() : null;
+    if (freq === null || !c) {
+      if (snd.hm) { var e = snd.hm; snd.hm = null; e.g.gain.setTargetAtTime(0.0001, e.ctx.currentTime, 0.05); setTimeout(function () { try { e.o.stop(); } catch (x) { /* stopped */ } }, 300); }
+      return;
+    }
+    if (!snd.hm) { var o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; g.gain.value = 0.0001; o.connect(g); g.connect(snd.master); o.start(); snd.hm = { ctx: c, o: o, g: g }; }
+    var n = c.currentTime; snd.hm.o.frequency.setTargetAtTime(freq, n, 0.02); snd.hm.g.gain.setTargetAtTime(0.02 + 0.25 * Math.max(0, Math.min(1, vol === undefined ? 0.5 : vol)), n, 0.04);
+  };
   snd.set = function (on) {
-    snd.on = !!on; if (!on) snd.engine(null);
+    snd.on = !!on; if (!on) { snd.engine(null); snd.hum(null); }
     if (snd.btn) { snd.btn.textContent = on ? '🔊' : '🔇'; snd.btn.setAttribute('aria-pressed', String(on)); snd.btn.title = on ? 'Sound on' : 'Sound off'; }
     try { localStorage.setItem('sk-sound', on ? '1' : '0'); } catch (e) { /* sandboxed */ }
     post({ ppsim: 'pref', sound: snd.on });
@@ -304,7 +314,7 @@
   };
   Graph.prototype.toX = function (px) { var b = this.box(); return Math.max(0, Math.min(this.xMax, ((px - b.l) / (b.r - b.l)) * this.xMax)); };
   Graph.prototype.toY = function (py) { var b = this.box(); return this.yMin + ((b.b - py) / (b.b - b.t)) * (this.yMax - this.yMin); };
-  Graph.prototype.clear = function () { this.live = []; this.marks = null; this.draw(); };
+  Graph.prototype.clear = function () { this.live = []; this.extra = null; this.marks = null; this.draw(); };
   // Add a point. Axes grow to keep the whole line in view (autoX for runs with no end).
   Graph.prototype.add = function (x, y) {
     this.live.push([x, y]);
@@ -313,6 +323,13 @@
     if (this.o.autoX && x > this.xMax) this.xMax = SK.niceCeil(x * 1.5);
     // Long runs: keep at most ~2400 points by dropping every other one.
     if (this.live.length > 2400) this.live = this.live.filter(function (p, i, a) { return i % 2 === 0 || i === a.length - 1; });
+  };
+  Graph.prototype.addSeries = function (i, x, y) {
+    this.extra = this.extra || this.o.series.map(function () { return []; });
+    this.extra[i].push([x, y]);
+    if (this.o.autoY !== false && y > this.yMax) this.yMax = SK.niceCeil(y * 1.3);
+    if (this.o.autoX && x > this.xMax) this.xMax = SK.niceCeil(x * 1.5);
+    if (this.extra[i].length > 2400) this.extra[i] = this.extra[i].filter(function (p, j, a) { return j % 2 === 0 || j === a.length - 1; });
   };
   Graph.prototype.resetScale = function () { this.yMin = this.o.yMin || 0; this.yMax = this.o.yMax; this.xMax = this.o.xMax; };
   Graph.prototype.valueAt = function (x) {
@@ -373,7 +390,13 @@
     }
     // Target (dashed) and live line
     if (this.target) { ctx.setLineDash([8, 6]); ctx.lineWidth = 3; ctx.strokeStyle = SK.color('--c3'); path(this.target); ctx.setLineDash([]); }
-    if (this.live.length) { ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.lineJoin = 'round'; path(this.live); }
+    // Extra lines (o.series: [{label, color}]) share the axes: addSeries(i, x, y)
+    (this.extra || []).forEach(function (pts, i) { if (pts.length) { ctx.lineWidth = 2.5; ctx.strokeStyle = SK.color(g.o.series[i].color); ctx.lineJoin = 'round'; path(pts); } });
+    if (this.live.length && this.o.dots !== 'only') { ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.lineJoin = 'round'; path(this.live); }
+    if (this.o.dots) {   // plotted points, as on a results graph
+      ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+      this.live.forEach(function (p) { var q = g.toPx(p[0], p[1]); ctx.beginPath(); ctx.moveTo(q[0] - 5, q[1] - 5); ctx.lineTo(q[0] + 5, q[1] + 5); ctx.moveTo(q[0] - 5, q[1] + 5); ctx.lineTo(q[0] + 5, q[1] - 5); ctx.stroke(); });
+    }
     // Tangent
     if (m && m.type === 'gradient') {
       var span = this.xMax / 5; ctx.strokeStyle = SK.color('--c2'); ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
@@ -381,6 +404,12 @@
       var c = this.toPx(m.x, m.y); ctx.fillStyle = SK.color('--c2'); ctx.beginPath(); ctx.arc(c[0], c[1], 5, 0, 7); ctx.fill();
     }
     ctx.restore();
+    if (this.o.series) {   // legend
+      var lx = b.l + 8; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      [{ label: this.o.liveLabel, color: this.o.color || '--c1' }].concat(this.o.series).forEach(function (s) {
+        if (!s.label) return; ctx.fillStyle = SK.color(s.color); ctx.fillRect(lx, b.t + 6, 14, 4); ctx.fillStyle = ink; ctx.fillText(s.label, lx + 18, b.t + 8); lx += ctx.measureText(s.label).width + 34;
+      });
+    }
     // Labels for measurements
     var label = null;
     if (m && m.type === 'gradient') label = 'gradient at t = ' + SK.fmt(m.x, 1) + ' s: ' + SK.fmt(m.m, 2) + (this.o.gradUnit ? ' ' + this.o.gradUnit : '');
