@@ -485,6 +485,183 @@ D['free-fall'] = (wrap) => {
   draw();
 };
 
+
+// 3.2 Falling with air resistance: drag = k v², terminal velocity.
+D['terminal-velocity'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 270);
+  const c = controls(wrap);
+  const mS = slider(c, { label: 'Mass m', min: 0.5, max: 10, step: 0.5, value: num(wrap, 'm', 2), unit: 'kg' }, draw);
+  const kS = slider(c, { label: 'Drag constant k', min: 0.02, max: 0.5, step: 0.01, value: num(wrap, 'k', 0.1), unit: 'kg m⁻¹' }, draw);
+  const tS = slider(c, { label: 'Time t', min: 0, max: 10, step: 0.1, value: num(wrap, 't', 1.5), unit: 's' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg); const g = 9.81;
+  function draw() {
+    clear(layer);
+    const m = mS.value; const k = kS.value; const vt = Math.sqrt((m * g) / k);
+    const v = (t) => vt * Math.tanh((g * t) / vt);
+    const g1 = el('g', {}, layer); const g2 = el('g', { transform: 'translate(430,0)' }, layer);
+    const A = axes(svgProxy(svg, g1), { xmin: 0, xmax: 10, ymin: 0, ymax: 50, xlabel: 't / s', ylabel: 'v / m s⁻¹', w: 320, h: 200 });
+    el('line', { x1: A.X(0), y1: A.Y(vt), x2: A.X(10), y2: A.Y(vt), class: 'pd-line pd-muted', 'stroke-dasharray': '5 5' }, A.plotG);
+    el('path', { d: pathOf((t) => g * t, 0, 10, A.X, A.Y, 2), class: 'pd-line pd-muted', opacity: 0.6 }, A.plotG);
+    el('path', { d: pathOf(v, 0, 10, A.X, A.Y), class: 'pd-curve pd-a' }, A.plotG);
+    const t0 = tS.value; const v0 = v(t0); const D0 = k * v0 * v0; const W = m * g; const a0 = (W - D0) / m;
+    el('circle', { cx: A.X(t0), cy: A.Y(v0), r: 5, class: 'pd-fill-c' }, A.plotG);
+    if (vt < 50) el('text', { x: A.X(9.8), y: A.Y(vt) - 6, class: 'pd-tick', 'text-anchor': 'end' }, A.plotG, `terminal velocity ${fmt(vt, 1)} m s⁻¹`);
+    el('text', { x: A.X(0.6), y: A.Y(46), class: 'pd-tick' }, A.plotG, 'grey: no air resistance');
+    // free-body diagram
+    const cx = 140; const cy = 130; const sc = 90 / Math.max(W, 1);
+    el('circle', { cx, cy, r: 20, class: 'pd-ball' }, g2);
+    arrow(svg, g2, cx, cy + 20, cx, cy + 20 + W * sc, 'b', { class: 'pd-line pd-b pd-thick' });
+    if (D0 * sc > 3) arrow(svg, g2, cx, cy - 20, cx, cy - 20 - D0 * sc, 'a', { class: 'pd-line pd-a pd-thick' });
+    el('text', { x: cx + 14, y: cy + 30 + W * sc / 2, class: 'pd-label pd-fill-b' }, g2, `weight ${fmt(W, 1)} N`);
+    el('text', { x: cx + 14, y: cy - 24 - D0 * sc / 2, class: 'pd-label pd-fill-a' }, g2, `drag ${fmt(D0, 1)} N`);
+    out([['velocity', `${fmt(v0, 1)} m s⁻¹`, 'c'], ['resultant force', `${fmt(W - D0, 1)} N`], ['acceleration', `${fmt(a0, 2)} m s⁻²`, 'b'], ['terminal velocity √(mg/k)', `${fmt(vt, 1)} m s⁻¹`, 'a']]);
+  }
+  note(wrap, 'Drag grows with speed, so the resultant force and the acceleration (the gradient of the v–t graph) fall until drag equals weight. Then the acceleration is zero and the object falls at terminal velocity. A heavier object needs more drag, so its terminal velocity is higher.');
+  draw();
+};
+
+// 3.3 One-dimensional collision of two trolleys.
+D.collision = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 200);
+  const c = controls(wrap);
+  const m1 = slider(c, { label: 'Mass of A', min: 0.5, max: 5, step: 0.5, value: num(wrap, 'm1', 2), unit: 'kg' }, reset);
+  const m2 = slider(c, { label: 'Mass of B', min: 0.5, max: 5, step: 0.5, value: num(wrap, 'm2', 1), unit: 'kg' }, reset);
+  const u1 = slider(c, { label: 'Velocity of A', min: -4, max: 4, step: 0.5, value: num(wrap, 'u1', 3), unit: 'm s⁻¹' }, reset);
+  const u2 = slider(c, { label: 'Velocity of B', min: -4, max: 4, step: 0.5, value: num(wrap, 'u2', -1), unit: 'm s⁻¹' }, reset);
+  const e = slider(c, { label: 'Bounciness (0 = stick, 1 = elastic)', min: 0, max: 1, step: 0.1, value: num(wrap, 'e', 1) }, reset);
+  const play = button(c, '▶ Collide', () => (running ? stop() : start()), 'pd-primary');
+  const out = readout(wrap);
+  const scene = el('g', {}, svg); const live = el('g', {}, svg);
+  el('line', { x1: 0, y1: 150, x2: W, y2: 150, class: 'pd-ground' }, scene);
+  let x1; let x2; let v1; let v2; let hit; let running = false; let raf = 0; let last = 0; let t = 0;
+  const px = 40; // pixels per metre
+  const size = (m) => 26 + m * 8;
+  function after() {
+    const M1 = m1.value; const M2 = m2.value; const a = u1.value; const b = u2.value; const E = e.value;
+    const v1f = (M1 * a + M2 * b - M2 * E * (a - b)) / (M1 + M2);
+    const v2f = (M1 * a + M2 * b + M1 * E * (a - b)) / (M1 + M2);
+    return { v1f, v2f };
+  }
+  function reset() { stop(); t = 0; x1 = 4; x2 = 12; v1 = u1.value; v2 = u2.value; hit = false; frame(); summary(); }
+  function summary() {
+    const M1 = m1.value; const M2 = m2.value; const { v1f, v2f } = after();
+    const p0 = M1 * u1.value + M2 * u2.value; const pf = M1 * v1f + M2 * v2f;
+    const k0 = 0.5 * M1 * u1.value ** 2 + 0.5 * M2 * u2.value ** 2; const kf = 0.5 * M1 * v1f ** 2 + 0.5 * M2 * v2f ** 2;
+    const approaching = u1.value > u2.value;
+    out(approaching ? [
+      ['after: A', `${fmt(v1f, 2)} m s⁻¹`, 'a'], ['B', `${fmt(v2f, 2)} m s⁻¹`, 'b'],
+      ['total momentum before → after', `${fmt(p0, 2)} → ${fmt(pf, 2)} kg m s⁻¹`, 'c'],
+      ['total KE before → after', `${fmt(k0, 2)} → ${fmt(kf, 2)} J`],
+      ['speed of approach → separation', `${fmt(u1.value - u2.value, 2)} → ${fmt(v2f - v1f, 2)} m s⁻¹`],
+    ] : [['', 'A must move faster to the right than B for them to collide']]);
+  }
+  function frame() {
+    clear(live);
+    const s1 = size(m1.value); const s2 = size(m2.value);
+    const X1 = x1 * px; const X2 = x2 * px;
+    el('rect', { x: X1 - s1, y: 150 - s1 * 0.7, width: s1, height: s1 * 0.7, rx: 5, class: 'pd-body2', style: 'stroke:var(--pa);fill:color-mix(in srgb,var(--pa) 30%,transparent)' }, live);
+    el('rect', { x: X2, y: 150 - s2 * 0.7, width: s2, height: s2 * 0.7, rx: 5, class: 'pd-body2' }, live);
+    el('text', { x: X1 - s1 / 2, y: 150 - s1 * 0.35 + 5, class: 'pd-label', 'text-anchor': 'middle' }, live, 'A');
+    el('text', { x: X2 + s2 / 2, y: 150 - s2 * 0.35 + 5, class: 'pd-label', 'text-anchor': 'middle' }, live, 'B');
+    const ak = 22;
+    if (Math.abs(v1) > 0.01) arrow(svg, live, X1 - s1 / 2, 40, X1 - s1 / 2 + v1 * ak, 40, 'a', { class: 'pd-line pd-a pd-thick' });
+    if (Math.abs(v2) > 0.01) arrow(svg, live, X2 + s2 / 2, 62, X2 + s2 / 2 + v2 * ak, 62, 'b', { class: 'pd-line pd-b pd-thick' });
+    el('text', { x: 10, y: 190, class: 'pd-tick' }, live, `momentum: A ${fmt(m1.value * v1, 2)}  B ${fmt(m2.value * v2, 2)}  total ${fmt(m1.value * v1 + m2.value * v2, 2)} kg m s⁻¹`);
+  }
+  function start() {
+    if (u1.value <= u2.value) return;
+    if (t > 0) reset();
+    running = true; play.textContent = '⏸ Pause'; last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(0.04, (now - last) / 1000); last = now; t += dt;
+      x1 += v1 * dt; x2 += v2 * dt;
+      if (!hit && x1 >= x2) { const { v1f, v2f } = after(); v1 = v1f; v2 = v2f; hit = true; x1 = x2; }
+      if (hit && e.value === 0) x1 = x2;
+      frame();
+      const offscreen = (x2 * px > W + 80 || x2 * px < -80) && (x1 * px > W + 80 || x1 * px < -80);
+      if (running && !offscreen && t < 8 && wrap.isConnected) raf = requestAnimationFrame(step); else stop();
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function stop() { running = false; cancelAnimationFrame(raf); play.textContent = '▶ Collide'; }
+  note(wrap, 'Total momentum is the same before and after every collision. Kinetic energy is only conserved when the collision is perfectly elastic (bounciness 1): then the relative speed of approach equals the relative speed of separation.');
+  reset();
+};
+
+
+// 4.1/4.2 Principle of moments: a beam balanced on a central pivot.
+D.moments = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 250);
+  const c = controls(wrap);
+  const m1 = slider(c, { label: 'Left load', min: 1, max: 10, step: 1, value: num(wrap, 'w1', 4), unit: 'N' }, draw);
+  const d1 = slider(c, { label: 'Left distance', min: 0.1, max: 1, step: 0.05, value: num(wrap, 'd1', 0.6), unit: 'm' }, draw);
+  const m2 = slider(c, { label: 'Right load', min: 1, max: 10, step: 1, value: num(wrap, 'w2', 6), unit: 'N' }, draw);
+  const d2 = slider(c, { label: 'Right distance', min: 0.1, max: 1, step: 0.05, value: num(wrap, 'd2', 0.3), unit: 'm' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const cx = W / 2; const py = 150; const L = 300; // px per metre
+  function draw() {
+    clear(layer);
+    const acw = m1.value * d1.value; const cw = m2.value * d2.value; const net = cw - acw;
+    const ang = clamp(net * 4, -12, 12);
+    el('polygon', { points: `${cx},${py} ${cx - 22},${py + 46} ${cx + 22},${py + 46}`, class: 'pd-body' }, layer);
+    el('line', { x1: 40, y1: py + 46, x2: W - 40, y2: py + 46, class: 'pd-ground' }, layer);
+    const g = el('g', { transform: `rotate(${fmt(ang, 2).replace(/,/g, '')} ${cx} ${py})`, style: 'transition:transform .4s' }, layer);
+    el('rect', { x: cx - L * 1.05, y: py - 8, width: L * 2.1, height: 8, rx: 3, class: 'pd-body2' }, g);
+    for (let m = -1; m <= 1.001; m += 0.1) el('line', { x1: cx + m * L, y1: py - 8, x2: cx + m * L, y2: py - (Math.abs(Math.round(m * 10)) % 5 === 0 ? 16 : 12), class: 'pd-scale' }, g);
+    const load = (x, w, cls) => {
+      const hgt = 14 + w * 3;
+      el('rect', { x: x - 13, y: py - 8 - hgt, width: 26, height: hgt, rx: 3, class: 'pd-body', style: `stroke:var(--p${cls})` }, g);
+      arrow(svg, g, x, py, x, py + 18 + w * 6, cls, { class: `pd-line pd-${cls} pd-thick` });
+      el('text', { x, y: py - 14 - hgt, class: `pd-label pd-fill-${cls}`, 'text-anchor': 'middle' }, g, `${w} N`);
+    };
+    load(cx - d1.value * L, m1.value, 'a'); load(cx + d2.value * L, m2.value, 'b');
+    el('circle', { cx, cy: py, r: 4, class: 'pd-fill-ink' }, layer);
+    const verdict = Math.abs(net) < 1e-9 ? 'balanced: moments are equal' : net > 0 ? 'turns clockwise' : 'turns anticlockwise';
+    el('text', { x: cx, y: 30, class: `pd-big ${Math.abs(net) < 1e-9 ? 'pd-fill-good' : 'pd-fill-c'}`, 'text-anchor': 'middle' }, layer, verdict);
+    out([['anticlockwise moment', `${m1.value} × ${fmt(d1.value, 2)} = ${fmt(acw, 2)} N m`, 'a'], ['clockwise moment', `${m2.value} × ${fmt(d2.value, 2)} = ${fmt(cw, 2)} N m`, 'b'], ['resultant moment', `${fmt(Math.abs(net), 2)} N m`, 'c']]);
+  }
+  note(wrap, 'Moment = force × perpendicular distance from the pivot. The beam balances when the sum of clockwise moments equals the sum of anticlockwise moments. Try 4 N at 0.6 m against 6 N at 0.4 m.');
+  draw();
+};
+
+// 4.3 Pressure in a liquid and upthrust on a submerged block.
+D.upthrust = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 290);
+  const c = controls(wrap);
+  const dS = slider(c, { label: 'Depth of top face', min: 0.1, max: 1.2, step: 0.05, value: num(wrap, 'depth', 0.4), unit: 'm' }, draw);
+  const rS = slider(c, { label: 'Liquid density', min: 700, max: 1400, step: 50, value: num(wrap, 'rho', 1000), unit: 'kg m⁻³' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const top = 40; const k = 170; const hB = 0.4; const wB = 0.5; const A = wB * wB; const g = 9.81; const x0 = 120;
+  function draw() {
+    clear(layer);
+    const rho = rS.value; const d = dS.value;
+    el('rect', { x: 60, y: top, width: 330, height: 1.75 * k, class: 'pd-area', style: `opacity:${0.35 + (rho - 700) / 1600}` }, layer);
+    el('line', { x1: 60, y1: top, x2: 390, y2: top, class: 'pd-line pd-a' }, layer);
+    el('text', { x: 66, y: top - 8, class: 'pd-tick' }, layer, 'surface');
+    const yT = top + d * k; const yB = yT + hB * k; const X = x0 + 40;
+    el('rect', { x: X, y: yT, width: wB * k * 1.2, height: hB * k, rx: 4, class: 'pd-body' }, layer);
+    const pT = rho * g * d; const pB = rho * g * (d + hB);
+    const sc = 0.004;
+    for (let i = 0; i < 4; i++) {
+      const x = X + 15 + i * (wB * k * 1.2 - 30) / 3;
+      arrow(svg, layer, x, yT - pT * sc - 4, x, yT - 2, 'c', { class: 'pd-line pd-c' });
+      arrow(svg, layer, x, yB + pB * sc + 4, x, yB + 2, 'b', { class: 'pd-line pd-b' });
+    }
+    el('line', { x1: 420, y1: top, x2: 420, y2: yT, class: 'pd-line pd-muted', 'stroke-dasharray': '4 4' }, layer);
+    el('text', { x: 428, y: (top + yT) / 2 + 4, class: 'pd-tick' }, layer, `h = ${fmt(d, 2)} m`);
+    el('text', { x: 480, y: 200, class: 'pd-label pd-fill-c' }, layer, `pressure on top = ρgh = ${fmt(pT, 0)} Pa`);
+    el('text', { x: 480, y: 226, class: 'pd-label pd-fill-b' }, layer, `pressure on bottom = ${fmt(pB, 0)} Pa`);
+    el('text', { x: 480, y: 140, class: 'pd-tick' }, layer, `block: ${wB} m × ${wB} m face, ${hB} m tall`);
+    el('text', { x: 480, y: 162, class: 'pd-tick' }, layer, `volume V = ${fmt(A * hB, 3)} m³`);
+    out([['force up − force down', `(${fmt(pB, 0)} − ${fmt(pT, 0)}) × ${A} = ${fmt((pB - pT) * A, 0)} N`, 'b'], ['ρgV', `${rho} × 9.81 × ${fmt(A * hB, 3)} = ${fmt(rho * g * A * hB, 0)} N`, 'a']]);
+  }
+  note(wrap, 'Pressure grows with depth, so the liquid pushes up on the bottom face harder than it pushes down on the top. The difference is the upthrust, ρgV. Notice that it does not change as the block goes deeper.');
+  draw();
+};
+
 // ---------- Public ------------------------------------------------------------
 export const DIAGRAMS = Object.keys(D);
 // Names shown in the composer's "Interactive diagram" list.
@@ -497,6 +674,10 @@ export const DIAGRAM_LABELS = {
   'motion-graphs': 's–t and v–t graphs (gradient and area)',
   projectile: 'Projectile motion',
   'free-fall': 'Measuring g (h against t²)',
+  'terminal-velocity': 'Falling with air resistance (terminal velocity)',
+  collision: 'Collisions and conservation of momentum',
+  moments: 'Balancing a beam (principle of moments)',
+  upthrust: 'Pressure with depth and upthrust',
 };
 
 export function renderDiagrams(root) {
