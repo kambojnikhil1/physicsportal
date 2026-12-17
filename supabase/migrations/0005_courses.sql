@@ -5,7 +5,7 @@
 --   poll_votes      : answers to polls placed on pages
 --   portal_settings : universal content style (headings, fonts, ...)
 --   storage bucket  : course-media (images, GIFs, files used on pages)
--- Run once in the Supabase SQL Editor after 0001-0003. Safe to re-run.
+-- Run once in the Supabase SQL Editor after 0001-0004. Safe to re-run.
 -- =====================================================================
 
 create table if not exists public.courses (

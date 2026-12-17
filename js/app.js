@@ -2,6 +2,7 @@ import { sb, configured, q } from './supa.js';
 import { h, clear, errorToast } from './ui.js';
 import { PORTAL_NAME } from './config.js';
 import { renderLogin, renderNotConfigured } from './views/login.js';
+import { renderLanding } from './views/home.js';
 import * as theme from './theme.js';
 import { loadStyle } from './course/style.js';
 
@@ -34,6 +35,8 @@ const routes = [
   { path: '/staff/course-style', view: () => import('./views/staff/course-style.js'), roles: ['admin'] },
   { path: '/staff/learn/:id', view: () => import('./views/learn/course.js'), roles: STAFF },
   { path: '/staff/learn/page/:id', view: () => import('./views/learn/page.js'), roles: STAFF },
+  { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
+  { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
   { path: '/me', view: () => import('./views/student/home.js'), roles: ['student'] },
   { path: '/me/take/:id', view: () => import('./views/student/take-test.js'), roles: ['student'] },
@@ -51,15 +54,17 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/results', 'Results'], ['#/staff/requests', 'Requests'], ['#/staff/import', 'Import'],
+    ['#/staff/results', 'Results'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
-    ['#/staff/requests', 'Requests'],
+    ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
   ],
   student: [
     ['#/me', 'Home'], ['#/me/courses', 'Courses'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
+    ['#/welcome', 'About & help'],
   ],
 };
 
@@ -116,8 +121,16 @@ function highlightNav(path) {
 }
 
 let renderToken = 0;
+// Logged out: the site root shows the public homepage. Any portal link
+// (#/login, or a bookmarked #/me/...) shows the login card instead.
+function showPublic(message) {
+  const hash = location.hash;
+  if (message || (hash.startsWith('#/') && hash !== '#/')) renderLogin(app, message);
+  else renderLanding(app);
+}
+
 async function router() {
-  if (!session.profile) return;
+  if (!session.profile) { if (!session.user && configured) showPublic(); return; }
   const path = (location.hash.slice(1) || '').split('?')[0] || home().slice(1);
   const m = match(path);
   if (!m || !m.route.roles.includes(session.profile.role)) { location.replace(home()); return; }
@@ -160,7 +173,7 @@ async function onSession(s) {
   if (!s?.user) {
     session.user = null; session.profile = null;
     theme.setUser(null);
-    renderLogin(app);
+    showPublic();
     return;
   }
   if (session.user?.id === s.user.id && session.profile) return;
@@ -174,6 +187,7 @@ async function onSession(s) {
     shell();
     router();
   } catch (e) {
+    history.replaceState(null, '', '#/login');
     await sb.auth.signOut();
     session.user = null; session.profile = null;
     renderLogin(app, e.message);
@@ -184,8 +198,8 @@ export async function logout() {
   await sb.auth.signOut();
   session.user = null; session.profile = null;
   theme.setUser(null);
-  location.hash = '';
-  renderLogin(app);
+  history.replaceState(null, '', location.pathname + location.search);
+  renderLanding(app);
 }
 
 async function start() {
