@@ -4,6 +4,8 @@ import {
   badge, randomPassword, parseCSV, toCSV, downloadText, debounce, levelLabel, add } from '../../ui.js';
 import { USERNAME_EMAIL_DOMAIN } from '../../config.js';
 
+const ACCOUNT_TOOL_ERROR = 'The account tool on Supabase did not answer as expected. In Supabase > Edge Functions, check that "admin-users" holds the code from supabase/functions/admin-users/index.ts, then try again.';
+
 const ROLE_OPTS = [{ value: 'student', label: 'Student' }, { value: 'teacher', label: 'Teacher' }, { value: 'admin', label: 'Admin' }];
 
 export default async function users(root, { session }) {
@@ -63,7 +65,7 @@ export default async function users(root, { session }) {
   const picked = (box) => [...box.querySelectorAll('input:checked')].map((i) => i.value);
 
   function addUser() {
-    const pw = randomPassword();
+    const pw = randomPassword(6);
     const bp = batchPicker();
     const result = h('div');
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
@@ -71,6 +73,7 @@ export default async function users(root, { session }) {
       const d = formData(form);
       try {
         const res = await adminUsers({ action: 'create', user: { ...d, batch_ids: picked(bp) } });
+        if (!res?.user) throw new Error(ACCOUNT_TOOL_ERROR);
         toast(`Account created for ${res.user.full_name}`);
         clear(result).append(credentialsNote([{ ...res.user, password: d.password }]));
         form.querySelector('button[type=submit]').disabled = true;
@@ -84,7 +87,7 @@ export default async function users(root, { session }) {
     h('div', { class: 'grid-2' },
       field('Username', h('input', { name: 'username', placeholder: 'e.g. aarav.s', autocapitalize: 'none' }), 'For students without email'),
       field('or Email', h('input', { name: 'email', type: 'email', placeholder: 'name@example.com' }))),
-    field('Starting password', h('input', { name: 'password', value: pw, required: true, minlength: 8 }), 'Share it with them. They can change it after logging in.'),
+    field('Starting password', h('input', { name: 'password', value: pw, required: true, minlength: 6 }), 'Share it with them. They can change it after logging in.'),
     field('Classes', bp),
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Create account')),
     result);
@@ -117,7 +120,7 @@ export default async function users(root, { session }) {
           full_name: col(r, 'full_name') || col(r, 'name'),
           username: col(r, 'username'), email: col(r, 'email'),
           role: col(r, 'role') || 'student', student_code: col(r, 'student_code') || col(r, 'code'),
-          password: col(r, 'password') || randomPassword(),
+          password: col(r, 'password') || randomPassword(6),
           batch_ids: b ? [b.id] : [],
           _class: cls, _classFound: !cls || !!b,
         };
@@ -127,6 +130,7 @@ export default async function users(root, { session }) {
       go.disabled = true; go.textContent = `Creating ${users.length}…`;
       try {
         const { results } = await adminUsers({ action: 'bulk_create', users: users.map(({ _class, _classFound, ...u }) => u) });
+        if (!Array.isArray(results)) throw new Error(ACCOUNT_TOOL_ERROR);
         const withPw = results.map((r, i) => ({ ...r, password: users[i].password }));
         const failed = withPw.filter((r) => !r.ok);
         clear(out).append(
@@ -200,8 +204,8 @@ export default async function users(root, { session }) {
   }
 
   function resetPw(p) {
-    const pw = randomPassword();
-    const input = h('input', { value: pw, minlength: 8, required: true });
+    const pw = randomPassword(6);
+    const input = h('input', { value: pw, minlength: 6, required: true });
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();
       try {

@@ -33,6 +33,10 @@ export async function adminUsers(body) {
     throw new Error(msg);
   }
   if (data?.error) throw new Error(data.error);
+  // Anything else (e.g. Supabase's sample "Hello" function) means the wrong code is deployed.
+  if (!data || !(data.user || data.results || data.ok)) {
+    throw new Error('The account tool on Supabase did not answer as expected. In Supabase > Edge Functions, check that "admin-users" holds the code from supabase/functions/admin-users/index.ts.');
+  }
   return data;
 }
 
