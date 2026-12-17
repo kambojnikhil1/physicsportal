@@ -10,7 +10,7 @@ import { planCourse, cleanCanvasHtml, fileKey } from '../../course/canvas.js';
 import { optimizeImage } from '../../course/images.js';
 import { KINDS } from '../../course/data.js';
 
-const FFLATE = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm';
+const FFLATE = new URL('../../../vendor/fflate-0.8.2.js', import.meta.url).href;
 const MB = (n) => `${(n / 1048576).toFixed(1)} MB`;
 const slug = (s) => String(s || 'file').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'file';
 
