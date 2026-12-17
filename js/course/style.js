@@ -43,7 +43,11 @@ export const DEFAULT_STYLE = {
   tableStyle: 'striped',    // striped | lined | boxed
 };
 
-const WIDTHS = { narrow: '720px', medium: '860px', wide: '1080px' };
+// Text column (in rem, so it grows with the reader's text size; 1rem = 15px at the default size).
+// Diagrams, simulators, banners and side-by-side blocks may go WIDE_EXTRA wider when the screen has room.
+const WIDTHS = { narrow: '48rem', medium: '57rem', wide: '72rem' };
+const WIDE_EXTRA = '14rem';
+// --pp-zoom (set by the portal on very large screens) scales text and widths together.
 
 let current = { ...DEFAULT_STYLE };
 export const getStyle = () => current;
@@ -76,6 +80,12 @@ export function contentCss(input = current, scope = '.pp-content') {
   const s = { ...DEFAULT_STYLE, ...(input || {}) };
   const S = scope;
   const r = Number(s.imageRadius) || 0;
+  const measure = `calc(${WIDTHS[s.width] || WIDTHS.medium} * var(--pp-zoom, 1))`;
+  const wide = `calc((${WIDTHS[s.width] || WIDTHS.medium} + ${WIDE_EXTRA}) * var(--pp-zoom, 1))`;
+  // Wide blocks break out of the text column, up to the width of their container
+  // (.page-body in the portal; the frame itself in a sandboxed page).
+  const wideIn = scope === 'body' ? 'html' : '.page-body';
+  const wideSel = ['.pp-dia', 'figure.pp-diagram', '.pp-cols', '.pp-cards', '.pp-gallery', '.pp-embed'];
   const h2Deco = {
     none: '',
     bar: `padding-left:.7em;border-left:4px solid var(--accent);`,
@@ -99,7 +109,9 @@ export function contentCss(input = current, scope = '.pp-content') {
   }[s.tableStyle] || '';
 
   return `
-${S}{font-family:${fam(s.bodyFont)};font-size:${Number(s.baseSize) || 17}px;line-height:${Number(s.lineHeight) || 1.7};color:var(--ink);max-width:${WIDTHS[s.width] || WIDTHS.medium};margin:0 auto;overflow-wrap:break-word}
+${S}{--pp-measure:${measure};--pp-wide:${wide};font-family:${fam(s.bodyFont)};font-size:calc(${(Number(s.baseSize) || 17) / 15} * 1rem * var(--pp-zoom, 1));line-height:${Number(s.lineHeight) || 1.7};color:var(--ink);max-width:var(--pp-measure);margin:0 auto;overflow-wrap:break-word}
+${scope === 'body' ? '' : `body{--pp-wide:${wide}}`}
+${wideSel.map((x) => `${wideIn} ${S} > ${x}`).join(',')}{margin-left:calc(50% - min(var(--pp-wide), 100cqw) / 2);margin-right:calc(50% - min(var(--pp-wide), 100cqw) / 2)}
 ${S}::after{content:"";display:block;clear:both}
 ${S}{--pa:var(--accent);--pb:var(--accent-2);--pc:#f59e0b}
 ${S} .pp-callout,${S} .pp-formula,${S} .pp-example,${S} .pp-quiz,${S} .pp-poll,${S} details.pp-reveal,${S} table,${S} .pp-cards,${S} .pp-cols,${S} blockquote,${S} pre{display:flow-root}
@@ -224,7 +236,7 @@ ${S} ol.pp-steps > li{counter-increment:st;position:relative;padding-left:2.6em;
 ${S} ol.pp-steps > li::before{content:counter(st);position:absolute;left:0;top:-.05em;width:1.8em;height:1.8em;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.9em;background:var(--accent);color:var(--accent-ink,#04111f)}
 ${S} .pp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4em;margin:1em 0}
 ${S} .pp-cols > div > :last-child{margin-bottom:0}
-@media (max-width:640px){${S} .pp-cols{grid-template-columns:1fr} ${S} .pp-img-left,${S} .pp-img-right{float:none;max-width:100%;width:100% !important;margin:1em 0}}
+@media (max-width:640px){${S} table{font-size:.88em;hyphens:auto} ${S} td,${S} th{padding:.45em .5em} ${S} > table{display:block;overflow-x:auto;width:100%} ${S} .pp-cols{grid-template-columns:1fr} ${S} .pp-img-left,${S} .pp-img-right{float:none;max-width:100%;width:100% !important;margin:1em 0}}
 ${S} details.pp-reveal{margin:1em 0;border:1px solid var(--line);border-radius:12px;background:var(--raised,rgba(255,255,255,.04));overflow:hidden}
 ${S} details.pp-reveal > summary{cursor:pointer;padding:.7em 1em;font-weight:700;color:var(--accent);list-style:none}
 ${S} details.pp-reveal > summary::before{content:"👀 ";}
@@ -306,9 +318,9 @@ ${S} .pp-badge{display:inline-block;font-size:.75em;font-weight:800;letter-spaci
 }
 
 // Theme variables to copy into a sandboxed page frame so it matches the portal.
-export const THEME_VARS = ['--bg', '--panel', '--panel-solid', '--raised', '--ink', '--muted', '--line', '--accent', '--accent-2', '--accent-ink', '--accent-soft', '--good', '--bad', '--warn', '--info'];
+export const THEME_VARS = ['--fs', '--pp-zoom', '--bg', '--panel', '--panel-solid', '--raised', '--ink', '--muted', '--line', '--accent', '--accent-2', '--accent-ink', '--accent-soft', '--good', '--bad', '--warn', '--info'];
 export function themeVarsCss() {
-  const cs = getComputedStyle(document.documentElement);
+  const cs = getComputedStyle(document.body || document.documentElement);  // body: reading-mode zoom lives there
   const vars = THEME_VARS.map((v) => `${v}:${cs.getPropertyValue(v).trim()}`).join(';');
   return `:root{${vars};color-scheme:${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}}`;
 }
