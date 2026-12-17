@@ -95,7 +95,18 @@
 
 /* ---------- Page reader ---------- */
 .reading-bar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 30; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 10px var(--accent); }
-.learn { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 1.6rem; align-items: start; }
+/* Course text grows a little on big monitors (read by js/course/style.js). */
+:root { --pp-zoom: 1; }
+@media (min-width: 1800px) { :root { --pp-zoom: 1.08; } }
+@media (min-width: 2400px) { :root { --pp-zoom: 1.24; } }
+/* Reading mode (menu and outline hidden, or full screen): bigger text that uses the freed space. */
+@media (min-width: 1280px) { body.learn-focus, body.learn-hide-nav.learn-hide-outline { --pp-zoom: 1.14; } }
+@media (min-width: 1800px) { body.learn-focus, body.learn-hide-nav.learn-hide-outline { --pp-zoom: 1.2; } }
+@media (min-width: 2400px) { body.learn-focus, body.learn-hide-nav.learn-hide-outline { --pp-zoom: 1.32; } }
+.learn { --outline-w: clamp(230px, 17vw, 290px); --page-pad: clamp(1rem, 2.2vw, 2.1rem); --learn-max: calc(var(--pp-wide, 1065px) + 2 * var(--page-pad) + 2px);
+  display: grid; grid-template-columns: var(--outline-w) minmax(0, var(--learn-max)); justify-content: center; gap: clamp(1rem, 1.5vw, 1.6rem); align-items: start; }
+/* The reading column: page text plus room for wide diagrams; outline and column sit together in the middle of big screens. */
+.learn-main { width: 100%; max-width: var(--learn-max); margin-inline: auto; min-width: 0; }
 .learn-side { position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow: auto; }
 .outline-toggle > summary { display: none; }
 .outline { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9rem; backdrop-filter: var(--blur); }
@@ -116,7 +127,7 @@
 .kind-chip.simulation { background: var(--good-soft); color: var(--good); }
 .kind-chip.video { background: var(--bad-soft); color: var(--bad); }
 .kind-chip.practice, .kind-chip.quiz { background: var(--warn-soft); color: var(--warn); }
-.page-body { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: clamp(1.1rem, 3vw, 2.2rem); box-shadow: var(--shadow); backdrop-filter: var(--blur); }
+.page-body { container-type: inline-size; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: var(--page-pad, 1.5rem); box-shadow: var(--shadow); backdrop-filter: var(--blur); }
 .pp-frame-wrap { width: 100%; }
 .pp-frame { display: block; width: 100%; border: 0; background: transparent; }
 .page-done { display: flex; justify-content: center; margin: 1.6rem 0 1rem; }
@@ -131,11 +142,18 @@
 .pp-player.sim { aspect-ratio: 4 / 3; width: min(1200px, 100%); }
 .pp-player iframe { width: 100%; height: 100%; border: 0; }
 .pp-player-x { position: absolute; top: .5rem; right: .5rem; z-index: 1; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .6); color: #fff; font-size: 1.1rem; cursor: pointer; }
-@media (max-width: 900px) {
-  .learn { grid-template-columns: 1fr; }
+@media (max-width: 1199px) {
+  .learn, body.learn-hide-outline .learn, body.learn-focus .learn { grid-template-columns: minmax(0, var(--learn-max)); }
   .learn-side { position: static; max-height: none; }
   .outline-toggle > summary { display: block; cursor: pointer; font-weight: 700; padding: .6rem .9rem; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); margin-bottom: .5rem; }
+}
+@media (max-width: 900px) {
   .pnav-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .learn { --page-pad: .85rem; }
+  .page-body { border-radius: 16px; }
+  .page-title h1 { font-size: 1.7rem; }
   .module-prog { width: 90px; }
 }
 
@@ -309,14 +327,13 @@ a.tb { color: var(--ink); }
 .ltool:hover { color: var(--accent); border-color: var(--accent); }
 .ltool-icon { font-size: .95rem; line-height: 1; }
 body.learn-hide-nav .nav { display: none; }
-body.learn-hide-outline .learn { grid-template-columns: minmax(0, 1fr); }
+body.learn-hide-outline .learn { grid-template-columns: minmax(0, var(--learn-max)); }
 body.learn-hide-outline .learn-side { display: none; }
-body.learn-focus .learn-main { max-width: 1100px; margin: 0 auto; width: 100%; }
 .focus-exit { display: none; }
 body.learn-focus .topbar, body.learn-focus .nav, body.learn-focus .learn-side, body.learn-focus .ticker-slot, body.learn-focus .preview-banner, body.learn-focus .ltool:not(:last-child) { display: none !important; }
-body.learn-focus .learn { grid-template-columns: minmax(0, 1fr); }
+body.learn-focus .learn { grid-template-columns: minmax(0, var(--learn-max)); }
 body.learn-focus .main { padding-top: 1rem; }
-body.learn-focus .view { max-width: 1100px; }
+body.learn-focus .main { padding-inline: clamp(.75rem, 2vw, 2rem); }
 body.learn-focus .focus-exit { display: inline-flex; position: fixed; top: .7rem; right: .9rem; z-index: 40; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel-solid) 85%, transparent); backdrop-filter: blur(6px); color: var(--ink); font: inherit; font-size: .85rem; font-weight: 600; padding: .4rem .9rem; border-radius: 99px; cursor: pointer; box-shadow: var(--shadow); }
 body.learn-focus .focus-exit:hover { border-color: var(--accent); color: var(--accent); }
 body.learn-focus .learn-top .ltool:last-child { display: none; }
