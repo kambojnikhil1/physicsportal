@@ -55,7 +55,12 @@ export default async function importer(root) {
     return out;
   }
 
-  const levelDefault = select([{ value: '', label: 'Leave empty (set later by chapter)' }, ...levelOptions().slice(1)], '');
+  // IGCSE 1 (Sec 3) teaches blocks 1-3; IGCSE 2 (Sec 4) teaches blocks 4-6 and revises 1-3.
+  const levelDefault = select([
+    { value: 'auto', label: 'Automatic: IGCSE blocks 1–3 → IGCSE 1, blocks 4–6 → IGCSE 2' },
+    { value: '', label: 'Leave empty (set later by chapter)' }, ...levelOptions().slice(1)], 'auto');
+  const blockNo = (b) => Number((String(b || '').match(/^Block (\d+)/) || [])[1]) || null;
+  const autoLevel = (block) => { const n = blockNo(block); return n ? (n <= 3 ? 'igcse1' : 'igcse2') : null; };
   const overwrite = h('input', { type: 'checkbox' });
   const skipImages = h('input', { type: 'checkbox' });
   const btn = h('button', { class: 'btn', onclick: run }, 'Start import');
@@ -67,10 +72,14 @@ export default async function importer(root) {
     try {
       // 1. Chapters
       if (bank.chapters.length) {
-        const rows = bank.chapters.map((c, i) => ({
-          code: c.chapter_code || c.code, name: c.chapter || c.name, block: c.block || null,
-          course: (c.classes || [])[0] || 'IGCSE', sort_order: c.order ?? i,
-        }));
+        const rows = bank.chapters.map((c, i) => {
+          const n = blockNo(c.block);
+          return {
+            code: c.chapter_code || c.code, name: c.chapter || c.name, block: c.block || null,
+            course: (c.classes || [])[0] || 'IGCSE', sort_order: c.order ?? i,
+            levels: levelDefault.value === 'auto' && n ? (n <= 3 ? ['igcse1', 'igcse2'] : ['igcse2']) : [],
+          };
+        });
         await q(sb.from('chapters').upsert(rows, { onConflict: 'code' }));
         say(`✓ ${rows.length} chapters`);
       }
@@ -117,7 +126,8 @@ export default async function importer(root) {
       }
 
       // 4. Questions
-      const defLevel = levelDefault.value || null;
+      const defLevel = levelDefault.value === 'auto' ? null : (levelDefault.value || null);
+      const chapterBlock = new Map(bank.chapters.map((c) => [c.chapter_code || c.code, c.block]));
       const rows = bank.questions.map((x) => ({
         source_ref: x.id,
         paper_id: paperId.get(x.paper) || null,
@@ -132,7 +142,7 @@ export default async function importer(root) {
         chapter_code: x.chapter_code || null,
         topic: x.topic || null,
         difficulty: DIFF[x.difficulty] || DIFF[x.difficulty_original] || null,
-        level: LEVEL_MAP[x.level_detail] || defLevel,
+        level: LEVEL_MAP[x.level_detail] || (levelDefault.value === 'auto' ? autoLevel(x.block || chapterBlock.get(x.chapter_code)) : defLevel),
         images: (x.images || []).map((img) => {
           const f = pickImage(img);
           return { path: uploaded.get(f) || `bank/${f}`, placeholder: img.placeholder || '{{figure}}', width: img.width || null, height: img.height || null };
@@ -161,7 +171,7 @@ export default async function importer(root) {
       field('Question file (question-bank.normalized.json)', jsonInput), summary,
       field('Images folder (the “images” folder next to it)', folderInput), imgStatus),
     card('2. Options',
-      field('Class level for imported questions', levelDefault, 'The old bank does not say Sec 3 vs Sec 4. You can set it later with “Set level by chapter” in the Question bank.'),
+      field('Class level for imported questions', levelDefault, 'Automatic uses your split: Sec 3 learns blocks 1–3, Sec 4 learns blocks 4–6 and revises 1–3. You can change it later with “Set level by chapter” in the Question bank.'),
       h('label', { class: 'check' }, overwrite, 'Overwrite questions that were already imported (replaces any edits you made to them)'),
       h('label', { class: 'check' }, skipImages, 'Skip figure upload (figures already uploaded before)')),
     card('3. Import', h('div', { class: 'actions' }, btn), log));

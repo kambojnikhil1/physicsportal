@@ -31,9 +31,17 @@ export function questionBrowser(look, opts = {}) {
     if (f.chapter) qry = qry.eq('chapter_code', f.chapter);
     if (f.type) qry = qry.eq('type', f.type);
     if (f.difficulty) qry = qry.eq('difficulty', Number(f.difficulty));
-    if (f.level === 'none') qry = qry.is('level', null); else if (f.level) qry = qry.eq('level', f.level);
+    if (f.level === 'none') qry = qry.is('level', null);
+    else if (f.level) {
+      // A class also sees chapters it revises (e.g. IGCSE 2 revises blocks 1-3).
+      const codes = look.chapters.filter((c) => (c.levels || []).includes(f.level)).map((c) => `"${c.code}"`);
+      qry = codes.length ? qry.or(`level.eq.${f.level},chapter_code.in.(${codes.join(',')})`) : qry.eq('level', f.level);
+    }
     if (f.active) qry = qry.eq('is_active', f.active === 'true');
-    if (f.text) qry = qry.or(`stem.ilike.%${f.text.replace(/[%,()]/g, ' ')}%,source_ref.ilike.%${f.text.replace(/[%,()]/g, ' ')}%`);
+    if (f.text) {
+      const t = `%${f.text.replace(/[%,()]/g, ' ')}%`;
+      qry = /^\d{4}\//.test(f.text) ? qry.ilike('source_ref', t) : qry.ilike('stem', t);
+    }
     const { data, error, count } = await qry.range(page * PAGE, page * PAGE + PAGE - 1);
     if (error) { errorToast(error); return; }
     clear(listBox);
