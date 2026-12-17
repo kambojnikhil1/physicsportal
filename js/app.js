@@ -45,6 +45,7 @@ const routes = [
   { path: '/staff/learn/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: STAFF },
   { path: '/staff/sims', view: () => import('./views/sims.js'), roles: STAFF },
   { path: '/staff/sims/:id', view: () => import('./views/sims.js'), roles: STAFF },
+  { path: '/staff/signups', view: () => import('./views/staff/signups.js'), roles: STAFF },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
@@ -69,19 +70,25 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
-    ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
+    ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
   ],
   student: [
     ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
     ['#/welcome', 'About & help'],
   ],
 };
+
+// General students (signed up themselves) get courses, simulators, notices,
+// requests and profile, but not the test results area.
+const BW_ONLY = ['#/me/history'];
+const BW_ONLY_ROUTES = /^\/me\/(history|attempts|take)\b/;
+export const isGeneralStudent = () => session.profile?.role === 'student' && session.profile.cohort === 'general';
 
 function match(path) {
   for (const r of routes) {
@@ -106,7 +113,8 @@ export function go(hash) {
 function shell() {
   const role = session.profile.role;
   const nav = h('nav', { class: 'nav', id: 'nav' },
-    NAV[role].map(([href, label]) => h('a', { href, 'data-href': href }, label)));
+    NAV[role].filter(([href]) => !(isGeneralStudent() && BW_ONLY.includes(href)))
+      .map(([href, label]) => h('a', { href, 'data-href': href }, label)));
   const menuBtn = h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('open') }, '☰');
   const userMenu = h('div', { class: 'user-chip' },
     h('a', { href: role === 'student' ? '#/me/account' : '#/staff/account', class: 'user-name', title: 'Account' },
@@ -141,7 +149,8 @@ let renderToken = 0;
 // (#/login, or a bookmarked #/me/...) shows the login card instead.
 function showPublic(message) {
   const hash = location.hash;
-  if (message || (hash.startsWith('#/') && hash !== '#/')) renderLogin(app, message);
+  if (!message && hash.split('?')[0] === '#/signup') import('./views/signup.js').then((m) => m.renderSignup(app));
+  else if (message || (hash.startsWith('#/') && hash !== '#/')) renderLogin(app, message);
   else renderLanding(app);
 }
 
@@ -149,7 +158,8 @@ async function router() {
   if (!session.profile) { if (!session.user && configured) showPublic(); return; }
   const path = (location.hash.slice(1) || '').split('?')[0] || home().slice(1);
   const m = match(path);
-  if (!m || !m.route.roles.includes(session.profile.role)) { location.replace(home()); return; }
+  if (!m || !m.route.roles.includes(session.profile.role)
+      || (isGeneralStudent() && BW_ONLY_ROUTES.test(path))) { location.replace(home()); return; }
   if (!document.getElementById('main')) shell();
   highlightNav(path);
   const main = document.getElementById('main');
@@ -183,6 +193,14 @@ async function loadProfile(user) {
   if (!profile) throw new Error('Your account has no profile yet. Ask the admin to check it.');
   if (!profile.is_active) throw new Error('Your account is disabled. Please speak to your teacher.');
   profile.email = user.email;  // own login email (profiles.email is not readable from the site)
+  if (profile.role === 'student') {
+    // BW if in any BW class; General if in General classes or signed up themselves.
+    const { data: links } = await sb.from('batch_students').select('batch:batches(*)').eq('student_id', user.id);
+    const groups = (links || []).map((l) => l.batch?.cohort).filter(Boolean);
+    const { data: me } = await sb.from('profiles').select('self_signup').eq('id', user.id).maybeSingle();
+    profile.self_signup = !!me?.self_signup;
+    profile.cohort = groups.includes('bw') ? 'bw' : (groups.includes('general') || profile.self_signup) ? 'general' : 'bw';
+  }
   return profile;
 }
 

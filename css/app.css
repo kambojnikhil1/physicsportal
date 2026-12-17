@@ -196,6 +196,9 @@ a.stat:hover { border-color: transparent; box-shadow: var(--glow); transform: tr
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
 .badge.info { background: var(--info-soft); color: var(--info); border-color: transparent; }
+.badge.cohort { letter-spacing: .02em; }
+.badge.cohort-bw { background: var(--info-soft); color: var(--info); border-color: transparent; }
+.badge.cohort-general { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chip { display: inline-flex; align-items: center; gap: .25rem; background: var(--accent-soft); color: var(--accent); padding: 3px 4px 3px 10px; border-radius: 99px; font-size: .85rem; font-weight: 600; }
 .chip-x { border: 0; background: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 4px; }
@@ -437,3 +440,24 @@ button.option:hover:not(:disabled) { box-shadow: var(--glow); }
 .task.flash { box-shadow: var(--glow); border-color: var(--accent); }
 @media (max-width: 600px) { .tk-label { padding: 0 .6rem; } .tk-label .tk-text { display: none; } }
 @media print { .ticker-slot { display: none !important; } }
+
+/* ---------- Sign-up, join codes, BW / General groups ---------- */
+.nowrap { white-space: nowrap; }
+.signup-card { width: min(470px, 100%); }
+.signup-link { margin-top: .4rem; }
+.captcha-box { min-height: 65px; display: flex; justify-content: center; }
+.code-input { font-family: var(--mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; }
+.code-input::placeholder { text-transform: none; letter-spacing: normal; font-family: inherit; }
+.join-form { display: flex; gap: .5rem; flex-wrap: wrap; }
+.join-form .code-input { flex: 1 1 12rem; }
+.join-pending p { margin: .2rem 0 .6rem; }
+.join-code-box { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap;
+  padding: .7rem .9rem; border: 1px dashed var(--line); border-radius: 12px; background: var(--raised); }
+.join-code { font-size: 1.1rem; letter-spacing: .14em; padding: 2px 8px; border-radius: 6px; background: var(--info-soft); color: var(--info); }
+.welcome-card { border-color: var(--good); }
+.course-groups { margin: .1rem 0 .3rem; }
+.course-groups .badge { margin-left: 0; margin-right: .25rem; }
+.quick-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; }
+.quick-tile { display: flex; flex-direction: column; gap: .25rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: inherit; text-decoration: none; transition: transform .15s, border-color .15s; }
+.quick-tile:hover { transform: translateY(-2px); border-color: var(--accent, var(--info)); }
+.quick-icon { font-size: 1.6rem; }

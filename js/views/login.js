@@ -1,10 +1,10 @@
 import { sb, loginEmail } from '../supa.js';
 import { h, clear } from '../ui.js';
-import { PORTAL_NAME } from '../config.js';
+import { PORTAL_NAME, TURNSTILE_SITE_KEY } from '../config.js';
 import { toggleButton } from '../theme.js';
 
 // Decorative orbit system behind the login card (pure SVG + CSS animation).
-function orbits() {
+export function orbits() {
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); n.append(...kids); return n; };
   const orbit = (r, secs, size, cls = '', dash = false, start = 0) => el('g', { class: 'spin', style: `animation-duration:${secs}s;animation-delay:-${start}s` },
@@ -37,7 +37,8 @@ export function renderLogin(root, message) {
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Email or username'), id),
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Password'), pw),
   err, btn,
-  h('p', { class: 'muted small center' }, 'Forgot your password? Ask your teacher to reset it.'));
+  h('p', { class: 'muted small center' }, 'Forgot your password? Ask your teacher to reset it.'),
+  TURNSTILE_SITE_KEY ? h('p', { class: 'small center signup-link' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account')) : null);
 
   clear(root).append(h('div', { class: 'login-page' },
     orbits(),

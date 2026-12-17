@@ -225,7 +225,8 @@ export default async function courseEdit(root, { params, session, query }) {
   async function progressTab(el) {
     const levels = tree.course.levels || [];
     if (!levels.length) { el.append(h('p', { class: 'muted' }, 'Choose which classes see this course (Edit details) to track their progress.')); return; }
-    const batches = await q(sb.from('batches').select('id, name, level').in('level', levels).eq('archived', false));
+    const batches = (await q(sb.from('batches').select('*').in('level', levels).eq('archived', false)))
+      .filter((b) => !tree.course.cohorts || tree.course.cohorts.includes(b.cohort || 'bw'));
     const members = batches.length ? await q(sb.from('batch_students').select('batch_id, student:profiles(id, full_name, username)').in('batch_id', batches.map((b) => b.id))) : [];
     const prog = await q(sb.from('page_progress').select('student_id, page_id, status, updated_at').eq('course_id', tree.course.id));
     let quizzes = [];

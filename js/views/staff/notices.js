@@ -3,7 +3,7 @@
 import { sb, q, rpc } from '../../supa.js';
 import {
   h, clear, add, pageHead, card, modal, field, select, toast, errorToast, confirmBox, fmtDate,
-  toLocalInput, fromLocalInput, badge, debounce } from '../../ui.js';
+  toLocalInput, fromLocalInput, badge, debounce, cohortBadge } from '../../ui.js';
 import { KINDS, PRIORITIES, DISPLAYS, SELECT, kindOf, sortNotices, ticker } from '../../notices.js';
 
 const SHOW = [
@@ -31,7 +31,7 @@ export default async function notices(root, { session }) {
       const [list, targets, batches, students, assignments] = await Promise.all([
         q(sb.from('announcements').select(`${SELECT}, created_by, reads:announcement_reads(count)`).order('starts_at', { ascending: false }).limit(300)),
         q(sb.from('announcement_targets').select('announcement_id, batch_id, student_id')),
-        q(sb.from('batches').select('id, name, level, archived').eq('archived', false).order('name')),
+        q(sb.from('batches').select('*').eq('archived', false).order('name')),
         q(sb.from('profiles').select('id, full_name, student_code').eq('role', 'student').eq('is_active', true).order('full_name')),
         q(sb.from('assignments').select('id, due_at, open_at, batch_id, student_id, test:tests(title), batch:batches(name), student:profiles!assignments_student_id_fkey(full_name)')
           .order('created_at', { ascending: false }).limit(200)),
@@ -48,7 +48,9 @@ export default async function notices(root, { session }) {
   const batchName = (id) => data.batches.find((b) => b.id === id)?.name || 'a class';
   const studentName = (id) => data.students.find((s) => s.id === id)?.full_name || 'a student';
   function audienceText(n) {
-    if (n.audience === 'everyone') return 'All students';
+    if (n.audience === 'everyone') return 'Everyone (BW + General)';
+    if (n.audience === 'bw') return 'All BW students';
+    if (n.audience === 'general') return 'All General students';
     const t = data.targets.filter((x) => x.announcement_id === n.id);
     const names = [...t.filter((x) => x.batch_id).map((x) => batchName(x.batch_id)), ...t.filter((x) => x.student_id).map((x) => studentName(x.student_id))];
     return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ') || '—';
@@ -118,14 +120,16 @@ export default async function notices(root, { session }) {
     const kind = select(KINDS.map((k) => ({ value: k.value, label: `${k.icon} ${k.label}` })), n?.kind || 'general');
     const priority = select(PRIORITIES, n?.priority || 'normal');
     const display = select(DISPLAYS, n?.display || 'ticker');
-    const audOpts = [...(admin ? [{ value: 'everyone', label: 'All students' }] : []),
+    const GROUPS = ['bw', 'general', 'everyone'];
+    const audOpts = [...(admin ? [{ value: 'bw', label: 'All BW students' }, { value: 'general', label: 'All General students' },
+      { value: 'everyone', label: 'Everyone (BW + General)' }] : []),
       { value: 'batches', label: admin ? 'Chosen classes' : 'My classes (choose)' }, { value: 'students', label: 'Chosen students' }];
-    const startAud = n?.audience === 'everyone' ? 'everyone' : chosenS.size && !chosenB.size ? 'students' : 'batches';
+    const startAud = GROUPS.includes(n?.audience) ? n.audience : chosenS.size && !chosenB.size ? 'students' : 'batches';
     const audience = select(audOpts, startAud);
 
     const batchList = h('div', { class: 'check-list' }, data.batches.length
       ? data.batches.map((b) => h('label', { class: 'check' },
-        h('input', { type: 'checkbox', checked: chosenB.has(b.id), onchange: (e) => (e.target.checked ? chosenB.add(b.id) : chosenB.delete(b.id)) }), b.name))
+        h('input', { type: 'checkbox', checked: chosenB.has(b.id), onchange: (e) => (e.target.checked ? chosenB.add(b.id) : chosenB.delete(b.id)) }), b.name, ' ', cohortBadge(b.cohort)))
       : h('span', { class: 'muted small' }, admin ? 'No classes yet.' : 'You have not been given any classes yet.'));
     const search = h('input', { type: 'search', placeholder: 'Search students…' });
     const studentList = h('div', { class: 'check-list tall' });
@@ -183,7 +187,7 @@ export default async function notices(root, { session }) {
       if (x && new Date(x) <= new Date(s)) { toast('"Hide after" must be later than "Show from"', 'err'); return; }
       const payload = {
         id: n?.id || null, title: title.value.trim(), body: body.value, kind: kind.value, priority: priority.value,
-        display: display.value, audience: aud === 'everyone' ? 'everyone' : 'targets',
+        display: display.value, audience: GROUPS.includes(aud) ? aud : 'targets',
         batch_ids: aud === 'batches' ? [...chosenB] : [], student_ids: aud === 'students' ? [...chosenS] : [],
         assignment_id: assignment.value || null, link_url: linkUrl.value.trim() || null,
         starts_at: s, expires_at: x, pinned: pinned.checked,

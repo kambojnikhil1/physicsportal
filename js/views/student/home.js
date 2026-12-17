@@ -1,6 +1,6 @@
 import { sb, q, rpc } from '../../supa.js';
 import { h, card, pageHead, fmtDate, scoreText, statusBadge, errorToast, stat, pct, badge, add } from '../../ui.js';
-import { myAssignments } from './common.js';
+import { myAssignments, myClassStatus, joinCodeCard } from './common.js';
 import { loadMine, isUnread } from '../../notices.js';
 import { noticeCard } from './notices.js';
 
@@ -40,11 +40,17 @@ export function assignmentCard(a) {
 }
 
 export default async function home(root, { session, query }) {
-  const [list, comments, nst] = await Promise.all([
+  const [list, comments, nst, cls] = await Promise.all([
     myAssignments(session.user.id),
     q(sb.from('comments').select('id, body, created_at, author:profiles!comments_author_id_fkey(full_name)').eq('student_id', session.user.id).order('created_at', { ascending: false }).limit(3)),
     loadMine(session.user.id),
+    myClassStatus(session.user.id).catch(() => ({ classes: [], requests: [] })),
   ]);
+  // Just signed up: say where they landed (once).
+  let placed = null;
+  try { placed = JSON.parse(sessionStorage.getItem('pp-just-signed-up') || 'null'); } catch (_) { /* ignore */ }
+  sessionStorage.removeItem('pp-just-signed-up');
+  const noClass = !cls.classes.length;
   // Unread notices first; otherwise the two most important live ones.
   const unread = nst.list.filter(isUnread);
   const topNotices = (unread.length ? unread : nst.list).slice(0, 3);
@@ -54,15 +60,29 @@ export default async function home(root, { session, query }) {
   const scored = finished.filter((x) => x.score !== null && x.score !== undefined);
   const avg = scored.length ? scored.reduce((s, x) => s + Number(x.score) / Number(x.max_score), 0) / scored.length : null;
 
-  add(root, 
-    pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results'),
-    h('div', { class: 'stats' },
+  const general = session.profile.cohort === 'general';
+  const tiles = h('div', { class: 'quick-tiles' }, [
+    ['#/me/courses', '📚', 'Courses', 'Notes, videos and quick checks for your class'],
+    ['#/me/sims', '🧪', 'Simulators', 'Play with forces, waves, circuits and more'],
+    ['#/me/notices', '📣', 'Notices', 'News from your teacher'],
+    ['#/me/requests', '💬', 'Requests', 'Ask a question or report a problem'],
+  ].map(([href, icon, title, sub]) => h('a', { class: 'quick-tile', href }, h('span', { class: 'quick-icon' }, icon), h('strong', title), h('span', { class: 'muted small' }, sub))));
+
+  add(root,
+    pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, general ? 'What would you like to explore today?' : 'Your tests and results'),
+    placed ? h('div', { class: 'card welcome-card' }, h('h2', 'Welcome aboard! 🚀'),
+      placed.status === 'joined' ? h('p', 'Your account is ready and you are in ', h('strong', placed.class), '. Open ', h('a', { href: '#/me/courses' }, 'Courses'), ' to start learning.')
+        : placed.status === 'pending' ? h('p', 'Your account is ready. Your teacher has been asked to add you to ', h('strong', placed.class), '. You will see its tests and notes once they approve.')
+          : h('p', 'Your account is ready.'),
+      h('p', { class: 'muted small' }, `Your username is ${session.profile.username || ''}. Keep your password safe: there is no email reset.`)) : null,
+    noClass ? joinCodeCard(cls, () => window.dispatchEvent(new HashChangeEvent('hashchange'))) : null,
+    general ? card('Start learning', tiles) : h('div', { class: 'stats' },
       stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),
     topNotices.length ? card(unread.length ? `New notices (${unread.length})` : 'Notices',
       h('div', { class: 'notices compact' }, topNotices.map((n) => noticeCard(n))),
       h('a', { href: '#/me/notices' }, nst.list.length > topNotices.length ? `See all ${nst.list.length} notices` : 'Open notices')) : null,
-    card('To do', todo.length ? h('div', { class: 'tasks' }, todo.map(assignmentCard)) : h('p', { class: 'muted' }, 'Nothing due right now. 🎉')),
-    card('Other assigned tests', rest.length ? h('div', { class: 'tasks' }, rest.map(assignmentCard)) : h('p', { class: 'muted' }, list.length ? 'Nothing else.' : 'No tests assigned yet.')),
+    general ? null : card('To do', todo.length ? h('div', { class: 'tasks' }, todo.map(assignmentCard)) : h('p', { class: 'muted' }, 'Nothing due right now. 🎉')),
+    general ? null : card('Other assigned tests', rest.length ? h('div', { class: 'tasks' }, rest.map(assignmentCard)) : h('p', { class: 'muted' }, list.length ? 'Nothing else.' : 'No tests assigned yet.')),
     comments.length ? card('Latest teacher comments', h('div', { class: 'comments' }, comments.map((c) => h('div', { class: 'comment' },
       h('div', { class: 'comment-head' }, h('strong', c.author?.full_name || 'Teacher'), h('span', { class: 'muted small' }, ` · ${fmtDate(c.created_at)}`)),
       h('p', { class: 'pre' }, c.body)))), h('a', { href: '#/me/profile' }, 'See all')) : null);

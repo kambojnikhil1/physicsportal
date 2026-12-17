@@ -1,13 +1,16 @@
 import { sb, q, addEmails } from '../../supa.js';
-import { h, clear, card, pageHead, table, debounce, add } from '../../ui.js';
+import { h, clear, card, pageHead, table, debounce, add, cohortBadge } from '../../ui.js';
 
 export default async function students(root) {
   const [people, links, batches] = await Promise.all([
     q(sb.from('profiles').select('id, full_name, student_code, username, is_active').eq('role', 'student').order('full_name')).then(addEmails),
     q(sb.from('batch_students').select('batch_id, student_id')),
-    q(sb.from('batches').select('id, name').eq('archived', false)),
+    q(sb.from('batches').select('*').eq('archived', false)),
   ]);
-  const classes = (id) => links.filter((l) => l.student_id === id).map((l) => batches.find((b) => b.id === l.batch_id)?.name).filter(Boolean).join(', ');
+  const classes = (id) => {
+    const list = links.filter((l) => l.student_id === id).map((l) => batches.find((b) => b.id === l.batch_id)).filter(Boolean);
+    return list.length ? h('span', list.map((b) => [b.name, ' ', cohortBadge(b.cohort), ' '])) : null;
+  };
   const box = h('div');
   const draw = (t = '') => {
     const lc = t.toLowerCase();
