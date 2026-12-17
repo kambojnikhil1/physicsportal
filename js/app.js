@@ -1,4 +1,4 @@
-import { sb, configured, q } from './supa.js';
+import { sb, configured, q, PROFILE_COLS } from './supa.js';
 import { h, clear, errorToast } from './ui.js';
 import { PORTAL_NAME } from './config.js';
 import { renderLogin, renderNotConfigured } from './views/login.js';
@@ -179,9 +179,10 @@ async function router() {
 
 // ---------- Auth ------------------------------------------------------
 async function loadProfile(user) {
-  const profile = await q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle());
+  const profile = await q(sb.from('profiles').select(PROFILE_COLS).eq('id', user.id).maybeSingle());
   if (!profile) throw new Error('Your account has no profile yet. Ask the admin to check it.');
   if (!profile.is_active) throw new Error('Your account is disabled. Please speak to your teacher.');
+  profile.email = user.email;  // own login email (profiles.email is not readable from the site)
   return profile;
 }
 
