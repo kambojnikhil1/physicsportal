@@ -4,6 +4,8 @@ import { h, add, clear, modal, field, select, errorToast, toast, confirmBox, bad
 import { loadCourseTree, coverStyle, KINDS, kindOptions, progressBar, stats } from '../../course/data.js';
 import { TEMPLATES } from '../../course/blocks.js';
 import { courseForm } from './courses.js';
+import { SIMS } from '../../../sims/catalog.js';
+import { planSims, applyPlan, newPageTitle } from '../../course/place-sims.js';
 
 export default async function courseEdit(root, { params, session, query }) {
   let tree;
@@ -182,6 +184,39 @@ export default async function courseEdit(root, { params, session, query }) {
     return box;
   }
 
+  // ---------- Place simulators ----------
+  async function placeSimsDialog() {
+    const pages = await q(sb.from('course_pages').select('id, chapter_id, title, kind, content, sort_order').eq('course_id', tree.course.id));
+    const plan = planSims(SIMS, tree.chapters, pages);
+    const todo = plan.filter((r) => r.action === 'add' || r.action === 'new');
+    const boxes = new Map();
+    const rows = plan.map((r) => {
+      const cb = h('input', { type: 'checkbox', checked: r.action === 'add' || r.action === 'new', disabled: !(r.action === 'add' || r.action === 'new') });
+      boxes.set(r, cb);
+      const what = r.action === 'add' ? ['Add to the top of ', h('strong', r.page.title)]
+        : r.action === 'new' ? ['New page ', h('strong', newPageTitle(r.sim, r.chapter)), ` in ${r.chapter.title}`, r.before ? `, before “${r.before.title}”` : ', at the end']
+          : r.action === 'there' ? ['Already on ', h('strong', r.page.title)] : ['No matching chapter in this course'];
+      return h('label', { class: 'check place-row' }, cb, h('span', { class: 'place-icon' }, r.sim.icon), h('span', h('strong', r.sim.title), h('br'), h('span', { class: 'muted small' }, ...what)));
+    });
+    const go = h('button', { class: 'btn', disabled: !todo.length }, todo.length ? 'Place the ticked simulators' : 'Nothing to place');
+    const f = h('form', { class: 'stack' },
+      h('p', { class: 'muted small' }, 'Each simulator goes to the page that fits it best: the chapter with the same number or topic, and its "Simulator" page if there is one. What is already on a page stays below the simulator. Untick any you do not want.'),
+      h('div', { class: 'stack', style: { gap: '.5rem' } }, rows), h('div', { class: 'actions' }, go));
+    const m = modal('Place simulators in this course', f);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const chosen = plan.filter((r) => boxes.get(r)?.checked && !boxes.get(r).disabled);
+      if (!chosen.length) return;
+      go.disabled = true; go.textContent = 'Placing…';
+      try {
+        const res = await applyPlan(chosen, { sb, q, courseId: tree.course.id, pages });
+        m.close();
+        toast(`Done: ${res.added} added to pages, ${res.created} new page${res.created === 1 ? '' : 's'}`);
+        reload();
+      } catch (ex) { errorToast(ex); go.disabled = false; go.textContent = 'Try again'; }
+    };
+  }
+
   // ---------- Progress tab ----------
   async function progressTab(el) {
     const levels = tree.course.levels || [];
@@ -244,6 +279,7 @@ export default async function courseEdit(root, { params, session, query }) {
             ' ', (c.levels || []).map((l) => badge(levelLabel(l), 'info')))),
         h('div', { class: 'actions' },
           h('a', { class: 'btn ghost', href: `#/staff/learn/${c.id}` }, '👁 Preview as student'),
+          canEdit() ? h('button', { class: 'btn ghost', title: 'Put each portal simulator on the best page of this course', onclick: () => placeSimsDialog().catch(errorToast) }, '🚀 Place simulators') : null,
           canEdit() ? h('button', { class: 'btn ghost', onclick: () => {
             const m = modal('Course details', courseForm(c, async (row) => { await q(sb.from('courses').update(row).eq('id', c.id)); m.close(); toast('Saved'); reload(); }));
           } }, '⚙ Edit details') : null,

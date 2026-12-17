@@ -1,4 +1,6 @@
-// Built-in simulators: what the composer offers and what the "Sim lab" lists.
+// Built-in simulators: what the composer offers, what the Simulators tab lists,
+// and where "Place simulators" puts them in a course (place: chapter numbers
+// and words to look for in chapter and page titles).
 // Each sim is sims/<id>.html. Mission ids and points must match the
 // sim_missions rows in supabase/migrations/0008_sims.sql (the database
 // only awards points for missions listed there).
@@ -8,6 +10,8 @@ export const SIMS = [
     title: 'Motion graphs lab',
     icon: '🚗',
     chapter: '1.2 Motion',
+    block: 1,
+    place: { chapters: ['1.2'], words: ['motion graph', 'graphs of motion', 'kinematics', 'motion'] },
     blurb: 'Drive a car and watch its distance–time and velocity–time graphs draw live. Gradient and area tools, a Graph Match game and a mystery car to analyse.',
     params: [
       { key: 'mode', label: 'Opens on', type: 'select', options: [['drive', 'Drive'], ['match', 'Graph Match game'], ['mystery', 'Mystery car']] },
@@ -24,6 +28,46 @@ export const SIMS = [
       { id: 'myst-d', title: 'Mystery car: distance', points: 10 },
     ],
   },
+  {
+    id: 'radioactivity',
+    title: 'Radioactivity lab',
+    icon: '☢️',
+    chapter: '5.2 Radioactivity',
+    block: 5,
+    place: { chapters: ['5.2'], words: ['half life', 'half-life', 'radioactiv', 'radiation', 'decay', 'nuclear'] },
+    blurb: 'Watch nuclei decay and hear the Geiger–Müller tube click. Find a half-life from your own graph, test alpha, beta and gamma with paper, aluminium and lead, and see how fields bend them.',
+    params: [
+      { key: 'tab', label: 'Opens on', type: 'select', options: [['half', 'Half-life'], ['pen', 'Penetration'], ['field', 'Fields']] },
+    ],
+    missions: [
+      { id: 'bg', title: 'Background count', points: 10 },
+      { id: 'half', title: 'Mystery half-life', points: 10 },
+      { id: 'pen', title: 'Identify the sources', points: 10 },
+      { id: 'field', title: 'Radiation in a field', points: 10 },
+    ],
+  },
+  {
+    id: 'thermal',
+    title: 'Thermal lab',
+    icon: '🔥',
+    chapter: '2.2 Thermal properties and temperature',
+    block: 2,
+    place: { chapters: ['2.2'], words: ['specific heat', 'heating curve', 'melting', 'thermal propert', 'temperature', 'thermal'] },
+    blurb: 'Heat ice until it boils away and watch the flat parts of the heating curve. Then run the specific heat capacity practical with a joulemeter, with and without insulation.',
+    params: [
+      { key: 'tab', label: 'Opens on', type: 'select', options: [['curve', 'Heating curve'], ['shc', 'Specific heat']] },
+    ],
+    missions: [
+      { id: 'curve', title: 'Ice to steam', points: 10 },
+      { id: 'latent', title: 'Latent heat of fusion', points: 10 },
+      { id: 'shc', title: 'Find c of the mystery metal', points: 10 },
+    ],
+  },
 ];
+
+export const BLOCKS = {
+  1: 'Motion, forces and energy', 2: 'Thermal physics', 3: 'Waves',
+  4: 'Electricity and magnetism', 5: 'Nuclear physics', 6: 'Space physics',
+};
 
 export const simById = (id) => SIMS.find((s) => s.id === id) || null;

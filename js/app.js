@@ -41,6 +41,8 @@ const routes = [
   { path: '/staff/learn/page/:id', view: () => import('./views/learn/page.js'), roles: STAFF },
   { path: '/staff/learn/practice/:id', view: () => import('./views/learn/practice.js'), roles: STAFF },
   { path: '/staff/learn/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: STAFF },
+  { path: '/staff/sims', view: () => import('./views/sims.js'), roles: STAFF },
+  { path: '/staff/sims/:id', view: () => import('./views/sims.js'), roles: STAFF },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
@@ -56,23 +58,25 @@ const routes = [
   { path: '/me/courses/:id', view: () => import('./views/learn/course.js'), roles: ['student'] },
   { path: '/me/pages/:id', view: () => import('./views/learn/page.js'), roles: ['student'] },
   { path: '/me/practice/:id', view: () => import('./views/learn/practice.js'), roles: ['student'] },
+  { path: '/me/sims', view: () => import('./views/sims.js'), roles: ['student'] },
+  { path: '/me/sims/:id', view: () => import('./views/sims.js'), roles: ['student'] },
   { path: '/me/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: ['student'] },
 ];
 
 const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
-    ['#/staff/courses', 'Courses'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
+    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
     ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
-    ['#/staff/courses', 'Courses'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
+    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/results', 'Results'],
     ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
   ],
   student: [
-    ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
+    ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
     ['#/welcome', 'About & help'],
   ],
 };
