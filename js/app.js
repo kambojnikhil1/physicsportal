@@ -116,9 +116,17 @@ async function router() {
     const container = h('div', { class: 'view' });
     clear(main).append(container);
     window.scrollTo(0, 0);
+    sessionStorage.removeItem('reloaded-for-update');
     await mod.default(container, { params: m.params, query: new URLSearchParams(location.hash.split('?')[1] || ''), session });
   } catch (e) {
     if (token !== renderToken) return;
+    // Right after a new version is published, the browser may hold old files.
+    // Reload once to pick up the new ones before showing an error.
+    if (/dynamically imported module|Importing a module script failed/i.test(e.message) && !sessionStorage.getItem('reloaded-for-update')) {
+      sessionStorage.setItem('reloaded-for-update', '1');
+      location.reload();
+      return;
+    }
     errorToast(e);
     clear(main).append(h('div', { class: 'card error-card' }, h('h2', 'Something went wrong'), h('p', e.message)));
   }
