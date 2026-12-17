@@ -124,6 +124,19 @@ async function simProgress(sim) {
   try { return (await rpc('my_sim_missions', { p_sim: String(sim) })) || []; } catch { return []; }
 }
 
+// Visitors without an account: missions are remembered until the tab closes, never saved.
+const GUEST_SIMS = 'pp-guest-sims';
+const guestDone = () => { try { return JSON.parse(sessionStorage.getItem(GUEST_SIMS) || '{}'); } catch { return {}; } };
+const guestSimBridge = {
+  guest: true,
+  simProgress: async (sim) => guestDone()[sim] || [],
+  simDone: async (sim, mission) => {
+    const all = guestDone(); all[sim] = [...new Set([...(all[sim] || []), String(mission)])];
+    try { sessionStorage.setItem(GUEST_SIMS, JSON.stringify(all)); } catch { /* private mode */ }
+    return { points: 0 };
+  },
+};
+
 // ---------- Sandboxed frame ------------------------------------------------
 const frames = new Map(); // contentWindow -> handler
 window.addEventListener('message', (e) => {
@@ -284,7 +297,8 @@ export function renderContent(html, opts = {}) {
     if (id && !/youtube-nocookie/.test(f.src)) f.src = `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
   });
   // simBridge: save simulator missions without a page (the Simulators tab).
-  const bridge = opts.simBridge && !opts.preview ? { simDone: (sim, m, score) => simDone(null, sim, m, score), simProgress: (sim) => simProgress(sim) }
+  // guest: visitors without an account; missions tick for this visit only.
+  const bridge = opts.guest ? guestSimBridge : opts.simBridge && !opts.preview ? { simDone: (sim, m, score) => simDone(null, sim, m, score), simProgress: (sim) => simProgress(sim) }
     : opts.pageId && !opts.preview ? {
     vote: (k, c) => rpc('poll_vote', { p_page: opts.pageId, p_key: String(k), p_choice: Number(c) }),
     results: (k) => rpc('poll_results', { p_page: opts.pageId, p_key: String(k) }),

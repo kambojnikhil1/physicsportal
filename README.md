@@ -30,6 +30,20 @@ breakdown or the score only, and when the solved paper (correct answers, mark sc
 The database enforces these rules (migration `0009_test_reports.sql`). Students, teachers and admin can save
 the report and solved paper as PDF; teachers can export one PDF for a whole class from the assignment page.
 
+## Free for visitors (no account)
+
+The homepage links to pages anyone can use without signing up (migration `0020_guest_practice.sql`):
+
+- **Simulators** (`#/sims`): every portal simulator. Missions tick for the visit; points need a login.
+- **Practice** (`#/practice`): past paper MCQs by topic or paper with instant checking, and written questions
+  with the mark scheme. Nothing is saved. The database hands guests at most 20 questions per request,
+  never answers in bulk, keeps out questions that sit in a running or new test, and limits every visitor
+  (hashed IP) and all guests together per hour and day (`portal_settings` key `guest`; `open: false` switches it off).
+  A visitor's "Report a problem" goes to the Feedback inbox (question flags need a login).
+- **Worksheet generator** (`#/worksheet`, small footer link; staff menu "Worksheets"): topic-wise sheets to print
+  or save as PDF. Teachers get up to 100 questions, MCQ + written mixes and an answer key / mark schemes;
+  everyone else gets question-only sheets of up to 20.
+
 ## Import from Canvas
 
 Courses → **Import from Canvas**. Run `tools/canvas-export.js` in the browser console on your Canvas site

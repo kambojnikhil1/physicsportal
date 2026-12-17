@@ -72,6 +72,7 @@
           host.standalone = false;
           root.classList.add('embedded');
           host.saving = !!d.saving;
+          host.guest = !!d.guest;
           host.preset = Object.assign(host.preset, d.preset || {});
           host.missions = Array.isArray(d.missions) && d.missions.length ? d.missions : null;
           host.done = {};
@@ -438,7 +439,7 @@
   // Returns {el, complete(id, score), isDone(id), refresh()}.
   SK.missions = function (defs) {
     var list = host.missions ? defs.filter(function (d) { return host.missions.indexOf(d.id) >= 0; }) : defs;
-    var note = el('small', null, host.saving ? 'Completed missions earn points' : host.standalone ? 'Practice mode: not saved' : 'Preview: progress is not saved');
+    var note = el('small', null, host.saving ? 'Completed missions earn points' : host.guest ? 'Log in to earn points for missions' : host.standalone ? 'Practice mode: not saved' : 'Preview: progress is not saved');
     var box = el('div', { class: 'sk-mlist' });
     var wrap = el('section', { class: 'sk-missions sk-card', 'aria-label': 'Missions' }, el('h3', null, 'Missions', note), box);
     var api = { el: wrap, list: list };
