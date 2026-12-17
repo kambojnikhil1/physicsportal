@@ -5,6 +5,7 @@ import {
 import { renderQuestion, snippet } from '../../render.js';
 import { loadLookups, questionBrowser } from './questions.js';
 import { testSettingsFields, readTestSettings, REVEAL_OPTS } from './tests.js';
+import { REPORT_RELEASE_OPTS, optLabel, lcFirst } from '../../report.js';
 
 export default async function testEdit(root, { params, session }) {
   const id = params.id;
@@ -120,7 +121,8 @@ export default async function testEdit(root, { params, session }) {
 
   add(root, 
     pageHead(test.title, [levelLabel(test.level), test.time_limit_minutes ? `${test.time_limit_minutes} min` : 'No time limit',
-      `Answers: ${REVEAL_OPTS.find((r) => r.value === test.reveal_answers)?.label.toLowerCase()}`, `by ${test.owner?.full_name || '—'}`].join(' · '),
+      `Report: ${lcFirst(optLabel(REPORT_RELEASE_OPTS, test.report_release || 'after_submit'))}${test.report_detail === 'score_only' ? ' (score only)' : ''}`,
+      `Solutions: ${lcFirst(optLabel(REVEAL_OPTS, test.reveal_answers))}`, `by ${test.owner?.full_name || '—'}`].join(' · '),
     h('button', { class: 'btn ghost', onclick: () => previewAll() }, 'Preview'),
     canEdit ? h('button', { class: 'btn ghost', onclick: () => editSettings() }, 'Settings') : null,
     h('button', { class: 'btn', onclick: () => assignDialog(test, () => loadAssign(), session) }, 'Assign')),
