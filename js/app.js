@@ -45,6 +45,7 @@ const routes = [
   { path: '/staff/learn/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: STAFF },
   { path: '/staff/sims', view: () => import('./views/sims.js'), roles: STAFF },
   { path: '/staff/sims/:id', view: () => import('./views/sims.js'), roles: STAFF },
+  { path: '/staff/signups', view: () => import('./views/staff/signups.js'), roles: STAFF },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
@@ -69,13 +70,13 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
-    ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/welcome', 'About & help'],
+    ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
   ],
   student: [
     ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
@@ -141,7 +142,8 @@ let renderToken = 0;
 // (#/login, or a bookmarked #/me/...) shows the login card instead.
 function showPublic(message) {
   const hash = location.hash;
-  if (message || (hash.startsWith('#/') && hash !== '#/')) renderLogin(app, message);
+  if (!message && hash.split('?')[0] === '#/signup') import('./views/signup.js').then((m) => m.renderSignup(app));
+  else if (message || (hash.startsWith('#/') && hash !== '#/')) renderLogin(app, message);
   else renderLanding(app);
 }
 

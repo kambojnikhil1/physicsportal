@@ -1,7 +1,7 @@
 import { sb, q } from '../../supa.js';
 import {
   h, clear, card, pageHead, table, modal, field, select, toast, errorToast, confirmBox, badge,
-  levelLabel, fmtDate, fmtNum, toLocalInput, fromLocalInput, DIFFICULTY, add } from '../../ui.js';
+  levelLabel, fmtDate, fmtNum, toLocalInput, fromLocalInput, DIFFICULTY, add, cohortBadge } from '../../ui.js';
 import { renderQuestion, snippet } from '../../render.js';
 import { loadLookups, questionBrowser } from './questions.js';
 import { testSettingsFields, readTestSettings, REVEAL_OPTS } from './tests.js';
@@ -170,12 +170,12 @@ export default async function testEdit(root, { params, session }) {
 // Assign a test to classes and/or individual students. Exported for the retest flow.
 export async function assignDialog(test, onDone, session, preset = {}) {
   const [batches, students] = await Promise.all([
-    q(sb.from('batches').select('id, name, level').eq('archived', false).order('name')),
+    q(sb.from('batches').select('*').eq('archived', false).order('name')),
     q(sb.from('profiles').select('id, full_name, student_code').eq('role', 'student').eq('is_active', true).order('full_name')),
   ]);
   const now = new Date();
   const due = new Date(now.getTime() + 7 * 864e5); due.setHours(23, 59, 0, 0);
-  const bList = h('div', { class: 'check-list' }, batches.map((b) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: b.id }), `${b.name} · ${levelLabel(b.level)}`)));
+  const bList = h('div', { class: 'check-list' }, batches.map((b) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: b.id }), `${b.name} · ${levelLabel(b.level)} `, cohortBadge(b.cohort))));
   if (!batches.length) bList.append(h('span', { class: 'muted small' }, 'No classes available.'));
   const sList = h('div', { class: 'check-list tall' }, students.map((s) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: s.id, checked: preset.studentId === s.id }), s.full_name, s.student_code ? h('span', { class: 'muted small' }, ` ${s.student_code}`) : null)));
   const openAt = h('input', { type: 'datetime-local', value: toLocalInput(now) });

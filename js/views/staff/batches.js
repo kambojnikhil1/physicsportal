@@ -1,13 +1,14 @@
-import { sb, q, addEmails } from '../../supa.js';
+import { sb, q, rpc, addEmails } from '../../supa.js';
 import {
   h, clear, card, pageHead, table, modal, field, select, formData, toast, errorToast, confirmBox,
-  levelLabel, levelOptions, badge, debounce, add } from '../../ui.js';
+  levelLabel, levelOptions, badge, debounce, add, COHORTS, cohortBadge } from '../../ui.js';
 
 export default async function batches(root, { session }) {
   const admin = session.profile.role === 'admin';
   const listBox = h('div');
   let data = { batches: [], students: [], teachers: [], people: [] };
   let showArchived = false;
+  let group = '';
 
   async function load() {
     const [b, s, t, p] = await Promise.all([
@@ -23,21 +24,32 @@ export default async function batches(root, { session }) {
   const name = (id) => data.people.find((p) => p.id === id)?.full_name || '—';
 
   function draw() {
-    const rows = data.batches.filter((b) => showArchived || !b.archived);
+    const rows = data.batches.filter((b) => (showArchived || !b.archived) && (!group || (b.cohort || 'bw') === group));
     clear(listBox).append(table([
-      { label: 'Class', render: (b) => h('div', h('strong', b.name), b.archived ? badge('Archived') : null) },
+      { label: 'Class', render: (b) => h('div', h('strong', b.name), b.archived ? badge('Archived') : null,
+        b.signup_open ? badge('Sign-ups land here', 'good') : null) },
+      { label: 'Group', render: (b) => cohortBadge(b.cohort) },
       { label: 'Level', render: (b) => levelLabel(b.level) },
       { label: 'Year', key: 'academic_year' },
       { label: 'Students', render: (b) => data.students.filter((x) => x.batch_id === b.id).length },
       { label: 'Teachers', render: (b) => data.teachers.filter((x) => x.batch_id === b.id).map((x) => name(x.teacher_id)).join(', ') || '—' },
+      { label: 'Join code', render: (b) => (b.join_code ? h('code', b.join_code) : h('span', { class: 'muted' }, '—')) },
     ], rows, { empty: admin ? 'No classes yet. Add your first class.' : 'You have not been given any classes yet.', onRow: openBatch }));
   }
 
   function editBatch(b = null) {
+    const cohort = b?.cohort || 'bw';
+    const cohortSel = select(COHORTS.map((c) => ({ value: c.value, label: c.value === 'bw' ? 'BW (school class)' : 'General (people who sign up)' })), cohort, { name: 'cohort' });
+    const cohortField = field('Group', cohortSel, 'BW and General students never share a class, test list, results or notices.');
+    const signupBox = h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'signup_open', checked: !!b?.signup_open }),
+      'New sign-ups for this level are put in this class');
+    const sync = () => { signupBox.hidden = cohortSel.value !== 'general'; };
+    cohortSel.addEventListener('change', sync); sync();
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();
       const d = formData(form);
       const row = { name: d.name.trim(), level: d.level, academic_year: d.academic_year.trim(), archived: d.archived === true };
+      if ('cohort' in d) { row.cohort = d.cohort; row.signup_open = d.cohort === 'general' && d.signup_open === true; }
       try {
         if (b) await q(sb.from('batches').update(row).eq('id', b.id));
         else await q(sb.from('batches').insert(row));
@@ -48,6 +60,8 @@ export default async function batches(root, { session }) {
     h('div', { class: 'grid-2' },
       field('Level', select(levelOptions('Choose…').slice(1), b?.level || 'igcse1', { name: 'level', required: true })),
       field('Academic year', h('input', { name: 'academic_year', required: true, value: b?.academic_year || String(new Date().getFullYear()) }))),
+    cohortField,
+    signupBox,
     b ? h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'archived', checked: b.archived }), 'Archived (hide from lists, keep records)') : null,
     h('div', { class: 'actions split' },
       b ? h('button', { class: 'btn ghost danger-text', type: 'button', onclick: () => delBatch(b) }, 'Delete class') : h('span'),
@@ -67,7 +81,8 @@ export default async function batches(root, { session }) {
 
     function drawBody() {
       clear(body).append(
-        h('p', { class: 'muted' }, `${levelLabel(b.level)} · ${b.academic_year}`),
+        h('p', { class: 'muted' }, cohortBadge(b.cohort), ` ${levelLabel(b.level)} · ${b.academic_year}`),
+        joinCodeBox(),
         h('h3', `Teachers (${teachers().length})`),
         h('div', { class: 'chips' }, teachers().map((t) => h('span', { class: 'chip' }, t.full_name,
           admin ? h('button', { class: 'chip-x', title: 'Remove', onclick: () => removeLink('batch_teachers', 'teacher_id', t.id) }, '×') : null)),
@@ -84,9 +99,32 @@ export default async function batches(root, { session }) {
         admin ? h('div', { class: 'actions' }, h('button', { class: 'btn ghost', onclick: () => { m.close(); editBatch(b); } }, 'Edit class details')) : null);
     }
 
+    function joinCodeBox() {
+      const setCode = async (on) => {
+        if (!on && !(await confirmBox('Turn off the join code? Nobody new can ask to join with it.', { okText: 'Turn off' }))) return;
+        try {
+          b.join_code = await rpc('set_join_code', { p_batch: b.id, p_on: on });
+          toast(on ? 'New join code made' : 'Join code turned off'); drawBody(); draw();
+        } catch (e) { errorToast(e); }
+      };
+      return h('div', { class: 'join-code-box' },
+        h('div', h('strong', 'Join code '),
+          b.join_code ? h('code', { class: 'join-code' }, b.join_code) : h('span', { class: 'muted' }, 'none'),
+          h('div', { class: 'muted small' }, b.join_code
+            ? 'Students type this when they sign up (or on their Profile page). You still approve each one under Sign-ups.'
+            : 'Make a code if students should ask to join this class themselves. You approve each request.')),
+        h('div', { class: 'row-actions' },
+          b.join_code ? h('button', { class: 'btn ghost small', onclick: () => navigator.clipboard?.writeText(b.join_code).then(() => toast('Copied')) }, 'Copy') : null,
+          h('button', { class: 'btn ghost small', onclick: () => setCode(true) }, b.join_code ? 'New code' : 'Make code'),
+          b.join_code ? h('button', { class: 'btn ghost small danger-text', onclick: () => setCode(false) }, 'Turn off') : null));
+    }
+
     function adder(role) {
       const inClass = (role === 'teacher' ? teachers() : members()).map((p) => p.id);
-      const pool = data.people.filter((p) => p.is_active && (role === 'teacher' ? ['teacher', 'admin'].includes(p.role) : p.role === 'student') && !inClass.includes(p.id));
+      // A student who is in a class of the other group (BW vs General) cannot be added.
+      const cohortOf = (id) => data.batches.find((x) => x.id === id)?.cohort || 'bw';
+      const otherGroup = (pid) => data.students.some((x) => x.student_id === pid && cohortOf(x.batch_id) !== (b.cohort || 'bw'));
+      const pool = data.people.filter((p) => p.is_active && (role === 'teacher' ? ['teacher', 'admin'].includes(p.role) : p.role === 'student' && !otherGroup(p.id)) && !inClass.includes(p.id));
       const list = h('div', { class: 'check-list tall' });
       const search = h('input', { type: 'search', placeholder: `Find ${role}s to add`, oninput: debounce(() => fill(search.value)) });
       const fill = (t = '') => {
@@ -128,6 +166,8 @@ export default async function batches(root, { session }) {
   add(root, 
     pageHead(admin ? 'Classes' : 'My classes', admin ? 'Group students into classes (batches) and give each class its teachers.' : 'Classes you teach.',
       h('label', { class: 'check inline' }, h('input', { type: 'checkbox', onchange: (e) => { showArchived = e.target.checked; draw(); } }), 'Show archived'),
+      select([{ value: '', label: 'BW + General' }, { value: 'bw', label: 'BW classes' }, { value: 'general', label: 'General classes' }], '',
+        { onchange: (e) => { group = e.target.value; draw(); }, 'aria-label': 'Group' }),
       admin ? h('button', { class: 'btn', onclick: () => editBatch() }, '+ New class') : null),
     card(null, listBox));
   await load();

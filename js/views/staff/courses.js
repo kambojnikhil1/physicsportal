@@ -1,6 +1,6 @@
 // Staff: all courses, create a new one.
 import { sb, q } from '../../supa.js';
-import { h, add, pageHead, modal, field, levelLabel, formData, badge } from '../../ui.js';
+import { h, add, pageHead, modal, field, levelLabel, formData, badge, COHORTS, cohortBadge } from '../../ui.js';
 import { LEVELS } from '../../config.js';
 import { coverStyle, COVERS, ICONS } from '../../course/data.js';
 
@@ -21,6 +21,10 @@ export function courseForm(c = {}, onSave) {
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Which classes see it'),
       h('div', { class: 'chips-select' }, LEVELS.map((l) => h('label', { class: 'check inline' },
         h('input', { type: 'checkbox', name: `lvl_${l.value}`, checked: (c.levels || []).includes(l.value) }), l.label)))),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Which groups see it'),
+      h('div', { class: 'chips-select' }, COHORTS.map((g) => h('label', { class: 'check inline' },
+        h('input', { type: 'checkbox', name: `grp_${g.value}`, checked: (c.cohorts || ['bw', 'general']).includes(g.value) }),
+        g.value === 'bw' ? 'BW (school classes)' : 'General (people who signed up)')))),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Icon'), iconRow),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Cover colour'), colorRow),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'published', checked: !!c.published }), 'Published (students in those classes can see it)'),
@@ -33,6 +37,9 @@ export function courseForm(c = {}, onSave) {
       title: d.title.trim(), subtitle: d.subtitle.trim() || null, description: d.description.trim() || null,
       levels: LEVELS.filter((l) => d[`lvl_${l.value}`]).map((l) => l.value), icon, color, published: d.published,
     };
+    // Only send groups once the database has them (migration 0017).
+    const groups = COHORTS.map((g) => g.value).filter((g) => d[`grp_${g}`]);
+    if ('cohorts' in c || groups.length < COHORTS.length) row.cohorts = groups;
     try { await onSave(row); } catch (ex) { err.textContent = ex.message; }
   };
   return form;
@@ -65,6 +72,7 @@ export default async function courses(root, { session }) {
           h('div', { class: 'course-levels' }, (c.levels || []).map((l) => h('span', levelLabel(l).replace(/ \(.*\)/, ''))))),
         h('div', { class: 'course-body' },
           h('h3', c.title, c.published ? badge('Published', 'good') : badge('Draft', 'warn')),
+          c.cohorts ? h('div', { class: 'course-groups' }, c.cohorts.length ? c.cohorts.map(cohortBadge) : badge('No group sees it', 'bad')) : null,
           c.subtitle ? h('p', { class: 'muted small' }, c.subtitle) : null,
           h('div', { class: 'course-meta' },
             h('span', { class: 'muted small' }, `${chapters.filter((x) => x.course_id === c.id).length} chapters · ${pg.length} pages`),
