@@ -145,6 +145,24 @@ function draggable(svg, handle, onMove) {
 const num = (wrap, key, def) => { const v = parseFloat(wrap.dataset[key]); return Number.isFinite(v) ? v : def; };
 const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+
+// Run fn(t) every frame while the diagram is on screen (stops when it is removed).
+function animate(wrap, fn) {
+  let raf = 0; let visible = true; let t0 = performance.now(); let paused = false; let tp = 0;
+  const loop = (now) => {
+    if (!wrap.isConnected) return;
+    if (visible && !paused) fn(Math.max(0, (now - t0) / 1000));
+    raf = requestAnimationFrame(loop);
+  };
+  if ('IntersectionObserver' in window) new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(wrap);
+  if (reduced()) { fn(0); paused = true; }
+  raf = requestAnimationFrame(loop);
+  return {
+    toggle() { paused = !paused; if (paused) tp = performance.now(); else t0 += performance.now() - tp; return paused; },
+    get paused() { return paused; },
+  };
+}
+
 // Small deterministic random numbers (so a set of shots looks the same each visit until "New set").
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
 function gauss(r) { let u = 0; let v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
@@ -662,6 +680,363 @@ D.upthrust = (wrap) => {
   draw();
 };
 
+
+// 5 Energy transfers on a track: GPE ↔ KE, with optional friction losses.
+D['energy-track'] = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 290);
+  const c = controls(wrap);
+  const mS = slider(c, { label: 'Mass', min: 0.5, max: 5, step: 0.5, value: num(wrap, 'm', 2), unit: 'kg' }, reset);
+  const fS = slider(c, { label: 'Friction force', min: 0, max: 4, step: 0.5, value: num(wrap, 'friction', 0), unit: 'N' }, reset);
+  const play = button(c, '▶ Release', () => (running ? stop() : start()), 'pd-primary');
+  const out = readout(wrap);
+  const g = 9.81; const x0 = 30; const x1 = 470; const base = 250; const pxm = 40; // 40 px per metre
+  const yOf = (x) => { const u = (x - x0) / (x1 - x0); return 4.6 * (0.5 + 0.5 * Math.cos(u * Math.PI * 2.2)) * (1 - 0.45 * u) + 0.1; }; // height in m
+  const trackG = el('g', {}, svg); const live = el('g', {}, svg);
+  let d = '';
+  for (let i = 0; i <= 200; i++) { const x = x0 + ((x1 - x0) * i) / 200; d += `${i ? 'L' : 'M'}${x},${base - yOf(x) * pxm}`; }
+  el('path', { d: `${d}L${x1},${base}L${x0},${base}Z`, class: 'pd-body' }, trackG);
+  el('line', { x1: 0, y1: base, x2: x1 + 10, y2: base, class: 'pd-ground' }, trackG);
+  // arc length lookup
+  const S = [0]; const X = [x0];
+  for (let i = 1; i <= 600; i++) { const xa = x0 + ((x1 - x0) * (i - 1)) / 600; const xb = x0 + ((x1 - x0) * i) / 600; S.push(S[i - 1] + Math.hypot((xb - xa) / pxm, yOf(xb) - yOf(xa))); X.push(xb); }
+  const xAt = (s) => { let i = S.findIndex((v) => v >= s); if (i <= 0) return i === 0 ? x0 : x1; const f = (s - S[i - 1]) / (S[i] - S[i - 1]); return X[i - 1] + f * (X[i] - X[i - 1]); };
+  let s; let v; let heat; let running = false; let raf = 0; let last = 0; let dir = 1;
+  const h0 = yOf(x0 + 0.001);
+  function reset() { stop(); s = 0; v = 0; heat = 0; dir = 1; frame(); }
+  function energies() { const m = mS.value; const h = yOf(xAt(s)); return { gpe: m * g * h, ke: 0.5 * m * v * v, th: heat, tot: m * g * h0 }; }
+  function frame() {
+    clear(live);
+    const x = xAt(s); const y = base - yOf(x) * pxm;
+    el('circle', { cx: x, cy: y - 10, r: 10, class: 'pd-ball' }, live);
+    const e = energies(); const bx = 530; const bw = 46; const top = 30; const hmax = 210; const sc = hmax / Math.max(e.tot, 1);
+    [['GPE', e.gpe, 'b'], ['KE', e.ke, 'a'], ['thermal', e.th, 'c']].forEach(([lab, val, cl], i) => {
+      const hh = Math.max(0, val * sc);
+      el('rect', { x: bx + i * (bw + 14), y: top + hmax - hh, width: bw, height: hh, rx: 4, class: `pd-fill-${cl}` }, live);
+      el('text', { x: bx + i * (bw + 14) + bw / 2, y: top + hmax + 16, class: 'pd-tick', 'text-anchor': 'middle' }, live, lab);
+      el('text', { x: bx + i * (bw + 14) + bw / 2, y: top + hmax - hh - 6, class: 'pd-tick', 'text-anchor': 'middle' }, live, `${fmt(val, 0)} J`);
+    });
+    el('line', { x1: bx - 6, y1: top, x2: bx + 3 * bw + 34, y2: top, class: 'pd-line pd-muted', 'stroke-dasharray': '4 4' }, live);
+    el('text', { x: bx - 6, y: top - 8, class: 'pd-tick' }, live, `total ${fmt(e.tot, 0)} J`);
+    out([['height', `${fmt(yOf(x), 2)} m`, 'b'], ['speed', `${fmt(Math.abs(v), 2)} m s⁻¹`, 'a'], ['GPE + KE + thermal', `${fmt(e.gpe + e.ke + e.th, 0)} J`, 'c']]);
+  }
+  function start() {
+    if (s > 0 && !running && Math.abs(v) < 1e-6 && heat > 0) reset();
+    running = true; play.textContent = '⏸ Pause'; last = performance.now();
+    const step = (now) => {
+      let dt = Math.min(0.04, (now - last) / 1000); last = now;
+      for (let k = 0; k < 8; k++) {
+        const h = dt / 8; const m = mS.value;
+        const x = xAt(s); const slope = (yOf(x + 0.5) - yOf(x - 0.5)) / (1 / pxm); const sinA = slope / Math.hypot(1, slope);
+        let a = -g * sinA;
+        if (fS.value > 0) { if (Math.abs(v) > 1e-3) a -= Math.sign(v) * fS.value / m; else if (Math.abs(g * sinA) <= fS.value / m) { v = 0; a = 0; } }
+        const vNew = v + a * h; const ds = (v + vNew) / 2 * h;
+        heat += fS.value * Math.abs(ds); v = vNew; s = clamp(s + ds, 0, S[S.length - 1]);
+        if (s <= 0 || s >= S[S.length - 1]) v = -v * 0.0;
+      }
+      // keep energy book-keeping exact
+      const e = energies(); const keNeeded = e.tot - e.gpe - e.th; const m = mS.value;
+      if (keNeeded <= 0) { heat = Math.max(0, e.tot - e.gpe); v = 0; } else v = Math.sign(v || 1) * Math.sqrt((2 * keNeeded) / m);
+      frame();
+      const stuck = fS.value > 0 && Math.abs(v) < 0.02 && heat > 1;
+      if (running && !stuck && wrap.isConnected) raf = requestAnimationFrame(step); else stop();
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function stop() { running = false; cancelAnimationFrame(raf); play.textContent = '▶ Release'; }
+  note(wrap, 'With no friction, GPE and KE swap back and forth and the total never changes. Add friction: work done against it becomes thermal energy, so the ball never climbs back to its starting height. The total (dashed line) is always the same.');
+  reset();
+};
+
+// 6 Force–extension graph: Hooke's law region, elastic limit, plastic deformation and work done.
+D['force-extension'] = (wrap) => {
+  const svg = svgBox(wrap, 720, 270);
+  const c = controls(wrap);
+  const fS = slider(c, { label: 'Load F', min: 0, max: 60, step: 1, value: num(wrap, 'f', 20), unit: 'N' }, draw);
+  const unload = toggle(c, 'Remove the load (unload)', false, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const k = 2000; const FL = 40; // limit of proportionality (N); elastic limit just after
+  const ext = (F) => (F <= FL ? F / k : FL / k + ((F - FL) / k) * (1 + ((F - FL) / 6) ** 1.4)); // m
+  const Fmax = 60; let maxF = 0;
+  function draw() {
+    clear(layer);
+    const F = fS.value; if (!unload.checked) maxF = F;
+    const g1 = el('g', {}, layer);
+    const A = axes(svgProxy(svg, g1), { xmin: 0, xmax: ext(Fmax) * 1000 * 1.05, ymin: 0, ymax: 65, xlabel: 'extension x / mm', ylabel: 'F / N', w: 380, h: 210 });
+    let d = ''; for (let i = 0; i <= 120; i++) { const f = (Fmax * i) / 120; d += `${i ? 'L' : 'M'}${A.X(ext(f) * 1000)},${A.Y(f)}`; }
+    el('path', { d, class: 'pd-curve pd-muted', opacity: 0.5 }, A.plotG);
+    el('circle', { cx: A.X(ext(FL) * 1000), cy: A.Y(FL), r: 4, class: 'pd-fill-ink' }, A.plotG);
+    el('text', { x: A.X(ext(FL) * 1000) + 10, y: A.Y(FL) + 16, class: 'pd-tick' }, A.plotG, 'limit of proportionality');
+    const peak = maxF;
+    let area = `M${A.X(0)},${A.Y(0)}`; for (let i = 0; i <= 60; i++) { const f = (peak * i) / 60; area += `L${A.X(ext(f) * 1000)},${A.Y(f)}`; } area += `L${A.X(ext(peak) * 1000)},${A.Y(0)}Z`;
+    el('path', { d: area, class: 'pd-area' }, A.plotG);
+    el('path', { d: area.replace(/Z$/, ''), class: 'pd-curve pd-a', fill: 'none' }, A.plotG);
+    let perm = 0;
+    if (unload.checked && peak > FL) {
+      perm = ext(peak) - peak / k;
+      el('line', { x1: A.X(ext(peak) * 1000), y1: A.Y(peak), x2: A.X(perm * 1000), y2: A.Y(0), class: 'pd-line pd-b pd-thick' }, A.plotG);
+      el('text', { x: A.X(perm * 1000), y: A.Y(0) - 8, class: 'pd-tick pd-fill-b', 'text-anchor': 'middle' }, A.plotG, 'permanent extension');
+    } else if (unload.checked) {
+      el('text', { x: A.X(1), y: A.Y(58), class: 'pd-tick pd-fill-good' }, A.plotG, 'returns to original length: elastic');
+    }
+    // spring picture
+    const sx = 560; const top = 20; const L0 = 90; const len = L0 + (unload.checked ? perm : ext(F)) * 1000 * 4;
+    el('line', { x1: sx - 50, y1: top, x2: sx + 50, y2: top, class: 'pd-ground' }, layer);
+    let z = `M${sx},${top}`; const n = 14; for (let i = 1; i <= n; i++) z += `L${sx + (i % 2 ? 14 : -14)},${top + (len * i) / (n + 1)}`; z += `L${sx},${top + len}`;
+    el('path', { d: z, class: 'pd-line pd-ink' }, layer);
+    if (!unload.checked && F > 0) { el('rect', { x: sx - 16, y: top + len, width: 32, height: 12 + F / 3, rx: 3, class: 'pd-body2' }, layer); el('text', { x: sx + 24, y: top + len + 14, class: 'pd-label' }, layer, `${F} N`); }
+    const E = unload.checked ? 0 : 0.5 * Math.min(F, FL) * Math.min(ext(F), FL / k);
+    out(unload.checked ? [['permanent extension', `${fmt(perm * 1000, 1)} mm`, 'b'], ['', peak > FL ? 'loaded past the elastic limit: plastic deformation' : 'still elastic: no permanent change']] :
+      [['extension', `${fmt(ext(F) * 1000, 1)} mm`, 'a'], ['spring constant (straight part)', `${k} N m⁻¹`], F <= FL ? ['elastic potential energy ½Fx', `${fmt(E, 3)} J`, 'c'] : ['beyond the limit of proportionality', 'F ∝ x no longer holds', 'c']]);
+  }
+  note(wrap, 'Up to the limit of proportionality the graph is straight (Hooke\'s law, F = kx). Load past the elastic limit, then tick "Remove the load": the wire comes back along a line parallel to the loading line and keeps a permanent extension. The shaded area is the work done stretching it.');
+  draw();
+};
+
+
+// 7.1/7.2 Progressive wave: transverse or longitudinal, with v = fλ and phase difference.
+D.wave = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 250);
+  const c = controls(wrap);
+  const A = slider(c, { label: 'Amplitude', min: 0.2, max: 1, step: 0.1, value: num(wrap, 'amp', 0.6), unit: 'cm' }, () => {});
+  const L = slider(c, { label: 'Wavelength λ', min: 1, max: 6, step: 0.5, value: num(wrap, 'lambda', 3), unit: 'm' }, () => {});
+  const F = slider(c, { label: 'Frequency f', min: 0.1, max: 1, step: 0.05, value: num(wrap, 'f', 0.4), unit: 'Hz' }, () => {});
+  const P2 = slider(c, { label: 'Second marked point at', min: 0, max: 12, step: 0.25, value: num(wrap, 'x2', 4.5), unit: 'm' }, () => {});
+  const lon = toggle(c, 'Longitudinal', wrap.dataset.type === 'longitudinal', () => {});
+  const anim = animate(wrap, frame);
+  const pb = button(c, '⏸ Pause', () => { pb.textContent = anim.toggle() ? '▶ Play' : '⏸ Pause'; });
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const x0 = 40; const xs = 52; const y0 = 115; const ys = 70; // 52 px per metre, 70 px per cm
+  function frame(t) {
+    clear(layer);
+    const lam = L.value; const f = F.value; const a = A.value; const k = (2 * Math.PI) / lam; const w = 2 * Math.PI * f;
+    el('line', { x1: x0, y1: y0, x2: W - 20, y2: y0, class: 'pd-line pd-muted', 'stroke-dasharray': '3 5' }, layer);
+    const disp = (x) => a * Math.sin(w * t - k * x);
+    if (!lon.checked) {
+      let d = ''; for (let i = 0; i <= 240; i++) { const x = (12.5 * i) / 240; d += `${i ? 'L' : 'M'}${x0 + x * xs},${y0 - disp(x) * ys}`; }
+      el('path', { d, class: 'pd-curve pd-a' }, layer);
+    } else {
+      for (let i = 0; i <= 100; i++) { const xe = (12.5 * i) / 100; const X = x0 + (xe + disp(xe) * 0.35) * xs; el('line', { x1: X, y1: y0 - 55, x2: X, y2: y0 + 55, class: 'pd-line pd-a', opacity: 0.8 }, layer); }
+    }
+    const mark = (xe, cls, label) => {
+      const dx = lon.checked ? disp(xe) * 0.35 * xs : 0; const dy = lon.checked ? 0 : -disp(xe) * ys;
+      el('circle', { cx: x0 + xe * xs + dx, cy: y0 + dy, r: 7, class: `pd-fill-${cls}` }, layer);
+      el('text', { x: x0 + xe * xs, y: y0 + 88, class: `pd-label pd-fill-${cls}`, 'text-anchor': 'middle' }, layer, label);
+    };
+    mark(1, 'c', 'P'); mark(1 + P2.value, 'b', 'Q');
+    // wavelength bracket
+    el('line', { x1: x0 + 1 * xs, y1: 22, x2: x0 + (1 + lam) * xs, y2: 22, class: 'pd-line pd-ink', 'marker-end': arrowAttr(svg, 'ink'), 'marker-start': arrowAttr(svg, 'ink') }, layer);
+    el('text', { x: x0 + (1 + lam / 2) * xs, y: 16, class: 'pd-label', 'text-anchor': 'middle' }, layer, 'λ');
+    const ph = ((P2.value % lam) / lam) * 360;
+    out([['wave speed v = fλ', `${fmt(f, 2)} × ${fmt(lam, 1)} = ${fmt(f * lam, 2)} m s⁻¹`, 'a'], ['period T = 1/f', `${fmt(1 / f, 2)} s`], ['phase difference P to Q', `${fmt(ph, 0)}°  (${fmt(ph / 360, 2)} of a cycle)`, 'b']]);
+  }
+  note(wrap, 'Each particle only oscillates about its own rest position; the wave carries energy, not the medium. Points a whole number of wavelengths apart are in phase (0°); half a wavelength apart they are in antiphase (180°). Tick "Longitudinal" to see compressions and rarefactions.');
+};
+
+// 7.3 Doppler effect for a moving sound source.
+D.doppler = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 260);
+  const c = controls(wrap);
+  const vs = slider(c, { label: 'Source speed', min: 0, max: 250, step: 10, value: num(wrap, 'vs', 100), unit: 'm s⁻¹' }, () => { fronts.length = 0; sx = 120; });
+  const fS = slider(c, { label: 'Source frequency', min: 200, max: 800, step: 50, value: num(wrap, 'fs', 400), unit: 'Hz' }, () => {});
+  const out = readout(wrap);
+  const v = 340; const scale = 0.25; // px per metre
+  const fronts = []; let sx = 120; let lastEmit = -1; let lastT = 0;
+  const layer = el('g', {}, svg);
+  animate(wrap, (t) => {
+    const dt = Math.min(0.05, t - lastT); lastT = t;
+    const slow = 0.5; // half real time
+    sx += vs.value * scale * dt * slow;
+    if (sx > W - 60) { sx = 120; fronts.length = 0; }
+    if (t - lastEmit > 0.18) { fronts.push({ x: sx, t }); lastEmit = t; }
+    clear(layer);
+    for (let i = fronts.length - 1; i >= 0; i--) {
+      const r = (t - fronts[i].t) * v * scale * slow;
+      if (r > 700) { fronts.splice(i, 1); continue; }
+      el('circle', { cx: fronts[i].x, cy: 130, r, class: 'pd-line pd-a', opacity: Math.max(0.15, 1 - r / 700) }, layer);
+    }
+    el('circle', { cx: sx, cy: 130, r: 8, class: 'pd-ball' }, layer);
+    arrow(svg, layer, sx + 10, 130, sx + 10 + vs.value / 4, 130, 'c', { class: 'pd-line pd-c pd-thick' });
+    el('text', { x: W - 20, y: 30, class: 'pd-label pd-fill-good', 'text-anchor': 'end' }, layer, '👂 observer in front');
+    el('text', { x: 20, y: 30, class: 'pd-label pd-fill-b' }, layer, '👂 observer behind');
+  });
+  function draw() {
+    const fs = fS.value; const u = vs.value;
+    const front = u < v ? (fs * v) / (v - u) : Infinity; const back = (fs * v) / (v + u);
+    out([['in front: f v/(v − vₛ)', u < v ? `${fmt(front, 0)} Hz (higher pitch)` : 'sonic boom', 'a'], ['behind: f v/(v + vₛ)', `${fmt(back, 0)} Hz (lower pitch)`, 'b'], ['speed of sound', `${v} m s⁻¹`]]);
+  }
+  vs.input.addEventListener('input', draw); fS.input.addEventListener('input', draw);
+  note(wrap, 'The source catches up with the waves it has already sent forwards, so they bunch up: shorter wavelength, higher observed frequency. Behind the source they are stretched out. The waves themselves still travel at the speed of sound. (Animation slowed down.)');
+  draw();
+};
+
+// 7.5 Polarisation: Malus's law with a polariser and an analyser.
+D.malus = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 240);
+  const c = controls(wrap);
+  const th = slider(c, { label: 'Angle between polariser and analyser θ', min: 0, max: 180, step: 5, value: num(wrap, 'angle', 30), unit: '°' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  function disc(cx, ang, label) {
+    el('circle', { cx, cy: 100, r: 46, class: 'pd-ring' }, layer);
+    for (let i = -4; i <= 4; i++) {
+      const o = i * 9; const ca = Math.cos(rad(ang)); const sa = Math.sin(rad(ang)); const len = Math.sqrt(Math.max(0, 46 * 46 - o * o));
+      el('line', { x1: cx + o * ca - len * sa * 0.95, y1: 100 + o * sa + len * ca * 0.95, x2: cx + o * ca + len * sa * 0.95, y2: 100 + o * sa - len * ca * 0.95, class: 'pd-line pd-muted' }, layer);
+    }
+    el('text', { x: cx, y: 168, class: 'pd-tick', 'text-anchor': 'middle' }, layer, label);
+  }
+  function draw() {
+    clear(layer);
+    const t = th.value; const I = Math.cos(rad(t)) ** 2;
+    // unpolarised light: arrows in many directions
+    for (let i = 0; i < 6; i++) { const a = rad(i * 30); el('line', { x1: 60 - 22 * Math.sin(a), y1: 100 - 22 * Math.cos(a), x2: 60 + 22 * Math.sin(a), y2: 100 + 22 * Math.cos(a), class: 'pd-line pd-c' }, layer); }
+    el('text', { x: 60, y: 168, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'unpolarised');
+    disc(160, 0, 'polariser');
+    el('line', { x1: 230, y1: 72, x2: 230, y2: 128, class: 'pd-line pd-c pd-thick' }, layer);
+    el('text', { x: 230, y: 168, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'I₀ (vertical)');
+    disc(310, t, `analyser at ${t}°`);
+    const len = 28 * Math.abs(Math.cos(rad(t)));
+    el('line', { x1: 385 - len * Math.sin(rad(t)), y1: 100 - len * Math.cos(rad(t)) * -1, x2: 385 + len * Math.sin(rad(t)), y2: 100 + len * Math.cos(rad(t)) * -1, class: 'pd-line pd-c pd-thick', opacity: Math.max(0.15, I) }, layer);
+    el('text', { x: 385, y: 168, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'I');
+    const gG = el('g', { transform: 'translate(400,0)' }, layer);
+    const Ax = axes(svgProxy(svg, gG), { xmin: 0, xmax: 180, ymin: 0, ymax: 1.1, xstep: 45, ystep: 0.5, xlabel: 'θ / °', ylabel: 'I / I₀', w: 250, h: 170, x: 50, y: 20 });
+    el('path', { d: pathOf((x) => Math.cos(rad(x)) ** 2, 0, 180, Ax.X, Ax.Y), class: 'pd-curve pd-a' }, Ax.plotG);
+    el('circle', { cx: Ax.X(t), cy: Ax.Y(I), r: 5, class: 'pd-fill-c' }, Ax.plotG);
+    out([['I = I₀ cos²θ', `${fmt(I * 100, 1)} % of I₀`, 'c']]);
+  }
+  note(wrap, 'The polariser lets through only the vertical component of the oscillations. The analyser passes the component along its own axis, amplitude A₀cos θ, so intensity (∝ amplitude²) is I₀cos²θ. At 90° no light gets through.');
+  draw();
+};
+
+// 8.1 Stationary waves: two opposite travelling waves, their sum, nodes and antinodes.
+D.stationary = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 250);
+  const c = controls(wrap);
+  const n = slider(c, { label: 'Harmonic n', min: 1, max: 6, step: 1, value: num(wrap, 'n', 3) }, () => {});
+  const showParts = toggle(c, 'Show the two travelling waves', true, () => {});
+  const anim = animate(wrap, frame);
+  const pb = button(c, '⏸ Pause', () => { pb.textContent = anim.toggle() ? '▶ Play' : '⏸ Pause'; });
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const x0 = 50; const Lp = 620; const y0 = 125; const a = 40;
+  function frame(t) {
+    clear(layer);
+    const lam = (2 * Lp) / n.value; const k = (2 * Math.PI) / lam; const w = 2 * Math.PI * 0.35;
+    el('line', { x1: x0, y1: 60, x2: x0, y2: 190, class: 'pd-ground' }, layer); el('line', { x1: x0 + Lp, y1: 60, x2: x0 + Lp, y2: 190, class: 'pd-ground' }, layer);
+    const path = (fn, cls, extra = {}) => { let d = ''; for (let i = 0; i <= 200; i++) { const x = (Lp * i) / 200; d += `${i ? 'L' : 'M'}${x0 + x},${y0 - fn(x)}`; } el('path', { d, class: `pd-curve ${cls}`, ...extra }, layer); };
+    if (showParts.checked) {
+      path((x) => a * 0.5 * Math.sin(w * t - k * x), 'pd-c', { opacity: 0.55, 'stroke-width': 2 });
+      path((x) => -a * 0.5 * Math.sin(w * t + k * x), 'pd-b', { opacity: 0.55, 'stroke-width': 2 });
+    }
+    path((x) => a * Math.cos(w * t) * Math.sin(k * x) * -1, 'pd-a');
+    for (let i = 0; i <= n.value; i++) { const X = x0 + (i * lam) / 2; el('circle', { cx: X, cy: y0, r: 5, class: 'pd-fill-ink' }, layer); el('text', { x: X, y: y0 + 72, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'N'); }
+    for (let i = 0; i < n.value; i++) { const X = x0 + ((i + 0.5) * lam) / 2; el('text', { x: X, y: y0 + 72, class: 'pd-tick pd-fill-a', 'text-anchor': 'middle' }, layer, 'A'); }
+    out([['wavelength', `λ = 2L/${n.value} = ${fmt(2 / n.value, 3)} L`, 'a'], ['nodes N', `${n.value + 1}`], ['antinodes A', `${n.value}`], ['frequency', `${n.value} × f₁`]]);
+  }
+  note(wrap, 'Two waves of the same frequency and amplitude travelling in opposite directions superpose. Nodes (N) never move; antinodes (A) oscillate with the largest amplitude. Node to node is λ/2. All points between two neighbouring nodes move in phase.');
+};
+
+// 8.3 Young's double slit: fringe pattern and fringe spacing x = λD/a.
+D['double-slit'] = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 230);
+  const c = controls(wrap);
+  const lam = slider(c, { label: 'Wavelength λ', min: 400, max: 700, step: 10, value: num(wrap, 'lambda', 600), unit: 'nm' }, draw);
+  const aS = slider(c, { label: 'Slit separation a', min: 0.2, max: 1, step: 0.05, value: num(wrap, 'a', 0.5), unit: 'mm' }, draw);
+  const DS = slider(c, { label: 'Slits to screen D', min: 0.5, max: 3, step: 0.1, value: num(wrap, 'd', 1.5), unit: 'm' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  function colour(nm) { // approximate visible colour
+    const h = nm < 440 ? 270 : nm < 490 ? 270 - (nm - 440) * 1.8 : nm < 510 ? 180 - (nm - 490) * 2.5 : nm < 580 ? 130 - (nm - 510) * 1.3 : nm < 645 ? 45 - (nm - 580) * 0.6 : 5;
+    return `hsl(${h},100%,55%)`;
+  }
+  function draw() {
+    clear(layer);
+    const x = (lam.value * 1e-9 * DS.value) / (aS.value * 1e-3); // m
+    const pxPerMm = 40; const cx = 360; const col = colour(lam.value);
+    el('rect', { x: 20, y: 30, width: 680, height: 70, rx: 6, fill: '#000' }, layer);
+    for (let px = 22; px < 698; px += 2) {
+      const ymm = (px - cx) / pxPerMm; const I = Math.cos((Math.PI * ymm * 1e-3) / x) ** 2;
+      el('rect', { x: px, y: 32, width: 2, height: 66, fill: col, opacity: I.toFixed(3) }, layer);
+    }
+    // intensity graph
+    let d = ''; for (let px = 22; px <= 698; px += 2) { const ymm = (px - cx) / pxPerMm; const I = Math.cos((Math.PI * ymm * 1e-3) / x) ** 2; d += `${px === 22 ? 'M' : 'L'}${px},${200 - I * 80}`; }
+    el('path', { d, class: 'pd-curve pd-a' }, layer);
+    el('line', { x1: 20, y1: 200, x2: 700, y2: 200, class: 'pd-axis' }, layer);
+    const xp = x * 1000 * pxPerMm;
+    if (xp > 6 && xp < 330) {
+      el('line', { x1: cx, y1: 108, x2: cx + xp, y2: 108, class: 'pd-line pd-c', 'marker-end': arrowAttr(svg, 'c'), 'marker-start': arrowAttr(svg, 'c') }, layer);
+      el('text', { x: cx + xp / 2, y: 124, class: 'pd-label pd-fill-c', 'text-anchor': 'middle' }, layer, 'x');
+    }
+    el('text', { x: cx, y: 22, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'central bright fringe');
+    out([['fringe spacing x = λD/a', `${fmt(x * 1000, 2)} mm`, 'c'], ['path difference at 1st bright fringe', `1λ = ${lam.value} nm`], ['at 1st dark fringe', `½λ = ${lam.value / 2} nm`]]);
+  }
+  note(wrap, 'Bright fringes are where the path difference from the two slits is a whole number of wavelengths (constructive). Dark fringes are where it is a half-odd number of wavelengths (destructive). Longer λ, larger D or closer slits spread the fringes out.');
+  draw();
+};
+
+// 8.3 Two-source interference: crests from two coherent sources and the lines of maxima and minima.
+D['two-source'] = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 300);
+  const c = controls(wrap);
+  const lam = slider(c, { label: 'Wavelength', min: 14, max: 40, step: 2, value: num(wrap, 'lambda', 24), unit: 'mm' }, () => {});
+  const sep = slider(c, { label: 'Source separation', min: 30, max: 120, step: 5, value: num(wrap, 'sep', 70), unit: 'mm' }, () => {});
+  const ph = toggle(c, 'Sources in antiphase', false, () => {});
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  const sx = 40; const cy = 150; const k = 1.6; // px per mm
+  animate(wrap, (t) => {
+    clear(layer);
+    const L = lam.value * k; const s = sep.value * k; const off = (t * 0.6 * L) % L;
+    const S1 = { x: sx, y: cy - s / 2 }; const S2 = { x: sx, y: cy + s / 2 };
+    const gC = el('g', {}, layer);
+    [S1, S2].forEach((S, i) => {
+      const shift = i === 1 && ph.checked ? L / 2 : 0;
+      for (let r = (off + shift) % L; r < 760; r += L) el('circle', { cx: S.x, cy: S.y, r, class: i ? 'pd-line pd-b' : 'pd-line pd-a', opacity: 0.55 }, gC);
+    });
+    [S1, S2].forEach((S) => el('circle', { cx: S.x, cy: S.y, r: 5, class: 'pd-fill-ink' }, layer));
+    // antinodal / nodal lines (far-field directions): path difference d sinθ = mλ
+    const lines = [];
+    for (let m = -6; m <= 6; m++) {
+      const pd = ph.checked ? m + 0.5 : m; const sn = (pd * lam.value) / sep.value;
+      if (Math.abs(sn) < 1) lines.push(Math.asin(sn));
+    }
+    lines.forEach((a) => el('line', { x1: sx, y1: cy, x2: sx + 700 * Math.cos(a), y2: cy + 700 * Math.sin(a), class: 'pd-line pd-c', 'stroke-dasharray': '6 5', opacity: 0.85 }, layer));
+    out([['dashed lines', ph.checked ? 'maxima (path difference (n + ½)λ, sources in antiphase)' : 'maxima (path difference nλ)', 'c'], ['number of maxima', `${lines.length}`]]);
+  });
+  note(wrap, 'Where crests from both sources meet (and troughs meet troughs), the waves reinforce: a maximum. Where a crest meets a trough they cancel: a minimum. The sources must be coherent (constant phase difference) for the pattern to stay still.');
+};
+
+// 8.4 Diffraction grating: d sinθ = nλ.
+D.grating = (wrap) => {
+  const W = 720; const svg = svgBox(wrap, W, 260);
+  const c = controls(wrap);
+  const N = slider(c, { label: 'Lines per mm', min: 100, max: 800, step: 50, value: num(wrap, 'lines', 300) }, draw);
+  const lam = slider(c, { label: 'Wavelength λ', min: 400, max: 700, step: 10, value: num(wrap, 'lambda', 590), unit: 'nm' }, draw);
+  const out = readout(wrap);
+  const layer = el('g', {}, svg);
+  function draw() {
+    clear(layer);
+    const d = 1e-3 / N.value; const l = lam.value * 1e-9; const nmax = Math.floor(d / l);
+    const gx = 120; const cy = 130; const R = 100;
+    el('line', { x1: 20, y1: cy, x2: gx, y2: cy, class: 'pd-line pd-c pd-thick' }, layer);
+    el('rect', { x: gx - 3, y: cy - 70, width: 6, height: 140, class: 'pd-body2' }, layer);
+    el('text', { x: gx, y: cy + 88, class: 'pd-tick', 'text-anchor': 'middle' }, layer, 'grating');
+    el('path', { d: `M${gx + R * Math.cos(rad(-80))},${cy + R * Math.sin(rad(-80))} A${R},${R} 0 0 1 ${gx + R * Math.cos(rad(80))},${cy + R * Math.sin(rad(80))}`, class: 'pd-line pd-muted', 'stroke-dasharray': '3 5' }, layer);
+    const rows = [];
+    for (let n = -nmax; n <= nmax; n++) {
+      const a = Math.asin((n * l) / d);
+      el('line', { x1: gx, y1: cy, x2: gx + R * Math.cos(a), y2: cy - R * Math.sin(a), class: 'pd-line pd-c', opacity: n === 0 ? 1 : 0.8 }, layer);
+      el('circle', { cx: gx + R * Math.cos(a), cy: cy - R * Math.sin(a), r: 6, class: 'pd-fill-c' }, layer);
+      el('text', { x: gx + (R + 22) * Math.cos(a), y: cy - (R + 22) * Math.sin(a) + 4, class: 'pd-label', 'text-anchor': 'middle' }, layer, `n=${n}`);
+      if (n > 0) rows.push([`order ${n}`, `θ = ${fmt((a * 180) / Math.PI, 1)}°`]);
+    }
+    out([['d = 1/N', `${fmt(d * 1e6, 3)} μm`, 'a'], ['highest order: n ≤ d/λ', `${nmax}`, 'c'], ...rows]);
+  }
+  note(wrap, 'd sin θ = nλ. More lines per mm means a smaller d, so the orders spread to larger angles and fewer orders fit before θ reaches 90°.');
+  draw();
+};
+
 // ---------- Public ------------------------------------------------------------
 export const DIAGRAMS = Object.keys(D);
 // Names shown in the composer's "Interactive diagram" list.
@@ -678,6 +1053,15 @@ export const DIAGRAM_LABELS = {
   collision: 'Collisions and conservation of momentum',
   moments: 'Balancing a beam (principle of moments)',
   upthrust: 'Pressure with depth and upthrust',
+  'energy-track': 'Energy on a track (GPE, KE, thermal)',
+  'force-extension': 'Force–extension, elastic and plastic',
+  wave: 'Progressive wave (transverse / longitudinal)',
+  doppler: 'Doppler effect (moving source)',
+  malus: 'Polarisation and Malus\'s law',
+  stationary: 'Stationary waves and harmonics',
+  'double-slit': 'Young\'s double slit fringes',
+  'two-source': 'Two-source interference pattern',
+  grating: 'Diffraction grating orders',
 };
 
 export function renderDiagrams(root) {
