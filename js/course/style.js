@@ -200,6 +200,7 @@ ${S} .pd-slider input{width:100%;accent-color:var(--accent);margin:0}
 ${S} .pd-slider output{font-weight:700;min-width:5.5em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 ${S} .pd-btn{font:inherit;font-size:.95em;padding:.35em .9em;border-radius:99px;border:1px solid var(--line);background:var(--panel-solid,#111836);color:var(--ink);cursor:pointer}
 ${S} .pd-btn:hover{border-color:var(--accent)} ${S} .pd-primary{background:var(--accent);color:var(--accent-ink,#04111f);border-color:transparent;font-weight:700}
+${S} .pd-select{font:inherit;font-size:.95em;padding:.35em .6em;border-radius:8px;border:1px solid var(--line);background:var(--panel-solid,#111836);color:var(--ink)}
 ${S} .pd-toggle{display:flex;align-items:center;gap:.4em;cursor:pointer;color:var(--muted)} ${S} .pd-toggle input{accent-color:var(--accent)}
 ${S} .pd-read{display:flex;flex-wrap:wrap;gap:.4em;margin:.5em 0 .2em}
 ${S} .pd-chip{font-size:.82em;padding:.25em .7em;border-radius:99px;background:var(--panel-solid,#111836);border:1px solid var(--line);font-variant-numeric:tabular-nums}
