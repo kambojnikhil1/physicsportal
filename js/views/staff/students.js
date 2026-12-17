@@ -1,9 +1,9 @@
-import { sb, q } from '../../supa.js';
+import { sb, q, addEmails } from '../../supa.js';
 import { h, clear, card, pageHead, table, debounce, add } from '../../ui.js';
 
 export default async function students(root) {
   const [people, links, batches] = await Promise.all([
-    q(sb.from('profiles').select('id, full_name, student_code, username, email, is_active').eq('role', 'student').order('full_name')),
+    q(sb.from('profiles').select('id, full_name, student_code, username, is_active').eq('role', 'student').order('full_name')).then(addEmails),
     q(sb.from('batch_students').select('batch_id, student_id')),
     q(sb.from('batches').select('id, name').eq('archived', false)),
   ]);
