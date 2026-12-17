@@ -189,7 +189,7 @@ function frameDoc(html, style) {
   const fonts = fontsHref(style);
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style id="pp-vars">${themeVarsCss()}</style>
-<style>html,body{background:transparent;margin:0}body{padding:2px 4px 24px}</style>
+<style>html,body{background:transparent;margin:0}html{font-size:var(--fs,15px);container-type:inline-size}body{padding:2px 4px 24px}</style>
 ${fonts ? `<link rel="stylesheet" href="${fonts}">` : ''}
 <link rel="stylesheet" href="${KATEX}/katex.min.css">
 <style>${contentCss(style, 'body')}</style>`;
@@ -236,14 +236,18 @@ function sandboxFrame(html, { pageId, preview, style }) {
   };
   const onTheme = () => iframe.contentWindow?.postMessage({ pp: 'vars', css: themeVarsCss() }, '*');
   document.addEventListener('themechange', onTheme);
+  document.addEventListener('pp-layoutchange', onTheme);  // reading mode changes the text zoom
+  let rz = 0; const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(onTheme); };
+  window.addEventListener('resize', onResize);
   let tries = 0;
   const register = () => {
     if (iframe.contentWindow) frames.set(iframe.contentWindow, handler);
     else if (tries++ < 600) requestAnimationFrame(register);
   };
   iframe.addEventListener('load', register);
+  iframe.addEventListener('load', onTheme);  // the layout may have changed while it loaded
   register();
-  const destroy = () => { frames.delete(iframe.contentWindow); document.removeEventListener('themechange', onTheme); };
+  const destroy = () => { frames.delete(iframe.contentWindow); document.removeEventListener('themechange', onTheme); document.removeEventListener('pp-layoutchange', onTheme); window.removeEventListener('resize', onResize); };
   return { el: iframe, destroy };
 }
 
