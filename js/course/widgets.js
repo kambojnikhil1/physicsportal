@@ -121,6 +121,81 @@ export function enhance(root, bridge) {
     setTimeout(fit, 400);
   });
 
+  // Built-in simulators (sims/<id>.html), run in a sandboxed frame.
+  //   <div class="pp-lab" data-sim="motion-graphs" data-title="…" data-preset='{"mode":"match"}' data-missions="match1,match2"></div>
+  // bridge.simDone(sim, mission, score) -> Promise<{points}> and bridge.simProgress(sim) -> Promise<[mission ids]>.
+  root.querySelectorAll('.pp-lab').forEach(function (lab) {
+    if (lab.__pp) return; lab.__pp = true;
+    var sim = String(lab.getAttribute('data-sim') || '');
+    if (!/^[a-z0-9-]+$/.test(sim)) { lab.textContent = 'Unknown simulator.'; return; }
+    var preset = {};
+    try { preset = JSON.parse(lab.getAttribute('data-preset') || '{}') || {}; } catch (e) { preset = {}; }
+    var missions = String(lab.getAttribute('data-missions') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var title = lab.getAttribute('data-title') || 'Simulator';
+    var url = new URL('sims/' + sim + '.html', document.baseURI);
+    Object.keys(preset).forEach(function (k) { url.searchParams.set(k, preset[k]); });
+    var frame = document.createElement('iframe');
+    frame.className = 'pp-lab-frame';
+    frame.title = title;
+    frame.setAttribute('sandbox', 'allow-scripts allow-popups');
+    frame.setAttribute('allow', 'fullscreen');
+    frame.setAttribute('loading', 'lazy');
+    frame.src = url.href;
+    var head = document.createElement('div'); head.className = 'pp-lab-bar';
+    var name = document.createElement('span'); name.className = 'pp-lab-name'; name.textContent = '🧪 ' + title;
+    var fsBtn = document.createElement('button'); fsBtn.type = 'button'; fsBtn.className = 'pp-lab-fs'; fsBtn.textContent = '⛶ Full screen';
+    head.appendChild(name); head.appendChild(fsBtn);
+    lab.textContent = ''; lab.appendChild(head); lab.appendChild(frame);
+    var lastH = 640;
+    frame.style.height = lastH + 'px';
+    function send(m) { if (frame.contentWindow) frame.contentWindow.postMessage(m, '*'); }
+    function theme() {
+      var d = document.documentElement, cs = getComputedStyle(d);
+      var light = d.getAttribute('data-theme') === 'light' || (!d.getAttribute('data-theme') && /^light/.test(cs.colorScheme || ''));
+      return { dark: !light, accent: cs.getPropertyValue('--accent').trim() || null };
+    }
+    function isFs() { return document.fullscreenElement === lab || document.webkitFullscreenElement === lab || lab.classList.contains('pp-lab-max'); }
+    function fsChanged() {
+      var on = isFs();
+      frame.style.height = on ? '' : lastH + 'px';
+      fsBtn.textContent = on ? '✕ Exit full screen' : '⛶ Full screen';
+      send({ ppsim: 'fs', on: on });
+    }
+    fsBtn.addEventListener('click', function () {
+      if (isFs()) {
+        if (lab.classList.contains('pp-lab-max')) { lab.classList.remove('pp-lab-max'); document.documentElement.style.overflow = ''; }
+        else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        fsChanged(); return;
+      }
+      var req = lab.requestFullscreen || lab.webkitRequestFullscreen;
+      var fallback = function () { lab.classList.add('pp-lab-max'); document.documentElement.style.overflow = 'hidden'; fsChanged(); };
+      if (!req) { fallback(); return; }
+      try { var p = req.call(lab); if (p && p.catch) p.catch(fallback); } catch (e) { fallback(); }
+    });
+    document.addEventListener('fullscreenchange', fsChanged);
+    document.addEventListener('webkitfullscreenchange', fsChanged);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lab.classList.contains('pp-lab-max')) fsBtn.click(); });
+    document.addEventListener('themechange', function () { send({ ppsim: 'theme', theme: theme() }); });
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.source !== frame.contentWindow || !d || typeof d !== 'object' || !d.ppsim) return;
+      if (d.ppsim === 'ready') {
+        var done = bridge && bridge.simProgress ? bridge.simProgress(sim).catch(function () { return []; }) : Promise.resolve([]);
+        done.then(function (list) {
+          send({ ppsim: 'init', preset: preset, missions: missions, done: list || [], saving: !!(bridge && bridge.simDone), theme: theme() });
+        });
+      } else if (d.ppsim === 'height') {
+        lastH = Math.max(300, Math.min(4000, Number(d.h) || 0));
+        if (!isFs()) frame.style.height = lastH + 'px';
+      } else if (d.ppsim === 'mission') {
+        if (!bridge || !bridge.simDone) { send({ ppsim: 'saved', id: d.id, ok: false, error: 'Preview: progress is not saved' }); return; }
+        bridge.simDone(sim, String(d.mission), Number(d.score) || 100).then(function (r) {
+          send({ ppsim: 'saved', id: d.id, ok: true, points: r && r.points || 0 });
+        }).catch(function (err) { send({ ppsim: 'saved', id: d.id, ok: false, error: (err && err.message) || String(err) }); });
+      }
+    });
+  });
+
   return { confetti: confetti };
 }
 

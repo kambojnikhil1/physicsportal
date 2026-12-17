@@ -4,8 +4,9 @@
 import { h, modal, field, select, toast, errorToast } from '../ui.js';
 import { sanitize, renderMath } from './content.js';
 import * as B from './blocks.js';
+import { SIMS, simById } from '../../sims/catalog.js';
 
-const BLOCK_SEL = 'figure, .pp-embed, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero, hr, img';
+const BLOCK_SEL = 'figure, .pp-embed, .pp-lab, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero, hr, img';
 
 export function createComposer(html, { onChange, uploadImage }) {
   const area = h('div', { class: 'pp-content composer-area', contenteditable: 'true', spellcheck: 'true' });
@@ -52,7 +53,7 @@ export function createComposer(html, { onChange, uploadImage }) {
 
   // Editing helpers that are removed again when saving.
   function prepare() {
-    area.querySelectorAll('.pp-embed').forEach((e) => e.setAttribute('contenteditable', 'false'));
+    area.querySelectorAll('.pp-embed, .pp-lab').forEach((e) => e.setAttribute('contenteditable', 'false'));
     area.querySelectorAll('details').forEach((d) => { d.open = true; });
     area.querySelectorAll('.pp-quiz').forEach(markAnswer);
     // Always leave an empty line at the end so you can keep typing after a block.
@@ -134,6 +135,7 @@ export function createComposer(html, { onChange, uploadImage }) {
   const ITEMS = [
     ['🖼️', 'Image', 'Upload or link; wrap text around it', imageDialog],
     ['▶️', 'YouTube video', 'Paste a YouTube link', () => embedDialog('video')],
+    ['🚀', 'Portal simulator', 'Our own sims with missions and points', () => simDialog()],
     ['🧪', 'Simulation', 'PhET, GeoGebra, Desmos or any web page', () => embedDialog('sim')],
     ['💡', 'Key idea', 'Callout box', () => insert(B.callout('tip'))],
     ['🎯', 'Exam tip', 'Callout box', () => insert(B.callout('exam'))],
@@ -225,6 +227,58 @@ export function createComposer(html, { onChange, uploadImage }) {
       const out = B.embed(url.value, { kind, ratio: ratio.value, label: label.value.trim() });
       if (!out) { err.textContent = 'Paste a link that starts with https://'; return; }
       m.close(); insert(out);
+    };
+  }
+
+  // Built-in simulator: choose the sim, its starting values and which missions to show.
+  function simDialog(existing) {
+    let cur = existing ? { sim: existing.dataset.sim, preset: (() => { try { return JSON.parse(existing.dataset.preset || '{}'); } catch { return {}; } })(), missions: (existing.dataset.missions || '').split(',').filter(Boolean) }
+      : { sim: SIMS[0].id, preset: {}, missions: [] };
+    const pickSim = select(SIMS.map((x) => ({ value: x.id, label: `${x.icon} ${x.title} · ${x.chapter}` })), cur.sim);
+    const body = h('div', { class: 'stack' });
+    const err = h('div', { class: 'form-error' });
+    let inputs = {}; let boxes = [];
+    function draw() {
+      const sim = simById(pickSim.value) || SIMS[0];
+      inputs = {}; boxes = [];
+      const allOn = !cur.missions.length || cur.sim !== sim.id;
+      body.replaceChildren(
+        h('p', { class: 'muted small' }, sim.blurb),
+        h('div', { class: 'grid-2' }, sim.params.map((p) => {
+          const v = cur.sim === sim.id && cur.preset[p.key] !== undefined ? String(cur.preset[p.key]) : '';
+          const input = p.type === 'select'
+            ? select([{ value: '', label: 'Default' }, ...p.options.map(([value, label]) => ({ value, label }))], v)
+            : h('input', { type: 'number', min: p.min, max: p.max, step: p.step, value: v, placeholder: `Default ${p.placeholder ?? ''}`.trim() });
+          inputs[p.key] = { p, input };
+          return field(p.label, input);
+        })),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Missions students see (each earns points once)'),
+          h('div', { class: 'stack', style: { gap: '.3rem' } }, sim.missions.map((m) => {
+            const cb = h('input', { type: 'checkbox', checked: allOn || cur.missions.includes(m.id) });
+            boxes.push([m.id, cb]);
+            return h('label', { class: 'check' }, cb, ` ${m.title} `, h('span', { class: 'muted small' }, `${m.points} pts`));
+          }))));
+    }
+    pickSim.onchange = draw; draw();
+    const f = h('form', { class: 'stack' }, field('Simulator', pickSim), body, err,
+      h('div', { class: 'actions' }, h('button', { class: 'btn' }, existing ? 'Update' : 'Insert')));
+    const m = modal(existing ? 'Simulator settings' : 'Insert a portal simulator', f);
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const sim = simById(pickSim.value);
+      const preset = {};
+      for (const [k, { p, input }] of Object.entries(inputs)) {
+        const raw = String(input.value).trim(); if (!raw) continue;
+        if (p.type === 'number') {
+          const n = Number(raw);
+          if (!Number.isFinite(n) || n < p.min || n > p.max) { err.textContent = `${p.label}: use a number from ${p.min} to ${p.max}.`; return; }
+          preset[k] = n;
+        } else preset[k] = raw;
+      }
+      const chosen = boxes.filter(([, cb]) => cb.checked).map(([id]) => id);
+      const out = B.lab(sim, { preset, missions: chosen.length === sim.missions.length ? [] : chosen });
+      m.close();
+      if (existing) { existing.outerHTML = out.replace(/<p><br><\/p>$/, ''); prepare(); changed(); pick(null); } else insert(out);
     };
   }
 
@@ -332,7 +386,7 @@ export function createComposer(html, { onChange, uploadImage }) {
 
   function topBlock(el) {
     if (el.tagName === 'IMG' && !el.closest('figure')) return el;
-    return el.closest('figure, .pp-embed, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero');
+    return el.closest('figure, .pp-embed, .pp-lab, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero');
   }
 
   function move(dir) {
@@ -347,7 +401,7 @@ export function createComposer(html, { onChange, uploadImage }) {
   function drawBlockbar() {
     const el = selected;
     const kids = [];
-    const label = el.matches('figure, img') ? '🖼️ Image' : el.matches('.pp-embed') ? (el.matches('.pp-video') ? '▶️ Video' : '🧪 Embed')
+    const label = el.matches('figure, img') ? '🖼️ Image' : el.matches('.pp-lab') ? '🚀 Simulator' : el.matches('.pp-embed') ? (el.matches('.pp-video') ? '▶️ Video' : '🧪 Embed')
       : el.matches('.pp-quiz') ? '⚡ Quick check' : el.matches('.pp-poll') ? '📊 Poll' : el.matches('.pp-callout') ? '💬 Callout'
         : el.matches('table') ? '▦ Table' : el.matches('details') ? '👀 Reveal' : el.matches('.pp-cards') ? '🃏 Flashcards' : '▣ Block';
     kids.push(h('strong', { class: 'bb-label' }, label));
@@ -401,6 +455,7 @@ export function createComposer(html, { onChange, uploadImage }) {
       kids.push(h('span', { class: 'small' }, 'Correct:'), h('div', { class: 'seg' }, opts.map((_, i) => h('button', { type: 'button', class: `seg-btn ${a === i ? 'on' : ''}`, onclick: () => { el.dataset.answer = String(i); markAnswer(el); changed(); drawBlockbar(); } }, String.fromCharCode(65 + i)))));
       kids.push(h('button', { type: 'button', class: 'tb', onclick: () => quizDialog(el) }, '✏️ Edit'));
     }
+    if (el.matches('.pp-lab')) kids.push(h('button', { type: 'button', class: 'tb', onclick: () => simDialog(el) }, '✏️ Settings'));
     if (el.matches('.pp-poll')) kids.push(h('button', { type: 'button', class: 'tb', onclick: () => pollDialog(el) }, '✏️ Edit'));
     if (el.matches('.pp-callout')) {
       const cur = Object.keys(B.CALLOUTS).find((k) => el.classList.contains(`pp-${k}`)) || 'tip';
