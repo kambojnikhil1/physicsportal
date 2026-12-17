@@ -2,6 +2,7 @@ import { sb, configured, q } from './supa.js';
 import { h, clear, errorToast } from './ui.js';
 import { PORTAL_NAME } from './config.js';
 import { renderLogin, renderNotConfigured } from './views/login.js';
+import * as theme from './theme.js';
 
 const app = document.getElementById('app');
 
@@ -81,9 +82,10 @@ function shell() {
     h('a', { href: role === 'student' ? '#/me/account' : '#/staff/account', class: 'user-name', title: 'Account' },
       session.profile.full_name || session.user.email,
       h('span', { class: `role-tag ${role}` }, role)),
+    theme.toggleButton(),
     h('button', { class: 'btn ghost small', onclick: logout }, 'Log out'));
   const header = h('header', { class: 'topbar' },
-    menuBtn, h('a', { class: 'brand', href: home() }, h('span', { class: 'logo' }, '⚛'), PORTAL_NAME), userMenu);
+    menuBtn, h('a', { class: 'brand', href: home() }, h('span', { class: 'logo' }, h('span', '⚛')), PORTAL_NAME), userMenu);
   const main = h('main', { class: 'main', id: 'main' });
   clear(app).append(header, h('div', { class: 'layout' }, nav, main));
   nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
@@ -143,12 +145,14 @@ async function loadProfile(user) {
 async function onSession(s) {
   if (!s?.user) {
     session.user = null; session.profile = null;
+    theme.setUser(null);
     renderLogin(app);
     return;
   }
   if (session.user?.id === s.user.id && session.profile) return;
   try {
     session.user = s.user;
+    theme.setUser(s.user.id);
     session.profile = await loadProfile(s.user);
     clear(app);
     if (!location.hash || location.hash === '#/' || location.hash === '#/login') location.replace(home());
@@ -164,11 +168,13 @@ async function onSession(s) {
 export async function logout() {
   await sb.auth.signOut();
   session.user = null; session.profile = null;
+  theme.setUser(null);
   location.hash = '';
   renderLogin(app);
 }
 
 async function start() {
+  theme.apply();
   if (!configured) { renderNotConfigured(app); return; }
   window.addEventListener('hashchange', router);
   const { data } = await sb.auth.getSession();

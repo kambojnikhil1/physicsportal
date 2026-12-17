@@ -1,5 +1,6 @@
 import { sb } from '../supa.js';
 import { h, card, field, pageHead, toast, errorToast, add } from '../ui.js';
+import { appearancePanel } from '../theme.js';
 
 // Own account: anyone can change their own password. Profile details are read-only.
 export default async function account(root, { session }) {
@@ -27,5 +28,6 @@ export default async function account(root, { session }) {
         h('dt', 'Role'), h('dd', p.role),
         p.student_code ? [h('dt', 'Student code'), h('dd', p.student_code)] : null),
       h('p', { class: 'muted small' }, 'To change these details, ask the admin.')),
+    card('Appearance', appearancePanel()),
     card('Change password', form));
 }

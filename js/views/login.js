@@ -1,6 +1,23 @@
 import { sb, loginEmail } from '../supa.js';
 import { h, clear } from '../ui.js';
 import { PORTAL_NAME } from '../config.js';
+import { toggleButton } from '../theme.js';
+
+// Decorative orbit system behind the login card (pure SVG + CSS animation).
+function orbits() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); n.append(...kids); return n; };
+  const orbit = (r, secs, size, cls = '', dash = false, start = 0) => el('g', { class: 'spin', style: `animation-duration:${secs}s;animation-delay:-${start}s` },
+    el('circle', { class: `ring ${dash ? 'dash' : ''}`, cx: 500, cy: 500, r }),
+    el('circle', { class: `planet ${cls}`, cx: 500 + r, cy: 500, r: size }));
+  return el('svg', { class: 'orbits', viewBox: '0 0 1000 1000', 'aria-hidden': 'true' },
+    orbit(260, 40, 5, '', false, 8), orbit(340, 70, 7, 'alt', true, 30), orbit(430, 110, 4, '', false, 70), orbit(490, 160, 9, 'alt', true, 20));
+}
+
+const FORMULAS = [
+  ['F = ma', '8%', '14%'], ['E = mc²', '78%', '12%'], ['v = fλ', '12%', '78%'], ['V = IR', '82%', '82%'],
+  ['p = mv', '6%', '46%'], ['Q = mcΔθ', '84%', '48%'], ['E = hf', '28%', '6%'], ['P = W/t', '62%', '92%'],
+];
 
 export function renderLogin(root, message) {
   const err = h('div', { class: 'form-error', role: 'alert' }, message || '');
@@ -23,9 +40,12 @@ export function renderLogin(root, message) {
   h('p', { class: 'muted small center' }, 'Forgot your password? Ask your teacher to reset it.'));
 
   clear(root).append(h('div', { class: 'login-page' },
+    orbits(),
+    h('div', { class: 'formulas', 'aria-hidden': 'true' }, FORMULAS.map(([f, x, y]) => h('span', { style: { left: x, top: y } }, f))),
+    h('div', { class: 'login-tools' }, toggleButton()),
     h('div', { class: 'login-card' },
-      h('div', { class: 'login-brand' }, h('span', { class: 'logo big' }, '⚛'), h('h1', PORTAL_NAME),
-        h('p', { class: 'muted' }, 'Notes, tests and results in one place')),
+      h('div', { class: 'login-brand' }, h('span', { class: 'logo big' }, h('span', '⚛')), h('h1', PORTAL_NAME),
+        h('p', { class: 'muted' }, 'Explore. Practise. Master physics.')),
       form)));
   id.focus();
 }
