@@ -40,7 +40,7 @@ export default async function notices(root, { session }) {
       draw();
     } catch (e) {
       clear(listBox).append(h('div', { class: 'card error-card' }, h('h2', 'Notices are not set up yet'),
-        h('p', 'Run supabase/migrations/0005_announcements.sql in the Supabase SQL editor, then reload this page.'),
+        h('p', 'Run supabase/migrations/0006_announcements.sql in the Supabase SQL editor, then reload this page.'),
         h('p', { class: 'muted small' }, e.message)));
     }
   }

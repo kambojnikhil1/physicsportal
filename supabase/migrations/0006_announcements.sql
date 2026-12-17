@@ -4,7 +4,7 @@
 --   * Teachers can post only to classes they teach or students in them.
 --   * Students see notices aimed at them while they are live
 --     (between starts_at and expires_at), and mark them read.
--- Run once in the Supabase SQL editor after 0001-0004. Safe to run again.
+-- Run once in the Supabase SQL editor after 0001-0004 (and any 0005). Safe to run again.
 -- =====================================================================
 
 create table if not exists public.announcements (

@@ -1,6 +1,6 @@
 // Notices (announcements) shared bits: kinds, loading the live list for a
 // student, the scrolling/blinking ticker under the top bar, and the unread
-// badge in the side menu. Tables: supabase/migrations/0005_announcements.sql
+// badge in the side menu. Tables: supabase/migrations/0006_announcements.sql
 import { sb, q, rpc } from './supa.js';
 import { h, fmtDate } from './ui.js';
 
