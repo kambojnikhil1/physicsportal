@@ -2,7 +2,7 @@
 import { sb, q, rpc } from '../../supa.js';
 import { h, add, clear, errorToast, select } from '../../ui.js';
 import { paths, coverStyle } from '../../course/data.js';
-import { renderQuestion } from '../../render.js';
+import { renderQuestion, shownLabel } from '../../render.js';
 import { confetti } from '../../course/widgets.js';
 
 const DIFF = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
@@ -54,7 +54,7 @@ export default async function practice(root, { params, session }) {
       qq.paper ? `📄 ${qq.paper}${qq.question_number ? ` Q${qq.question_number}` : ''}` : 'Past paper', qq.difficulty ? ` · ${DIFF[qq.difficulty]}` : '',
       qq.mine && !r ? ` · last time: ${qq.mine.correct ? '✓ right' : '✗ wrong'}` : '');
     const node = renderQuestion({ ...qq, answer: r?.answer }, {
-      number: i + 1, answer: r?.choice || '', showKey: !!r, disabled: !!r,
+      number: i + 1, answer: r?.choice || '', showKey: !!r, disabled: !!r, seed: session.user.id,
       onPick: r ? null : async (label) => {
         try {
           const res = await rpc('pyq_check', { p_chapter: ch.id, p_question: qq.id, p_choice: label });
@@ -67,7 +67,7 @@ export default async function practice(root, { params, session }) {
     });
     clear(stage).append(meta, node,
       r ? h('div', { class: `feedback ${r.correct ? 'good' : 'bad'}` },
-        r.correct ? (r.point ? '✓ Correct! +1 point' : '✓ Correct!') : `✗ Not quite. The answer is ${r.answer}.`,
+        r.correct ? (r.point ? '✓ Correct! +1 point' : '✓ Correct!') : `✗ Not quite. The answer is ${shownLabel(qq, r.answer, session.user.id)}.`,
         r.explanation ? h('div', { class: 'small', style: { marginTop: '.3rem' } }, r.explanation) : null) : null,
       h('div', { class: 'actions split' },
         h('button', { class: 'btn ghost', disabled: i === 0 || null, onclick: () => { i--; draw(); } }, '‹ Previous'),

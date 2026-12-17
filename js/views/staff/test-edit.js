@@ -24,12 +24,14 @@ export default async function testEdit(root, { params, session }) {
 
   async function loadItems() {
     const rows = await q(sb.from('test_questions')
-      .select('question_id, position, marks, question:questions(id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme)')
+      .select('question_id, position, marks, question:questions(id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, shuffle_choices, dup_key)')
       .eq('test_id', id).order('position'));
     items = rows;
     drawItems();
   }
 
+  // Same question twice: same id, or the same question reprinted in another paper (same dup_key).
+  const sameAs = (a, b) => a.id === b.id || (!!a.dup_key && a.dup_key === b.dup_key);
   function drawItems() {
     const total = items.reduce((s, it) => s + Number(it.marks ?? it.question.marks ?? 0), 0);
     totalBox.textContent = `${items.length} question${items.length === 1 ? '' : 's'} · ${fmtNum(total)} marks`;
@@ -39,6 +41,7 @@ export default async function testEdit(root, { params, session }) {
           badge(it.question.type === 'mcq' ? 'MCQ' : 'Structured', it.question.type === 'mcq' ? 'info' : 'warn'),
           it.question.chapter_code ? badge(it.question.chapter_code) : null,
           it.question.difficulty ? badge(DIFFICULTY[it.question.difficulty]) : null,
+          (() => { const k = items.findIndex((o) => sameAs(o.question, it.question)); return k < i ? badge(`Same as Q${k + 1}: remove one`, 'bad') : null; })(),
           h('span', { class: 'muted small' }, it.question.source_ref || '')),
         h('div', { class: 'q-row-text' }, snippet(it.question.stem, 160))),
       h('div', { class: 'ti-side' },
@@ -68,6 +71,8 @@ export default async function testEdit(root, { params, session }) {
   }
   async function addQuestion(question) {
     if (items.some((it) => it.question_id === question.id)) return;
+    const twin = items.find((it) => sameAs(it.question, question));
+    if (twin) { toast(`This is the same question as ${twin.question.source_ref || `Q${items.indexOf(twin) + 1}`}, already in this test.`, 'err'); return; }
     try {
       await q(sb.from('test_questions').insert({ test_id: id, question_id: question.id, position: items.length + 1 }));
       items.push({ question_id: question.id, position: items.length + 1, marks: null, question });
@@ -84,14 +89,16 @@ export default async function testEdit(root, { params, session }) {
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();
       const codes = [...chosen.querySelectorAll('input:checked')].map((i) => i.value);
-      let qry = sb.from('questions').select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme').eq('is_active', true).limit(1000);
+      let qry = sb.from('questions').select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, shuffle_choices, dup_key').eq('is_active', true).limit(2000);
       if (codes.length) qry = qry.in('chapter_code', codes);
       if (type.value) qry = qry.eq('type', type.value);
       if (diff.value) qry = qry.eq('difficulty', Number(diff.value));
       try {
-        const pool = (await q(qry)).filter((x) => !items.some((it) => it.question_id === x.id));
+        const pool = (await q(qry)).filter((x) => !items.some((it) => sameAs(it.question, x)));
         for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-        const pick = pool.slice(0, Number(n.value));
+        // Never the same question twice (a question reprinted in another paper counts as the same).
+        const pick = [];
+        for (const x of pool) { if (pick.length >= Number(n.value)) break; if (!pick.some((y) => sameAs(y, x))) pick.push(x); }
         if (!pick.length) return toast('No questions match those choices', 'err');
         await q(sb.from('test_questions').insert(pick.map((x, i) => ({ test_id: id, question_id: x.id, position: items.length + i + 1 }))));
         pick.forEach((x) => { items.push({ question_id: x.id, position: items.length + 1, marks: null, question: x }); browserPicked.add(x.id); });

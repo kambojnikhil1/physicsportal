@@ -56,7 +56,7 @@ export default async function quiz(root, { params, session }) {
       const x = qs[cur];
       clear(stage).append(
         h('div', { class: 'q-meta muted small' }, x.paper ? `📄 ${x.paper}${x.question_number ? ` Q${x.question_number}` : ''}` : ''),
-        renderQuestion(x, { number: cur + 1, answer: answers[x.id] || '', onPick: (label) => {
+        renderQuestion(x, { number: cur + 1, answer: answers[x.id] || '', seed: data.quiz_id, onPick: (label) => {
           answers[x.id] = label; localStorage.setItem(key, JSON.stringify(answers));
           if (cur < qs.length - 1) { setTimeout(() => { cur++; draw(); }, 250); } else draw();
           drawNav();
@@ -75,7 +75,7 @@ export default async function quiz(root, { params, session }) {
       try {
         const res = await rpc('submit_topic_quiz', { p_quiz: data.quiz_id, p_answers: answers });
         localStorage.removeItem(key);
-        result(res);
+        result(res, data.quiz_id);
       } catch (e) { sending = false; errorToast(e); }
     }
     clear(root).append(back, h('div', { class: 'quiz-bar' }, h('strong', `🏆 ${ch.title}`), count, h('button', { class: 'btn small', onclick: submit }, 'Submit')), nav, stage);
@@ -83,7 +83,7 @@ export default async function quiz(root, { params, session }) {
   }
 
   // ---------- Result ----------
-  function result(res) {
+  function result(res, seed) {
     const pct = res.total ? Math.round((res.score / res.total) * 100) : 0;
     const msg = pct === 100 ? 'Perfect score! 🤩' : pct >= 80 ? 'Excellent work! 🚀' : pct >= 60 ? 'Good job! Keep going 💪' : pct >= 40 ? 'Getting there. Review the ones you missed 🔍' : 'Practise the PYQs and try again 📚';
     clear(root).append(back, hero('🏆 Quiz result', msg),
@@ -94,7 +94,7 @@ export default async function quiz(root, { params, session }) {
             h('a', { class: 'btn ghost', href: P.practice(ch.id) }, '📝 Practise PYQs'),
             h('a', { class: 'btn ghost', href: P.course(ch.course_id) }, 'Back to course')))),
       h('h2', 'Review'),
-      h('div', { class: 'stack' }, (res.results || []).map((x, k) => renderQuestion(x, { number: k + 1, answer: x.choice || '', showKey: true, disabled: true,
+      h('div', { class: 'stack' }, (res.results || []).map((x, k) => renderQuestion(x, { number: k + 1, answer: x.choice || '', showKey: true, disabled: true, seed,
         awarded: x.choice && x.choice === x.answer ? 1 : 0 }))));
     if (pct >= 60) { confetti(innerWidth / 2, 220); setTimeout(() => confetti(innerWidth / 3, 260), 250); setTimeout(() => confetti((innerWidth * 2) / 3, 260), 500); }
     window.scrollTo(0, 0);

@@ -1,8 +1,8 @@
-import { sb, q } from '../../supa.js';
+import { sb, q, imageUrl } from '../../supa.js';
 import {
   h, clear, card, pageHead, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, DIFFICULTY, badge, debounce, add } from '../../ui.js';
-import { renderQuestion, snippet } from '../../render.js';
+import { renderQuestion, snippet, noShuffleReason } from '../../render.js';
 
 const PAGE = 25;
 
@@ -25,7 +25,7 @@ export function questionBrowser(look, opts = {}) {
   async function run() {
     clear(listBox).append(h('div', { class: 'loading' }, 'Loading…'));
     let qry = sb.from('questions')
-      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, images, is_active, question_number, mark_scheme, explanation, paper:papers(code)', { count: 'exact' })
+      .select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, level, images, is_active, question_number, mark_scheme, explanation, shuffle_choices, dup_key, paper:papers(code)', { count: 'exact' })
       .order('created_at', { ascending: false }).order('source_ref').order('question_number');
     if (f.paper) qry = qry.eq('paper_id', f.paper);
     if (f.chapter) qry = qry.eq('chapter_code', f.chapter);
@@ -153,6 +153,7 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
   qn = qn || { type: 'mcq', stem: '', options: ['A', 'B', 'C', 'D'].map((l) => ({ label: l, text: '' })), answer: '', marks: 1, mark_scheme: [], images: [], difficulty: 2, is_active: true, paper_id: presetPaper };
   let images = [...(qn.images || [])];
   const previewBox = h('div', { class: 'preview-box' });
+  const shuffleHint = h('span');
 
   const opts = h('div', { class: 'stack small-gap' });
   const optRow = (o) => h('div', { class: 'opt-edit' }, h('input', { class: 'opt-l', value: o.label, size: 2 }), h('input', { class: 'opt-t', value: o.text, placeholder: 'Option text' }),
@@ -173,7 +174,7 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
         ['{{figure}}', '{{f1}}', '{{f2}}', '{{f3}}', 'full-question'].map((p) => h('option', { value: p, selected: im.placeholder === p }, p))),
       h('button', { class: 'icon-btn', type: 'button', title: 'Remove image', onclick: () => { images.splice(i, 1); drawImgs(); updatePreview(); } }, '✕'))));
   };
-  const imgSrc = (path) => sb.storage.from('question-images').getPublicUrl(path).data.publicUrl;
+  const imgSrc = (path) => imageUrl(path);
   const upload = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', multiple: true, onchange: async (e) => {
     for (const file of e.target.files) {
       const path = `custom/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
@@ -195,7 +196,13 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
       'Put {{figure}} where an image goes and \\( ... \\) around maths. Tables imported from the bank are kept as they are.'),
     h('div', { class: 'mcq-only' }, h('div', { class: 'field-label' }, 'Options'), opts,
       h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const n = readOpts().length; opts.append(optRow({ label: String.fromCharCode(65 + n), text: '' })); } }, '+ Option'),
-      field('Correct answer', h('input', { name: 'answer', value: qn.answer || '', size: 3, placeholder: 'e.g. B' }))),
+      h('div', { class: 'grid-2' },
+        field('Correct answer', h('input', { name: 'answer', value: qn.answer || '', size: 3, placeholder: 'e.g. B' })),
+        field('Choice order in tests & quizzes', select([
+          { value: '', label: 'Automatic' },
+          { value: 'never', label: 'Always keep this order' },
+          { value: 'always', label: 'Always shuffle' },
+        ], qn.shuffle_choices === false ? 'never' : qn.shuffle_choices === true ? 'always' : '', { name: 'shuffle_choices' }), shuffleHint))),
     h('div', { class: 'structured-only' }, field('Mark scheme', scheme)),
     h('div', { class: 'grid-3' },
       field('Marks', h('input', { name: 'marks', type: 'number', min: 0, step: '0.5', value: qn.marks ?? 1, required: true })),
@@ -226,9 +233,17 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
       chapter_code: d.chapter_code || null, difficulty: d.difficulty ? Number(d.difficulty) : null, level: d.level || null,
       topic: d.topic || null, tags: d.tags.split(',').map((t) => t.trim()).filter(Boolean),
       images, explanation: d.explanation || null, is_active: d.is_active,
+      shuffle_choices: d.shuffle_choices === 'never' ? false : d.shuffle_choices === 'always' ? true : null,
     };
   }
   function updatePreview() {
+    try {
+      const c = current();
+      const why = noShuffleReason({ ...c, shuffle_choices: null });
+      shuffleHint.textContent = c.shuffle_choices === false ? 'Choices always appear as A, B, C, D here.'
+        : c.shuffle_choices === true ? (why ? `Careful: automatic would keep the order because ${why}.` : 'Choices are shuffled for each student.')
+          : why ? `Keeps its order: ${why}.` : 'Choices are shuffled for each student (A–D letters are re-lettered on screen; marking uses the real answer).';
+    } catch (_) { /* ignore */ }
     try { clear(previewBox).append(h('div', { class: 'muted small' }, 'Preview'), renderQuestion({ id: 'preview', ...current() }, { showKey: true, schemeOpen: true })); } catch (_) { /* ignore */ }
   }
   async function save(e) {

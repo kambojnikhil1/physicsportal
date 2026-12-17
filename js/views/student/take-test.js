@@ -31,7 +31,7 @@ export default async function takeTest(root, { params }) {
     const qq = qs[current];
     clear(stage).append(
       renderQuestion(qq, {
-        number: current + 1, answer: answers[qq.id] || '',
+        number: current + 1, answer: answers[qq.id] || '', seed: paper.test.shuffle_choices === false ? null : id,
         onPick: (label) => { answers[qq.id] = label; changed(); draw(); },
         onType: (text) => { answers[qq.id] = text; changed(); drawNav(); },
       }),

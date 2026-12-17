@@ -43,6 +43,8 @@ export async function adminUsers(body) {
 export function imageUrl(path) {
   if (!path) return '';
   if (/^https?:|^data:/.test(path)) return path;
+  // Figures redrawn as code ship with the website: site:img/figures/x.svg
+  if (path.startsWith('site:')) return new URL(path.slice(5), document.baseURI).href;
   return sb.storage.from('question-images').getPublicUrl(path).data.publicUrl;
 }
 
