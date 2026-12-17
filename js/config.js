@@ -1,0 +1,19 @@
+// Portal settings. Fill these in after creating your Supabase project
+// (Supabase dashboard > Project Settings > API keys).
+// The publishable/anon key is SAFE to put here: it can only do what the
+// database security rules allow. NEVER put the secret / service_role key here.
+export const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
+export const SUPABASE_ANON_KEY = 'YOUR-PUBLISHABLE-OR-ANON-KEY';
+
+// Students without an email log in with a username; it is turned into
+// <username>@<this domain> behind the scenes. Must match the admin-users function.
+export const USERNAME_EMAIL_DOMAIN = 'students.example.com';
+
+export const PORTAL_NAME = 'Physics Portal';
+
+export const LEVELS = [
+  { value: 'igcse1', label: 'IGCSE 1 (Sec 3)' },
+  { value: 'igcse2', label: 'IGCSE 2 (Sec 4)' },
+  { value: 'as', label: 'AS Level (Sec 5)' },
+  { value: 'a2', label: 'A Level (Sec 6)' },
+];

@@ -1,0 +1,25 @@
+import { sb, q } from '../../supa.js';
+import { h, clear, card, pageHead, table, debounce, add } from '../../ui.js';
+
+export default async function students(root) {
+  const [people, links, batches] = await Promise.all([
+    q(sb.from('profiles').select('id, full_name, student_code, username, email, is_active').eq('role', 'student').order('full_name')),
+    q(sb.from('batch_students').select('batch_id, student_id')),
+    q(sb.from('batches').select('id, name').eq('archived', false)),
+  ]);
+  const classes = (id) => links.filter((l) => l.student_id === id).map((l) => batches.find((b) => b.id === l.batch_id)?.name).filter(Boolean).join(', ');
+  const box = h('div');
+  const draw = (t = '') => {
+    const lc = t.toLowerCase();
+    clear(box).append(table([
+      { label: 'Name', render: (p) => h('strong', p.full_name) },
+      { label: 'Code', key: 'student_code' },
+      { label: 'Login', render: (p) => p.username || p.email },
+      { label: 'Classes', render: (p) => classes(p.id) || '—' },
+    ], people.filter((p) => !lc || [p.full_name, p.student_code, p.username].some((v) => (v || '').toLowerCase().includes(lc))),
+    { empty: 'No students yet. Students appear here once the admin adds them to your classes.', onRow: (p) => { location.hash = `#/staff/students/${p.id}`; } }));
+  };
+  add(root, pageHead('My students', 'Students in the classes you teach.'),
+    card(null, h('div', { class: 'filters' }, h('input', { type: 'search', placeholder: 'Search', oninput: debounce((e) => draw(e.target.value)) })), box));
+  draw();
+}

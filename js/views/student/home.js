@@ -1,0 +1,59 @@
+import { sb, q, rpc } from '../../supa.js';
+import { h, card, pageHead, fmtDate, scoreText, statusBadge, errorToast, stat, pct, badge, add } from '../../ui.js';
+import { myAssignments } from './common.js';
+
+export async function startTest(assignmentId) {
+  try {
+    const attemptId = await rpc('start_attempt', { p_assignment: assignmentId });
+    location.hash = `#/me/take/${attemptId}`;
+  } catch (e) { errorToast(e); }
+}
+
+function dueText(a) {
+  if (a.notYet) return `Opens ${fmtDate(a.open_at)}`;
+  if (!a.due_at) return 'No deadline';
+  const ms = new Date(a.due_at) - Date.now();
+  if (ms < 0) return `Closed ${fmtDate(a.due_at)}`;
+  const hrs = ms / 36e5;
+  return hrs < 48 ? `Due in ${Math.max(1, Math.round(hrs))} h` : `Due ${fmtDate(a.due_at)}`;
+}
+
+export function assignmentCard(a) {
+  const action = a.open
+    ? h('button', { class: 'btn', onclick: () => { location.hash = `#/me/take/${a.open.id}`; } }, 'Continue')
+    : a.canStart
+      ? h('button', { class: 'btn', onclick: () => startTest(a.id) }, a.done.length ? 'Try again' : 'Start')
+      : null;
+  return h('div', { class: `task ${a.closed ? 'closed' : ''}` },
+    h('div', { class: 'task-main' },
+      h('div', { class: 'task-title' }, a.test?.title || 'Test'),
+      h('div', { class: 'muted small' }, dueText(a),
+        a.test?.time_limit_minutes ? ` · ${a.test.time_limit_minutes} min` : '',
+        a.max_attempts > 1 ? ` · ${a.attempts.length}/${a.max_attempts} attempts used` : ''),
+      a.note ? h('div', { class: 'small' }, a.note) : null),
+    h('div', { class: 'task-side' },
+      a.latest ? h('a', { href: `#/me/attempts/${a.latest.id}`, class: 'task-score' }, statusBadge(a.latest.status), ' ', scoreText(a.latest)) : null,
+      action,
+      !action && !a.latest ? badge(a.notYet ? 'Not open yet' : 'Missed', a.notYet ? '' : 'bad') : null));
+}
+
+export default async function home(root, { session }) {
+  const [list, comments] = await Promise.all([
+    myAssignments(session.user.id),
+    q(sb.from('comments').select('id, body, created_at, author:profiles!comments_author_id_fkey(full_name)').eq('student_id', session.user.id).order('created_at', { ascending: false }).limit(3)),
+  ]);
+  const todo = list.filter((a) => (a.canStart && !a.done.length) || a.open);
+  const rest = list.filter((a) => !todo.includes(a));
+  const finished = list.flatMap((a) => a.done).filter((x) => x.max_score);
+  const avg = finished.length ? finished.reduce((s, x) => s + Number(x.score || 0) / Number(x.max_score), 0) / finished.length : null;
+
+  add(root, 
+    pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, 'Your tests and results'),
+    h('div', { class: 'stats' },
+      stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),
+    card('To do', todo.length ? h('div', { class: 'tasks' }, todo.map(assignmentCard)) : h('p', { class: 'muted' }, 'Nothing due right now. 🎉')),
+    card('Other assigned tests', rest.length ? h('div', { class: 'tasks' }, rest.map(assignmentCard)) : h('p', { class: 'muted' }, list.length ? 'Nothing else.' : 'No tests assigned yet.')),
+    comments.length ? card('Latest teacher comments', h('div', { class: 'comments' }, comments.map((c) => h('div', { class: 'comment' },
+      h('div', { class: 'comment-head' }, h('strong', c.author?.full_name || 'Teacher'), h('span', { class: 'muted small' }, ` · ${fmtDate(c.created_at)}`)),
+      h('p', { class: 'pre' }, c.body)))), h('a', { href: '#/me/profile' }, 'See all')) : null);
+}
