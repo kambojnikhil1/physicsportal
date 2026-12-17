@@ -45,6 +45,7 @@ const routes = [
   { path: '/staff/learn/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: STAFF },
   { path: '/staff/sims', view: () => import('./views/sims.js'), roles: STAFF },
   { path: '/staff/sims/:id', view: () => import('./views/sims.js'), roles: STAFF },
+  { path: '/staff/practice', view: () => import('./views/practice.js'), roles: STAFF },
   { path: '/staff/signups', view: () => import('./views/staff/signups.js'), roles: STAFF },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
@@ -62,6 +63,7 @@ const routes = [
   { path: '/me/pages/:id', view: () => import('./views/learn/page.js'), roles: ['student'] },
   { path: '/me/practice/:id', view: () => import('./views/learn/practice.js'), roles: ['student'] },
   { path: '/me/sims', view: () => import('./views/sims.js'), roles: ['student'] },
+  { path: '/me/practice', view: () => import('./views/practice.js'), roles: ['student'] },
   { path: '/me/sims/:id', view: () => import('./views/sims.js'), roles: ['student'] },
   { path: '/me/quiz/:id', view: () => import('./views/learn/quiz.js'), roles: ['student'] },
 ];
@@ -69,17 +71,17 @@ const routes = [
 const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
-    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
+    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
     ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
-    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
+    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
     ['#/staff/notices', 'Notices'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
   ],
   student: [
-    ['#/me', 'Home'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
+    ['#/me', 'Home'], ['#/me/practice', 'Practice'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
     ['#/welcome', 'About & help'],
   ],
 };
@@ -114,7 +116,9 @@ function shell() {
   const role = session.profile.role;
   const nav = h('nav', { class: 'nav', id: 'nav' },
     NAV[role].filter(([href]) => !(isGeneralStudent() && BW_ONLY.includes(href)))
-      .map(([href, label]) => h('a', { href, 'data-href': href }, label)));
+      .map(([href, label]) => (/\/practice$/.test(href)
+        ? h('a', { href, 'data-href': href, class: 'nav-hot' }, h('span', { class: 'nav-hot-icon', 'aria-hidden': 'true' }, '🎯'), label, h('span', { class: 'nav-hot-tag' }, 'New'))
+        : h('a', { href, 'data-href': href }, label))));
   const menuBtn = h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('open') }, '☰');
   const userMenu = h('div', { class: 'user-chip' },
     h('a', { href: role === 'student' ? '#/me/account' : '#/staff/account', class: 'user-name', title: 'Account' },
@@ -131,7 +135,7 @@ function shell() {
 }
 
 // Pages that belong under another menu item.
-const NAV_ALIAS = [[/^\/staff\/(pages|learn|course-style)\b/, '/staff/courses'], [/^\/me\/(pages|practice|quiz)\b/, '/me/courses']];
+const NAV_ALIAS = [[/^\/staff\/(pages|learn|course-style)\b/, '/staff/courses'], [/^\/me\/(pages|quiz)\b|^\/me\/practice\//, '/me/courses']];
 
 function highlightNav(path) {
   for (const [re, to] of NAV_ALIAS) if (re.test(path)) path = to;

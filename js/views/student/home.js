@@ -3,6 +3,7 @@ import { h, card, pageHead, fmtDate, scoreText, statusBadge, errorToast, stat, p
 import { myAssignments, myClassStatus, joinCodeCard } from './common.js';
 import { loadMine, isUnread } from '../../notices.js';
 import { noticeCard } from './notices.js';
+import { practiceCard } from './practice-card.js';
 
 export async function startTest(assignmentId) {
   try {
@@ -75,6 +76,7 @@ export default async function home(root, { session, query }) {
         : placed.status === 'pending' ? h('p', 'Your account is ready. Your teacher has been asked to add you to ', h('strong', placed.class), '. You will see its tests and notes once they approve.')
           : h('p', 'Your account is ready.'),
       h('p', { class: 'muted small' }, `Your username is ${session.profile.username || ''}. Keep your password safe: there is no email reset.`)) : null,
+    practiceCard(),
     noClass ? joinCodeCard(cls, () => window.dispatchEvent(new HashChangeEvent('hashchange'))) : null,
     general ? card('Start learning', tiles) : h('div', { class: 'stats' },
       stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),

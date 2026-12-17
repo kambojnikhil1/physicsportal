@@ -172,7 +172,7 @@ export function answerView(sub, { empty = 'No typed answer.' } = {}) {
 // ---------- Rich answer editor ----------
 const SYMBOLS = ['Ω', 'μ', 'θ', 'λ', 'Δ', 'π', 'ρ', 'σ', 'α', 'β', 'γ', 'ε', 'φ', 'ω', '°', '±', '×', '÷', '√', '≈', '≠', '≤', '≥', '∝', '→', '⇌', '∞', '²', '³', '⁻¹', '½', '∴'];
 
-function answerEditor({ html = '', pageId, demo, onChange }) {
+export function answerEditor({ html = '', pageId, demo, onChange }) {
   const area = h('div', { class: 'pp-content wt-editor', contenteditable: 'true', spellcheck: 'true', 'data-placeholder': 'Type your answers here. Number them like the questions: 1, 2(a), 2(b)… Use 🎨 Draw for diagrams and graphs.' });
   area.innerHTML = sanitize(html);
   fillImages(area);
@@ -256,7 +256,7 @@ function answerEditor({ html = '', pageId, demo, onChange }) {
 }
 
 // ---------- Photo uploader ----------
-function photoPanel({ files, pageId, demo, onChange }) {
+export function photoPanel({ files, pageId, demo, onChange }) {
   const list = files.map((f) => ({ ...f }));
   const grid = h('div', { class: 'wt-thumbs edit' });
   const busy = h('div', { class: 'wt-busy-row' });
