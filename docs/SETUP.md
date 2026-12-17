@@ -20,7 +20,7 @@ Those two are public by design: the database security rules decide what each log
 1. In the project, open **SQL Editor** and click **New query**.
 2. Open `supabase/migrations/0001_phase1_core.sql` from this repository, copy all of it, paste it, and click **Run**.
 3. You should see "Success. No rows returned".
-4. Do the same with `supabase/migrations/0002_grants.sql` (lets logged-in users reach the tables; the security rules still decide what each person sees).
+4. Do the same with `supabase/migrations/0002_grants.sql` and then `0003_storage_read.sql` (lets logged-in users reach the tables; the security rules still decide what each person sees).
 
 This creates every table, the security rules (Row Level Security), the test-taking functions, and the `question-images` storage bucket.
 
