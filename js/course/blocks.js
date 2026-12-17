@@ -34,8 +34,9 @@ export function poll({ question = 'How confident do you feel about this topic?',
   return `<div class="pp-poll" data-poll="${key}"><p class="pp-q">${esc(question)}</p><ol class="pp-options">${options.map((o) => `<li>${esc(o)}</li>`).join('')}</ol></div><p><br></p>`;
 }
 
-export function flashcards(cards = [['Speed', 'Distance travelled per unit time'], ['Velocity', 'Speed in a given direction'], ['Acceleration', 'Change in velocity per unit time']]) {
-  return `<div class="pp-cards">${cards.map(([f, b]) => `<div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>${esc(f)}</p></div><div class="pp-back"><p>${esc(b)}</p></div></div></div>`).join('')}</div><p><br></p>`;
+export function flashcards(cards = [['Speed', 'Distance travelled per unit time', ['Scalar: no direction', 'speed = distance / time, in m/s']], ['Velocity', 'Speed in a given direction', ['Vector: has direction', 'Can change even when speed is constant (going round a bend)']], ['Acceleration', 'Change in velocity per unit time', ['a = Δv / t, in m/s²', 'Negative acceleration is deceleration']]]) {
+  const more = (d) => (d && d.length ? `<ul class="pp-more">${d.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  return `<div class="pp-cards">${cards.map(([f, b, d]) => `<div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>${esc(f)}</p></div><div class="pp-back"><p>${esc(b)}</p>${more(d)}</div></div></div>`).join('')}</div><p><br></p>`;
 }
 
 export const reveal = (q = 'Show answer', a = 'The answer goes here.') => `<details class="pp-reveal"><summary>${esc(q)}</summary><p>${esc(a)}</p></details><p><br></p>`;

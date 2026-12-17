@@ -10,13 +10,13 @@
 //    with sandbox="allow-scripts" but WITHOUT allow-same-origin, so its code
 //    can never read the student's login or the portal. YouTube videos inside
 //    open in a player on top of the portal.
-import DOMPurify from 'https://cdn.jsdelivr.net/npm/dompurify@3.5.1/+esm';
+import DOMPurify from '../../vendor/dompurify-3.5.1.js';
 import { h } from '../ui.js';
 import { rpc } from '../supa.js';
 import { enhance } from './widgets.js';
 import { getStyle, contentCss, themeVarsCss, fontsHref } from './style.js';
 
-const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist';
+const KATEX = new URL('../../vendor/katex', import.meta.url).href;
 const DIAGRAMS_URL = new URL('./diagrams.js', import.meta.url).href;
 
 // Does this HTML need the sandbox (has its own code or styles)?

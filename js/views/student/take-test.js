@@ -54,6 +54,8 @@ export default async function takeTest(root, { params }) {
     if (!dirty || submitting) return;
     dirty = false;
     try { await rpc('save_attempt_answers', { p_attempt: id, p_answers: answers }); saveState.textContent = 'Saved'; } catch (e) {
+      // The server refuses changes once time is up or the attempt is closed: stop retrying.
+      if (/time is up|attempt is closed|too long/i.test(e?.message || '')) { saveState.textContent = e.message; return; }
       dirty = true; saveState.textContent = 'Not saved (offline?) — will retry';
       setTimeout(save, 5000);
       console.warn(e);
