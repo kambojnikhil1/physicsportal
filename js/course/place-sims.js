@@ -68,7 +68,10 @@ export async function applyPlan(rows, { sb, q, courseId, pages }) {
   for (const r of rows) {
     if (r.action === 'add') {
       const cur = pages.find((p) => p.id === r.page.id)?.content || '';
-      await q(sb.from('course_pages').update({ content: `${blockHtml(r.sim)}\n${cur}` }).eq('id', r.page.id));
+      // A full HTML document (code editor) gets the block just inside <body>.
+      const body = cur.match(/<body[^>]*>/i);
+      const content = body ? cur.replace(body[0], `${body[0]}\n${blockHtml(r.sim)}`) : `${blockHtml(r.sim)}\n${cur}`;
+      await q(sb.from('course_pages').update({ content }).eq('id', r.page.id));
       added++;
     } else if (r.action === 'new') {
       // Make room: move this chapter's later pages down by one.

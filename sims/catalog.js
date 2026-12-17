@@ -84,6 +84,25 @@ export const SIMS = [
       { id: 'maze3', title: 'Laser Maze 3', points: 10 },
     ],
   },
+  {
+    id: 'circuits',
+    title: 'Circuit builder',
+    icon: '⚡',
+    chapter: '4.3 Electrical circuits',
+    block: 4,
+    place: { chapters: ['4.3', '4.2'], words: ['circuit', 'series', 'parallel', 'resistance', 'ohm', 'electrical'] },
+    blurb: 'Build circuits on a grid with cells, lamps, resistors, switches, meters, diodes, fuses, LDRs and thermistors. Real currents flow, lamps glow and fuses blow. Puzzles to solve.',
+    params: [
+      { key: 'start', label: 'Opens with', type: 'select', options: [['series', 'A simple circuit'], ['blank', 'An empty board']] },
+    ],
+    missions: [
+      { id: 'series', title: 'Series lamps', points: 10 },
+      { id: 'parallel', title: 'Parallel lamps', points: 10 },
+      { id: 'ohm', title: 'Mystery resistor', points: 10 },
+      { id: 'night', title: 'Night light', points: 10 },
+      { id: 'fuse', title: 'Blow a fuse', points: 10 },
+    ],
+  },
 ];
 
 export const BLOCKS = {

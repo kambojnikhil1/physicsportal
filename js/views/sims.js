@@ -20,25 +20,24 @@ export default async function sims(root, { params, session }) {
   const base = session.profile.role === 'student' ? '#/me/sims' : '#/staff/sims';
   if (params.id) return one(root, params.id, base, session);
   const done = await myMissions(session);
-  const blocks = [...new Set(SIMS.map((s) => s.block))].sort();
+  const list = [...SIMS].sort((a, b) => a.block - b.block || a.chapter.localeCompare(b.chapter));
   add(root,
     pageHead('Simulators', session.profile.role === 'student'
       ? 'Explore, play the games and finish missions to earn points'
       : 'Every portal simulator. Open one to show the class, or add it to a page with Insert → Portal simulator.'),
-    blocks.map((b) => h('section', { class: 'sim-block' },
-      h('h2', { class: 'sim-block-title' }, `Block ${b} · ${BLOCKS[b] || ''}`),
-      h('div', { class: 'sim-grid' }, SIMS.filter((s) => s.block === b).map((s) => {
-        const n = done.get(s.id) || 0;
-        return h('a', { class: 'sim-card', href: `${base}/${s.id}` },
-          h('div', { class: 'sim-card-icon' }, s.icon),
-          h('div', { class: 'sim-card-body' },
-            h('div', { class: 'sim-card-ch' }, s.chapter),
-            h('h3', s.title),
-            h('p', { class: 'muted small' }, s.blurb),
-            h('div', { class: 'sim-card-meta' },
-              h('span', { class: 'small' }, `🎯 ${n ? `${n} of ` : ''}${s.missions.length} missions`),
-              h('span', { class: 'course-go' }, 'Open →'))));
-      })))));
+    h('div', { class: 'sim-grid' }, list.map((s) => {
+      const n = done.get(s.id) || 0;
+      return h('a', { class: 'sim-card', href: `${base}/${s.id}` },
+        h('div', { class: 'sim-card-icon' }, s.icon),
+        h('div', { class: 'sim-card-body' },
+          h('div', { class: 'sim-card-ch' }, `Block ${s.block} · ${BLOCKS[s.block] || ''}`),
+          h('h3', s.title),
+          h('div', { class: 'muted small' }, s.chapter),
+          h('p', { class: 'muted small' }, s.blurb),
+          h('div', { class: 'sim-card-meta' },
+            h('span', { class: 'small' }, n ? `🎯 ${n} of ${s.missions.length} missions done` : `🎯 ${s.missions.length} missions`),
+            h('span', { class: 'course-go' }, 'Open →'))));
+    })));
 }
 
 function one(root, id, base, session) {
