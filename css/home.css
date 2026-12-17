@@ -65,8 +65,9 @@
 
 /* About */
 .hp-about { display: grid; grid-template-columns: auto 1fr; gap: 1.8rem; align-items: start; }
-.hp-avatar { width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; font: 700 2.6rem var(--font-display); color: var(--accent-ink);
+.hp-avatar { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; font: 700 2.6rem var(--font-display); color: var(--accent-ink);
   background: conic-gradient(from 200deg, var(--accent), var(--accent-2), var(--accent)); box-shadow: var(--glow); position: relative; }
+.hp-avatar img { width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 50%; object-fit: cover; display: block; }
 .hp-avatar::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
   animation: spin 24s linear infinite; }
 .hp-about-role { color: var(--accent); font-weight: 600; margin-bottom: .6rem; }

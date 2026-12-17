@@ -10,10 +10,11 @@ import { toggleButton, current as themePrefs } from '../theme.js';
 // Change the words here; the layout picks them up automatically.
 const TEACHER = {
   name: 'Nikhil Kamboj',
-  role: 'Physics teacher · IGCSE & A Level',
+  role: 'Physics teacher · M.Sc. Physics · forever a student',
+  photo: 'img/nikhil.jpg',
   bio: [
-    'I teach physics from IGCSE through to A Level, and I built this portal so that everything you need to learn it, practise it and track your progress lives in one place.',
-    'My aim is simple: I want you to understand why the world behaves the way it does, not just memorise formulas for the exam. Ask questions, make mistakes, try again. That is how physicists work too.',
+    'Before I am your teacher, I am a student of physics. I finished Grade 12 in 2013, went on to a B.Sc. in Physics, Chemistry and Maths, and then a Master\'s in Physics. Strangely, the more physics I learned, the more clearly I saw how little of it I know. Physics turns out to be an ocean with no far shore.',
+    'In all these years I have managed to scoop up a few drops of it (and spilled a couple on the way). This portal is me sharing those drops with you, so you can start filling your own bucket. With luck, one day you will come back and explain to me the parts I still don\'t understand.',
   ],
   classes: [
     ['IGCSE 1', 'Sec 3'], ['IGCSE 2', 'Sec 4'], ['AS Level', 'Sec 5'], ['A Level', 'Sec 6'],
@@ -222,7 +223,9 @@ function page({ session, embedded }) {
 
   const about = section('about', '02 · Your teacher', `Meet ${TEACHER.name}`,
     h('div', { class: 'hp-about' },
-      h('div', { class: 'hp-avatar', 'aria-hidden': 'true' }, TEACHER.name.split(' ').map((w) => w[0]).join('')),
+      h('div', { class: 'hp-avatar' }, TEACHER.photo
+        ? h('img', { src: TEACHER.photo, alt: `Photo of ${TEACHER.name}`, onerror: (e) => e.target.replaceWith(TEACHER.name.split(' ').map((w) => w[0]).join('')) })
+        : TEACHER.name.split(' ').map((w) => w[0]).join('')),
       h('div', { class: 'hp-about-text' },
         h('div', { class: 'hp-about-role' }, TEACHER.role),
         TEACHER.bio.map((p) => h('p', p)),
