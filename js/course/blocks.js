@@ -90,6 +90,14 @@ export function lab(sim, { preset = {}, missions = [] } = {}) {
   return `<div class="pp-lab" data-sim="${esc(sim.id)}" data-title="${esc(sim.title)}"${p}${m}><p>${esc(sim.icon)} ${esc(sim.title)}<small>Interactive simulator · opens here for students</small></p></div><p><br></p>`;
 }
 
+// A written (exam-style) task: students type/draw, upload photos, or hand in on paper; teachers mark it.
+// content.js turns it into the live submission box (js/course/written.js).
+export function writtenTask({ title = 'Your answers', marks = '', key = '' } = {}) {
+  const k = key || `task-${Math.random().toString(36).slice(2, 8)}`;
+  const m = Number(marks) > 0 ? ` data-marks="${Number(marks)}"` : '';
+  return `<div class="pp-task" data-task="${esc(k)}"${m} data-title="${esc(title)}"><p>✍️ ${esc(title)}${Number(marks) > 0 ? ` · ${Number(marks)} marks` : ''}<small>Written task · students type, draw or upload photos here</small></p></div><p><br></p>`;
+}
+
 export const keyTerm = (t = 'key term') => `<span class="pp-key">${esc(t)}</span>&nbsp;`;
 
 // ---------- Page templates --------------------------------------------------

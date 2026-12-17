@@ -47,3 +47,21 @@ export function imageUrl(path) {
   if (path.startsWith('site:')) return new URL(path.slice(5), document.baseURI).href;
   return sb.storage.from('question-images').getPublicUrl(path).data.publicUrl;
 }
+
+// Profile columns anyone logged in may read. The email column is not one of
+// them (migration 0013): staff get emails through addEmails().
+export const PROFILE_COLS = 'id, role, full_name, username, student_code, is_active, created_at, updated_at';
+
+// Adds .email to profile rows the current user may see emails for (staff:
+// their people; everyone: themselves). Leaves rows as they are if that fails.
+export async function addEmails(rows) {
+  const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
+  if (!list.length) return rows;
+  try {
+    const ids = list.length > 200 ? null : list.map((r) => r.id);
+    const found = await rpc('profile_emails', { p_ids: ids });
+    const byId = new Map((found || []).map((r) => [r.id, r.email]));
+    for (const r of list) if (byId.has(r.id)) r.email = byId.get(r.id);
+  } catch (e) { console.warn('Emails not loaded:', e.message); }
+  return rows;
+}

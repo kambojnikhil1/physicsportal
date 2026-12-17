@@ -189,7 +189,7 @@ function frameDoc(html, style) {
   const fonts = fontsHref(style);
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style id="pp-vars">${themeVarsCss()}</style>
-<style>html,body{background:transparent;margin:0}body{padding:2px 4px 24px}</style>
+<style>html,body{background:transparent;margin:0}html{font-size:var(--fs,15px);container-type:inline-size}body{padding:2px 4px 24px}</style>
 ${fonts ? `<link rel="stylesheet" href="${fonts}">` : ''}
 <link rel="stylesheet" href="${KATEX}/katex.min.css">
 <style>${contentCss(style, 'body')}</style>`;
@@ -236,24 +236,45 @@ function sandboxFrame(html, { pageId, preview, style }) {
   };
   const onTheme = () => iframe.contentWindow?.postMessage({ pp: 'vars', css: themeVarsCss() }, '*');
   document.addEventListener('themechange', onTheme);
+  document.addEventListener('pp-layoutchange', onTheme);  // reading mode changes the text zoom
+  let rz = 0; const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(onTheme); };
+  window.addEventListener('resize', onResize);
   let tries = 0;
   const register = () => {
     if (iframe.contentWindow) frames.set(iframe.contentWindow, handler);
     else if (tries++ < 600) requestAnimationFrame(register);
   };
   iframe.addEventListener('load', register);
+  iframe.addEventListener('load', onTheme);  // the layout may have changed while it loaded
   register();
-  const destroy = () => { frames.delete(iframe.contentWindow); document.removeEventListener('themechange', onTheme); };
+  const destroy = () => { frames.delete(iframe.contentWindow); document.removeEventListener('themechange', onTheme); document.removeEventListener('pp-layoutchange', onTheme); window.removeEventListener('resize', onResize); };
   return { el: iframe, destroy };
 }
 
+// ---------- Written tasks (exam-style questions): js/course/written.js ----------
+export const EXAM_TITLE = /exam[\s-]*style\s+questions?|written\s+(test|task|assignment)/i;
+const hasTasks = (html, title) => /\bpp-task\b/.test(String(html || '')) || EXAM_TITLE.test(title || '');
+function attachTasks(el, html, opts) {
+  import('./written.js').then((m) => m.attachTasks(el, { html, title: opts.title, pageId: opts.pageId, preview: opts.preview, sandboxed: opts.sandboxed }))
+    .catch((e) => console.warn('Written tasks:', e));
+}
+
 // Render page HTML. Returns { el, mode, destroy }.
+// opts.title: the page title (pages called "… Exam-style Questions …" get an answer box).
 // opts: { pageId, preview (true = do not save votes), style (override, for live previews) }
 export function renderContent(html, opts = {}) {
   const style = opts.style || getStyle();
+  const tasks = hasTasks(html, opts.title);
   if (needsSandbox(html)) {
     const f = sandboxFrame(html, { ...opts, style });
-    return { el: h('div', { class: 'pp-frame-wrap' }, f.el), mode: 'sandbox', destroy: f.destroy };
+    const wrap = h('div', { class: 'pp-frame-wrap' }, f.el);
+    if (tasks) {
+      // Written tasks need the portal (login, uploads), so they sit under the frame.
+      const below = h('div', { class: 'pp-content pp-task-below' });
+      wrap.append(below);
+      attachTasks(below, html, { ...opts, sandboxed: true });
+    }
+    return { el: wrap, mode: 'sandbox', destroy: f.destroy };
   }
   const el = h('div', { class: 'pp-content', html: sanitize(html) });
   renderMath(el);
@@ -277,6 +298,7 @@ export function renderContent(html, opts = {}) {
   el.querySelectorAll('a[href^="#/"]').forEach((a) => { a.removeAttribute('target'); a.removeAttribute('rel'); });
   zoomable(el);
   queueMicrotask(() => enhance(el, bridge));
+  if (tasks) attachTasks(el, html, opts);
   if (el.querySelector('.pp-dia')) import('./diagrams.js').then((m) => m.renderDiagrams(el)).catch((e) => console.warn('Diagrams:', e));
   return { el, mode: 'standard', destroy: () => {} };
 }

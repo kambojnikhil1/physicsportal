@@ -37,7 +37,7 @@ export default async function page(root, { params, session }) {
   drawOutline();
 
   // ----- Content -----
-  const content = renderContent(pg.content, { pageId: pg.id, preview: P.preview });
+  const content = renderContent(pg.content, { pageId: pg.id, preview: P.preview, title: pg.title });
   const doneBtn = h('button', { class: 'btn done-btn' });
   const drawDone = () => {
     const done = progress.get(pg.id)?.status === 'done';
@@ -87,6 +87,7 @@ export default async function page(root, { params, session }) {
     outBtn.replaceChildren(h('span', { class: 'ltool-icon' }, layout.outline ? '⇤' : '⇥'), h('span', { class: 'ltool-text' }, layout.outline ? 'Hide outline' : 'Show outline'));
     outBtn.title = layout.outline ? 'Hide the course outline' : 'Show the course outline';
     fsBtn.querySelector('.ltool-text').textContent = focus ? 'Exit full screen' : 'Full screen';
+    document.dispatchEvent(new Event('pp-layoutchange'));
   }
   function saveLayout() { try { localStorage.setItem(LKEY, JSON.stringify(layout)); } catch { /* ignore */ } applyLayout(); }
   async function setFocus(on) {
@@ -136,7 +137,7 @@ export default async function page(root, { params, session }) {
       h('a', { href: `#/staff/courses/${c.id}` }, 'Course builder')) : null,
     h('div', { class: 'learn' },
       h('aside', { class: 'learn-side' },
-        h('details', { class: 'outline-toggle', open: innerWidth > 900 }, h('summary', '☰ Course outline'), outline)),
+        h('details', { class: 'outline-toggle', open: innerWidth >= 1200 }, h('summary', '☰ Course outline'), outline)),
       h('article', { class: 'learn-main' },
         h('div', { class: 'learn-top' },
           h('div', { class: 'crumbs' }, h('a', { href: P.course(c.id) }, c.title), ' › ', chapter?.title || ''),

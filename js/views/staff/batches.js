@@ -1,4 +1,4 @@
-import { sb, q } from '../../supa.js';
+import { sb, q, addEmails } from '../../supa.js';
 import {
   h, clear, card, pageHead, table, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, badge, debounce, add } from '../../ui.js';
@@ -14,7 +14,7 @@ export default async function batches(root, { session }) {
       q(sb.from('batches').select('*').order('academic_year', { ascending: false }).order('name')),
       q(sb.from('batch_students').select('batch_id, student_id')),
       q(sb.from('batch_teachers').select('batch_id, teacher_id')),
-      q(sb.from('profiles').select('id, full_name, role, student_code, username, email, is_active').order('full_name')),
+      q(sb.from('profiles').select('id, full_name, role, student_code, username, is_active').order('full_name')).then(addEmails),
     ]);
     data = { batches: b, students: s, teachers: t, people: p };
     draw();

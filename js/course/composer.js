@@ -7,7 +7,7 @@ import * as B from './blocks.js';
 import { renderDiagrams, DIAGRAMS, DIAGRAM_LABELS } from './diagrams.js';
 import { SIMS, simById } from '../../sims/catalog.js';
 
-const BLOCK_SEL = 'figure, .pp-dia, .pp-embed, .pp-lab, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero, hr, img';
+const BLOCK_SEL = 'figure, .pp-dia, .pp-embed, .pp-lab, .pp-task, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero, hr, img';
 
 export function createComposer(html, { onChange, uploadImage }) {
   const area = h('div', { class: 'pp-content composer-area', contenteditable: 'true', spellcheck: 'true' });
@@ -54,7 +54,7 @@ export function createComposer(html, { onChange, uploadImage }) {
 
   // Editing helpers that are removed again when saving.
   function prepare() {
-    area.querySelectorAll('.pp-embed, .pp-lab, .pp-dia').forEach((e) => e.setAttribute('contenteditable', 'false'));
+    area.querySelectorAll('.pp-embed, .pp-lab, .pp-dia, .pp-task').forEach((e) => e.setAttribute('contenteditable', 'false'));
     renderDiagrams(area);
     area.querySelectorAll('details').forEach((d) => { d.open = true; });
     area.querySelectorAll('.pp-quiz').forEach(markAnswer);
@@ -150,6 +150,7 @@ export function createComposer(html, { onChange, uploadImage }) {
     ['∑', 'Formula card', 'Equation with KaTeX', formulaDialog],
     ['✍️', 'Worked example', 'Numbered solution steps', () => insert(B.example())],
     ['⚡', 'Quick check', 'Multiple choice with instant feedback', () => quizDialog()],
+    ['✍️', 'Written task', 'Exam-style answers: type, draw, photo or paper; you mark it', () => taskDialog()],
     ['📊', 'Class poll', 'Students vote, see live results', () => pollDialog()],
     ['🃏', 'Flashcards', 'Tap to flip', flashDialog],
     ['👀', 'Reveal answer', 'Click to show', () => insert(B.reveal('Show answer', 'The answer goes here.'))],
@@ -371,6 +372,22 @@ export function createComposer(html, { onChange, uploadImage }) {
     };
   }
 
+  function taskDialog(existing) {
+    const title = h('input', { value: existing?.dataset.title || 'Your answers', required: true });
+    const marks = h('input', { type: 'number', min: 1, max: 500, value: existing?.dataset.marks || '', placeholder: 'e.g. 16' });
+    const f = h('form', { class: 'stack' }, field('Heading on the answer box', title), field('Total marks', marks, 'Optional. You can also set it when marking.'),
+      h('p', { class: 'muted small' }, 'Students type (with a drawing pad), upload photos of handwritten work, or say they handed it in on paper. You mark it under Written work.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn' }, existing ? 'Update' : 'Insert')));
+    const m = modal('Written task', f);
+    f.onsubmit = (e) => {
+      e.preventDefault(); m.close();
+      if (existing) {
+        const out = B.writtenTask({ title: title.value.trim(), marks: marks.value, key: existing.dataset.task || 'main' }).replace(/<p><br><\/p>$/, '');
+        existing.outerHTML = out; prepare(); changed(); pick(null);
+      } else insert(B.writtenTask({ title: title.value.trim(), marks: marks.value }));
+    };
+  }
+
   function diagramDialog() {
     const kind = select(DIAGRAMS.map((d) => ({ value: d, label: DIAGRAM_LABELS[d] || d })), DIAGRAMS[0]);
     const title = h('input', { placeholder: 'Title shown above it (optional)' });
@@ -470,6 +487,7 @@ export function createComposer(html, { onChange, uploadImage }) {
       kids.push(h('span', { class: 'small' }, 'Correct:'), h('div', { class: 'seg' }, opts.map((_, i) => h('button', { type: 'button', class: `seg-btn ${a === i ? 'on' : ''}`, onclick: () => { el.dataset.answer = String(i); markAnswer(el); changed(); drawBlockbar(); } }, String.fromCharCode(65 + i)))));
       kids.push(h('button', { type: 'button', class: 'tb', onclick: () => quizDialog(el) }, '✏️ Edit'));
     }
+    if (el.matches('.pp-task')) kids.push(h('button', { type: 'button', class: 'tb', onclick: () => taskDialog(el) }, '✏️ Settings'));
     if (el.matches('.pp-lab')) kids.push(h('button', { type: 'button', class: 'tb', onclick: () => simDialog(el) }, '✏️ Settings'));
     if (el.matches('.pp-poll')) kids.push(h('button', { type: 'button', class: 'tb', onclick: () => pollDialog(el) }, '✏️ Edit'));
     if (el.matches('.pp-callout')) {
