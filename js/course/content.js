@@ -17,6 +17,7 @@ import { enhance } from './widgets.js';
 import { getStyle, contentCss, themeVarsCss, fontsHref } from './style.js';
 
 const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist';
+const DIAGRAMS_URL = new URL('./diagrams.js', import.meta.url).href;
 
 // Does this HTML need the sandbox (has its own code or styles)?
 export function needsSandbox(html) {
@@ -193,7 +194,8 @@ ${fonts ? `<link rel="stylesheet" href="${fonts}">` : ''}
 <link rel="stylesheet" href="${KATEX}/katex.min.css">
 <style>${contentCss(style, 'body')}</style>`;
   const tail = `<script src="${KATEX}/katex.min.js"><\/script><script src="${KATEX}/contrib/auto-render.min.js"><\/script>
-<script>(function(){var enhance=${enhance.toString()};(${frameRuntime.toString()})();})();<\/script>`;
+<script>(function(){var enhance=${enhance.toString()};(${frameRuntime.toString()})();})();<\/script>
+<script type="module">if(document.querySelector('.pp-dia'))import(${JSON.stringify(DIAGRAMS_URL)}).then(function(m){m.renderDiagrams(document.body)});<\/script>`;
   const s = String(html || '');
   if (/<html\b|<head\b|<body\b/i.test(s)) {
     // A whole document (e.g. exported from PowerPoint): add our bits, keep theirs last so they win.
@@ -273,5 +275,6 @@ export function renderContent(html, opts = {}) {
   el.querySelectorAll('a[href^="#/"]').forEach((a) => { a.removeAttribute('target'); a.removeAttribute('rel'); });
   zoomable(el);
   queueMicrotask(() => enhance(el, bridge));
+  if (el.querySelector('.pp-dia')) import('./diagrams.js').then((m) => m.renderDiagrams(el)).catch((e) => console.warn('Diagrams:', e));
   return { el, mode: 'standard', destroy: () => {} };
 }
