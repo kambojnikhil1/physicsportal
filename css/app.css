@@ -457,3 +457,7 @@ button.option:hover:not(:disabled) { box-shadow: var(--glow); }
 .welcome-card { border-color: var(--good); }
 .course-groups { margin: .1rem 0 .3rem; }
 .course-groups .badge { margin-left: 0; margin-right: .25rem; }
+.quick-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; }
+.quick-tile { display: flex; flex-direction: column; gap: .25rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: inherit; text-decoration: none; transition: transform .15s, border-color .15s; }
+.quick-tile:hover { transform: translateY(-2px); border-color: var(--accent, var(--info)); }
+.quick-icon { font-size: 1.6rem; }

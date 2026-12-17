@@ -13,8 +13,9 @@
 --   * Sign-up goes only through the "public-signup" Edge Function
 --     (captcha + rate limits). Supabase's own "Allow new users to sign up"
 --     stays OFF.
---   * Courses get "Who can see it: BW / General". Existing courses stay
---     BW-only until you tick General.
+--   * Courses get "Who can see it: BW / General". Existing courses are
+--     open to both (General students see every course for their level);
+--     untick General on a course to keep it for BW only.
 --   * Notices: "All BW students", "All General students" or "Everyone".
 --   * Abuse limits: join-code guesses, requests, uploads per day.
 --
@@ -92,7 +93,7 @@ create trigger batch_cohort_locked before update of cohort on public.batches
 
 -- ---------- 3. Courses: which cohorts see them ------------------------
 alter table public.courses add column if not exists cohorts text[];
-update public.courses set cohorts = '{bw}' where cohorts is null;   -- existing: BW only
+update public.courses set cohorts = '{bw,general}' where cohorts is null;   -- existing: both groups
 alter table public.courses alter column cohorts set default '{bw,general}';
 alter table public.courses alter column cohorts set not null;
 alter table public.courses drop constraint if exists courses_cohorts_check;

@@ -115,7 +115,9 @@ Sign-up stays **off** until you do these steps once:
 
 Turn sign-up off at any time with the switch on the **Sign-ups** page, and
 change the hourly/daily limits there. Courses have a "Which groups see it"
-setting: existing courses start as BW-only.
+setting: existing courses are open to both; untick General to keep one for BW.
+General students see courses, simulators, notices, requests, profile and help,
+but not the test results area (that is for BW classes).
 
 ## Who can do what
 
