@@ -42,6 +42,7 @@ export function renderLogin(root, message) {
   clear(root).append(h('div', { class: 'login-page' },
     orbits(),
     h('div', { class: 'formulas', 'aria-hidden': 'true' }, FORMULAS.map(([f, x, y]) => h('span', { style: { left: x, top: y } }, f))),
+    h('a', { class: 'btn ghost small login-back', href: '#/' }, '← Home'),
     h('div', { class: 'login-tools' }, toggleButton()),
     h('div', { class: 'login-card' },
       h('div', { class: 'login-brand' }, h('span', { class: 'logo big' }, h('span', '⚛')), h('h1', PORTAL_NAME),
