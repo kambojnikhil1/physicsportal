@@ -9,6 +9,11 @@ export const SUPABASE_ANON_KEY = 'sb_publishable_hiW4kEbcROmYIQ8Qw-gc9g_RLzh1LES
 // <username>@<this domain> behind the scenes. Must match the admin-users function.
 export const USERNAME_EMAIL_DOMAIN = 'students.example.com';
 
+// Public sign-up: Cloudflare Turnstile *site* key (public, safe here). Its
+// secret key goes only in Supabase > Edge Functions > Secrets as
+// TURNSTILE_SECRET_KEY. Leave empty to keep sign-up switched off.
+export const TURNSTILE_SITE_KEY = '';
+
 export const PORTAL_NAME = 'Physics Portal';
 
 export const LEVELS = [

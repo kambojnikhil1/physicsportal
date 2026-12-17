@@ -3,7 +3,7 @@
 // at the site root, and to everyone after login under #/welcome.
 import { sb } from '../supa.js';
 import { h, clear, toast, errorToast } from '../ui.js';
-import { PORTAL_NAME } from '../config.js';
+import { PORTAL_NAME, TURNSTILE_SITE_KEY } from '../config.js';
 import { toggleButton, current as themePrefs } from '../theme.js';
 
 // ---------- Editable content -------------------------------------------
@@ -217,6 +217,7 @@ function page({ session, embedded }) {
       h('p', { class: 'hp-lead' }, 'Learn the rules, test yourself, and see how they explain everything from a falling apple to an exploding star.'),
       h('div', { class: 'hp-row' },
         h('a', { class: 'btn', href: portalHome }, ctaLabel),
+        !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup' }, 'Sign up free') : null,
         h('a', { class: 'btn ghost', href: '#hp-what', 'data-scroll': '' }, 'Start exploring ↓'))),
     h('div', { class: 'hp-hero-art' }, atom(),
       ['F = ma', 'E = mc²', 'v = fλ', 'V = IR'].map((f, n) => h('span', { class: `hp-float f${n}` }, f))));
@@ -295,7 +296,9 @@ export function renderLanding(root) {
   const bar = h('header', { class: 'hp-topbar' },
     h('a', { class: 'brand', href: '#/' }, h('span', { class: 'logo' }, '⚛'), PORTAL_NAME),
     nav,
-    h('div', { class: 'hp-row' }, toggleButton(), h('a', { class: 'btn small', href: '#/login' }, 'Log in')));
+    h('div', { class: 'hp-row' }, toggleButton(),
+      TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost small', href: '#/signup' }, 'Sign up') : null,
+      h('a', { class: 'btn small', href: '#/login' }, 'Log in')));
   const content = page({ session: null, embedded: false });
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#hp-"]');
