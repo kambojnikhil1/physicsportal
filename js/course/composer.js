@@ -4,8 +4,9 @@
 import { h, modal, field, select, toast, errorToast } from '../ui.js';
 import { sanitize, renderMath } from './content.js';
 import * as B from './blocks.js';
+import { renderDiagrams, DIAGRAMS, DIAGRAM_LABELS } from './diagrams.js';
 
-const BLOCK_SEL = 'figure, .pp-embed, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero, hr, img';
+const BLOCK_SEL = 'figure, .pp-dia, .pp-embed, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero, hr, img';
 
 export function createComposer(html, { onChange, uploadImage }) {
   const area = h('div', { class: 'pp-content composer-area', contenteditable: 'true', spellcheck: 'true' });
@@ -52,7 +53,8 @@ export function createComposer(html, { onChange, uploadImage }) {
 
   // Editing helpers that are removed again when saving.
   function prepare() {
-    area.querySelectorAll('.pp-embed').forEach((e) => e.setAttribute('contenteditable', 'false'));
+    area.querySelectorAll('.pp-embed, .pp-dia').forEach((e) => e.setAttribute('contenteditable', 'false'));
+    renderDiagrams(area);
     area.querySelectorAll('details').forEach((d) => { d.open = true; });
     area.querySelectorAll('.pp-quiz').forEach(markAnswer);
     // Always leave an empty line at the end so you can keep typing after a block.
@@ -72,6 +74,7 @@ export function createComposer(html, { onChange, uploadImage }) {
   function getHtml() {
     const c = area.cloneNode(true);
     c.querySelectorAll('[contenteditable]').forEach((e) => e.removeAttribute('contenteditable'));
+    c.querySelectorAll('.pp-dia').forEach((d) => { d.innerHTML = ''; });
     c.querySelectorAll('.pp-selected').forEach((e) => e.classList.remove('pp-selected'));
     c.querySelectorAll('.pp-is-answer').forEach((e) => e.classList.remove('pp-is-answer'));
     c.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
@@ -141,6 +144,7 @@ export function createComposer(html, { onChange, uploadImage }) {
     ['🌍', 'Real life', 'Callout box', () => insert(B.callout('real'))],
     ['🤯', 'Did you know?', 'Callout box', () => insert(B.callout('fact'))],
     ['📖', 'Definition', 'Callout box', () => insert(B.callout('def'))],
+    ['📈', 'Interactive diagram', 'Live graph or diagram with sliders', diagramDialog],
     ['∑', 'Formula card', 'Equation with KaTeX', formulaDialog],
     ['✍️', 'Worked example', 'Numbered solution steps', () => insert(B.example())],
     ['⚡', 'Quick check', 'Multiple choice with instant feedback', () => quizDialog()],
@@ -313,6 +317,17 @@ export function createComposer(html, { onChange, uploadImage }) {
     };
   }
 
+  function diagramDialog() {
+    const kind = select(DIAGRAMS.map((d) => ({ value: d, label: DIAGRAM_LABELS[d] || d })), DIAGRAMS[0]);
+    const title = h('input', { placeholder: 'Title shown above it (optional)' });
+    const f = h('form', { class: 'stack' }, field('Diagram', kind), field('Title', title), h('div', { class: 'actions' }, h('button', { class: 'btn' }, 'Insert')));
+    const m = modal('Interactive diagram', f);
+    f.onsubmit = (e) => {
+      e.preventDefault(); m.close();
+      insert(`<div class="pp-dia" data-dia="${B.esc(kind.value)}"${title.value.trim() ? ` data-title="${B.esc(title.value.trim())}"` : ''}></div><p><br></p>`);
+    };
+  }
+
   function htmlDialog() {
     const ta = h('textarea', { rows: 8, class: 'mono', placeholder: '<p>Your HTML…</p>' });
     const f = h('form', { class: 'stack' }, field('HTML', ta, 'Scripts and <style> are removed here. For pages with their own code, use Code view.'),
@@ -332,7 +347,7 @@ export function createComposer(html, { onChange, uploadImage }) {
 
   function topBlock(el) {
     if (el.tagName === 'IMG' && !el.closest('figure')) return el;
-    return el.closest('figure, .pp-embed, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero');
+    return el.closest('figure, .pp-dia, .pp-embed, .pp-quiz, .pp-poll, .pp-cards, .pp-callout, .pp-formula, .pp-example, details, table, .pp-cols, .pp-hero');
   }
 
   function move(dir) {
@@ -347,7 +362,7 @@ export function createComposer(html, { onChange, uploadImage }) {
   function drawBlockbar() {
     const el = selected;
     const kids = [];
-    const label = el.matches('figure, img') ? '🖼️ Image' : el.matches('.pp-embed') ? (el.matches('.pp-video') ? '▶️ Video' : '🧪 Embed')
+    const label = el.matches('figure, img') ? '🖼️ Image' : el.matches('.pp-dia') ? '📈 Diagram' : el.matches('.pp-embed') ? (el.matches('.pp-video') ? '▶️ Video' : '🧪 Embed')
       : el.matches('.pp-quiz') ? '⚡ Quick check' : el.matches('.pp-poll') ? '📊 Poll' : el.matches('.pp-callout') ? '💬 Callout'
         : el.matches('table') ? '▦ Table' : el.matches('details') ? '👀 Reveal' : el.matches('.pp-cards') ? '🃏 Flashcards' : '▣ Block';
     kids.push(h('strong', { class: 'bb-label' }, label));

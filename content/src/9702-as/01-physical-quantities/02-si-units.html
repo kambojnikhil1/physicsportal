@@ -1,0 +1,55 @@
+<!-- {"title": "1.2 SI units, homogeneity and prefixes", "minutes": 20} -->
+<div class="pp-hero"><span class="pp-badge">Topic 1.2</span><h1>SI units</h1><p>Seven base units build every other unit in physics. Learn them once, use them for two years.</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>recall the SI base quantities and their units</li><li>express derived units as products or quotients of base units</li><li>use base units to check whether an equation is homogeneous</li><li>use the prefixes pico to tera</li></ul></div>
+
+<h2>The base quantities</h2>
+<p>The <span class="pp-key">Système International</span> (SI) picks a small set of quantities that are defined independently. Every other quantity is derived from them. At this level you need five of the seven:</p>
+<table><thead><tr><th>Base quantity</th><th>Symbol</th><th>SI base unit</th><th>Unit symbol</th></tr></thead><tbody>
+<tr><td>Mass</td><td>m</td><td>kilogram</td><td>kg</td></tr>
+<tr><td>Length</td><td>l</td><td>metre</td><td>m</td></tr>
+<tr><td>Time</td><td>t</td><td>second</td><td>s</td></tr>
+<tr><td>Electric current</td><td>I</td><td>ampere</td><td>A</td></tr>
+<tr><td>Thermodynamic temperature</td><td>T</td><td>kelvin</td><td>K</td></tr>
+</tbody></table>
+<p>The other two (amount of substance in mol and luminous intensity in cd) appear later: the mole matters in topic 15.</p>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Common mistake</p><p>Charge, voltage, force and energy are <strong>not</strong> base quantities. Current is the electrical base quantity; charge is derived from it ($Q = It$, so C = A s).</p></div>
+
+<h2>Derived units</h2>
+<p>A derived unit is found from the defining equation of the quantity. Replace every quantity by its base units and simplify.</p>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example: the newton in base units</p><ol class="pp-steps"><li>Defining equation: $F = ma$</li><li>Units of $a$: m s⁻² (velocity change per second)</li><li>So N = kg × m s⁻² = <strong>kg m s⁻²</strong></li></ol></div>
+<table><thead><tr><th>Quantity</th><th>Equation used</th><th>Derived unit</th><th>Base units</th></tr></thead><tbody>
+<tr><td>Speed, velocity</td><td>$v = s/t$</td><td>m s⁻¹</td><td>m s⁻¹</td></tr>
+<tr><td>Acceleration</td><td>$a = \Delta v/t$</td><td>m s⁻²</td><td>m s⁻²</td></tr>
+<tr><td>Force</td><td>$F = ma$</td><td>newton, N</td><td>kg m s⁻²</td></tr>
+<tr><td>Energy, work</td><td>$W = Fs$</td><td>joule, J</td><td>kg m² s⁻²</td></tr>
+<tr><td>Power</td><td>$P = W/t$</td><td>watt, W</td><td>kg m² s⁻³</td></tr>
+<tr><td>Pressure</td><td>$p = F/A$</td><td>pascal, Pa</td><td>kg m⁻¹ s⁻²</td></tr>
+<tr><td>Charge</td><td>$Q = It$</td><td>coulomb, C</td><td>A s</td></tr>
+<tr><td>Potential difference</td><td>$V = W/Q$</td><td>volt, V</td><td>kg m² s⁻³ A⁻¹</td></tr>
+<tr><td>Resistance</td><td>$R = V/I$</td><td>ohm, Ω</td><td>kg m² s⁻³ A⁻²</td></tr>
+<tr><td>Frequency</td><td>$f = 1/T$</td><td>hertz, Hz</td><td>s⁻¹</td></tr>
+</tbody></table>
+<div class="pp-callout pp-exam"><p class="pp-callout-title">🎯 Exam tip</p><p>Show the chain: write the equation, then substitute base units step by step. "N = kg m s⁻²" with no working can lose a mark if the question says "show that".</p></div>
+
+<h2>Homogeneous equations</h2>
+<p>An equation is <span class="pp-key">homogeneous</span> when every term has the same base units. Physically correct equations must be homogeneous: you cannot add metres to seconds.</p>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example: is $s = ut + \tfrac12 at^2$ homogeneous?</p><ol class="pp-steps"><li>Left side: $s$ has units m.</li><li>$ut$: (m s⁻¹)(s) = m</li><li>$\tfrac12 at^2$: (m s⁻²)(s²) = m (numbers like ½ have no units)</li><li>Every term is in m, so the equation is homogeneous.</li></ol></div>
+<div class="pp-callout pp-tip"><p class="pp-callout-title">💡 Key idea</p><p>Homogeneity is necessary but not sufficient. $s = 2ut$ is homogeneous but wrong. Base units cannot check pure numbers such as ½ or 2π.</p></div>
+
+<h2>Prefixes</h2>
+<p>Prefixes scale a unit by a power of ten. You need these ten:</p>
+<table><thead><tr><th>Prefix</th><th>Symbol</th><th>Multiplier</th><th>Prefix</th><th>Symbol</th><th>Multiplier</th></tr></thead><tbody>
+<tr><td>pico</td><td>p</td><td>10⁻¹²</td><td>kilo</td><td>k</td><td>10³</td></tr>
+<tr><td>nano</td><td>n</td><td>10⁻⁹</td><td>mega</td><td>M</td><td>10⁶</td></tr>
+<tr><td>micro</td><td>μ</td><td>10⁻⁶</td><td>giga</td><td>G</td><td>10⁹</td></tr>
+<tr><td>milli</td><td>m</td><td>10⁻³</td><td>tera</td><td>T</td><td>10¹²</td></tr>
+<tr><td>centi</td><td>c</td><td>10⁻²</td><td>deci</td><td>d</td><td>10⁻¹</td></tr>
+</tbody></table>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Common mistake</p><p>Squared and cubed units: 1 cm² = (10⁻² m)² = 10⁻⁴ m², not 10⁻² m². Likewise 1 mm³ = 10⁻⁹ m³. Square or cube the prefix as well as the unit.</p></div>
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>A wire has cross-sectional area 0.20 mm². Write this in m².</p><ol class="pp-steps"><li>1 mm = 10⁻³ m, so 1 mm² = 10⁻⁶ m²</li><li>0.20 mm² = 0.20 × 10⁻⁶ m² = <strong>2.0 × 10⁻⁷ m²</strong></li></ol></div>
+
+<h2>Check your understanding</h2>
+<div class="pp-quiz" data-answer="3"><p class="pp-q">What are the SI base units of power?</p><ol class="pp-options"><li>kg m s⁻²</li><li>kg m² s⁻²</li><li>kg m s⁻³</li><li>kg m² s⁻³</li></ol><p class="pp-explain">P = W / t. Work is kg m² s⁻² (force × distance), divide by s: kg m² s⁻³.</p></div>
+<div class="pp-quiz" data-answer="0"><p class="pp-q">Which of these is a base quantity?</p><ol class="pp-options"><li>Temperature</li><li>Charge</li><li>Force</li><li>Voltage</li></ol><p class="pp-explain">Thermodynamic temperature (kelvin) is one of the SI base quantities. The other three are derived.</p></div>
+<details class="pp-reveal"><summary>Find the base units of the Young modulus, E = stress / strain</summary><p>Stress = F / A: kg m s⁻² / m² = kg m⁻¹ s⁻². Strain has no units. So E is kg m⁻¹ s⁻² (the same as the pascal).</p></details>
+<div class="pp-cards"><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Five base quantities you need</p></div><div class="pp-back"><p>mass (kg), length (m), time (s), current (A), temperature (K)</p></div></div></div><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Homogeneous equation</p></div><div class="pp-back"><p>Every term has the same base units</p></div></div></div><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>1 μF in F</p></div><div class="pp-back"><p>1 × 10⁻⁶ F</p></div></div></div><div class="pp-flip"><div class="pp-flip-inner"><div class="pp-front"><p>Joule in base units</p></div><div class="pp-back"><p>kg m² s⁻²</p></div></div></div></div>

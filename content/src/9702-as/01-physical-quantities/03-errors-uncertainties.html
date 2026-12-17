@@ -1,0 +1,36 @@
+<!-- {"title": "1.3 Errors and uncertainties", "minutes": 25} -->
+<div class="pp-hero"><span class="pp-badge">Topic 1.3</span><h1>Errors and uncertainties</h1><p>No measurement is perfect. Good physicists say how imperfect, and why.</p></div>
+<div class="pp-objectives"><p><strong>By the end of this page you can:</strong></p><ul><li>explain systematic errors (including zero errors) and random errors</li><li>tell the difference between precision and accuracy</li><li>find the uncertainty in a quantity worked out from other measured quantities</li></ul></div>
+
+<h2>Two kinds of error</h2>
+<div class="pp-cols"><div><h3>Random errors</h3><p>Readings scatter <strong>unpredictably</strong> either side of the true value. Causes: reaction time with a stopwatch, reading a scale from slightly different angles, small fluctuations in conditions.</p><p><strong>Reduce them</strong> by repeating readings and averaging, or by plotting a graph and drawing a best-fit line.</p></div><div><h3>Systematic errors</h3><p>Every reading is wrong by the <strong>same amount or in the same direction</strong>. Causes: a zero error on a meter, a stretched tape, a clock running slow, always reading a scale from above.</p><p><strong>Repeating does not help.</strong> Fix the cause: check zero, calibrate the instrument, correct the readings.</p></div></div>
+<div class="pp-callout pp-def"><p class="pp-callout-title">📖 Definition</p><p>A <strong>zero error</strong> is a systematic error where an instrument gives a non-zero reading when the true value is zero (e.g. a micrometer reading 0.02 mm with the jaws closed). Subtract it from every reading.</p></div>
+
+<h2>Precision and accuracy</h2>
+<p>These words have exact meanings in physics:</p>
+<ul><li><strong>Precise</strong>: repeated readings are close to each other (small random error, small spread).</li><li><strong>Accurate</strong>: the readings (or their mean) are close to the true value (small systematic error).</li></ul>
+<div class="pp-dia" data-dia="accuracy" data-title="Try it: precision versus accuracy" data-random="8" data-systematic="35"></div>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Common mistake</p><p>"More precise" does not mean "more decimal places on the display". Precision is about the <em>spread</em> of repeated readings. A digital meter can show five digits and still be inaccurate if it has a zero error.</p></div>
+
+<h2>Uncertainty in a single measurement</h2>
+<p>The <span class="pp-key">uncertainty</span> is the range within which the true value is expected to lie. It is written as ±.</p>
+<ul><li><strong>One reading on a scale:</strong> uncertainty is usually the smallest scale division (resolution), or half of it if you can judge between marks. Ruler: ±1 mm. Micrometer: ±0.01 mm. Vernier calipers: ±0.1 mm.</li><li><strong>Repeated readings:</strong> uncertainty ≈ half the range: $\Delta x = \tfrac12(x_{max} - x_{min})$.</li></ul>
+<div class="pp-dia" data-dia="vernier" data-title="Practise: reading vernier calipers" data-reading="2.7"></div>
+<div class="pp-formula"><p>$$\text{fractional uncertainty} = \frac{\Delta x}{x} \qquad \text{percentage uncertainty} = \frac{\Delta x}{x} \times 100\%$$</p><small>Δx = absolute uncertainty (same unit as x)</small></div>
+
+<h2>Combining uncertainties</h2>
+<p>When you calculate a quantity from measured values, their uncertainties carry through. Two rules cover almost everything:</p>
+<div class="pp-formula"><p>$$\text{If } y = a \pm b: \quad \Delta y = \Delta a + \Delta b$$</p><small>adding or subtracting: add the <strong>absolute</strong> uncertainties</small></div>
+<div class="pp-formula"><p>$$\text{If } y = k\,\frac{a^m b^n}{c^p}: \quad \frac{\Delta y}{y} = m\frac{\Delta a}{a} + n\frac{\Delta b}{b} + p\frac{\Delta c}{c}$$</p><small>multiplying, dividing, powers: add the <strong>fractional (or %)</strong> uncertainties, each multiplied by its power. Constants (k, π, ½) add nothing.</small></div>
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Common mistake</p><p>Uncertainties always <strong>add</strong>, even when the quantities are subtracted. Subtracting two close values (e.g. 25.4 ± 0.1 and 24.9 ± 0.1) gives 0.5 ± 0.2: a 40% uncertainty from two 0.4% measurements.</p></div>
+
+<div class="pp-example"><p class="pp-example-title">✍️ Worked example</p><p>The density of a metal sphere is found from its mass m = 45.2 ± 0.1 g and diameter d = 22.0 ± 0.1 mm, using $\rho = \dfrac{6m}{\pi d^3}$. Find the density and its absolute uncertainty.</p><ol class="pp-steps"><li>% uncertainty in m: $0.1/45.2 \times 100 = 0.22\%$</li><li>% uncertainty in d: $0.1/22.0 \times 100 = 0.45\%$. d is cubed, so this counts 3 × 0.45 = 1.36%</li><li>% uncertainty in ρ: 0.22 + 1.36 = 1.6% (6 and π add nothing)</li><li>$\rho = \dfrac{6 \times 0.0452}{\pi \times 0.0220^3} = 8107$ kg m⁻³</li><li>$\Delta\rho = 1.6\% \times 8107 \approx 130$ kg m⁻³</li><li>Answer: $\rho = (8.1 \pm 0.1) \times 10^3$ kg m⁻³</li></ol></div>
+<div class="pp-dia" data-dia="uncertainty-calc" data-title="Calculator: combining percentage uncertainties"></div>
+<div class="pp-callout pp-exam"><p class="pp-callout-title">🎯 Exam tip</p><p>Give the absolute uncertainty to <strong>one significant figure</strong> (two at most), then round the value to the same decimal place. Writing 8107 ± 130 kg m⁻³ shows false precision; (8.1 ± 0.1) × 10³ kg m⁻³ is what examiners want.</p></div>
+
+<h2>Check your understanding</h2>
+<div class="pp-quiz" data-answer="1"><p class="pp-q">A student times 20 swings of a pendulum several times and averages the results. What does this mainly reduce?</p><ol class="pp-options"><li>The systematic error in each reading</li><li>The random error in the mean time</li><li>The zero error of the stopwatch</li><li>The resolution of the stopwatch</li></ol><p class="pp-explain">Averaging repeated readings reduces random error. It cannot remove a systematic error such as a stopwatch that runs slow.</p></div>
+<div class="pp-quiz" data-answer="2"><p class="pp-q">The length of a side of a cube is measured with an uncertainty of 2%. What is the percentage uncertainty in its volume?</p><ol class="pp-options"><li>2%</li><li>4%</li><li>6%</li><li>8%</li></ol><p class="pp-explain">V = l³, so the percentage uncertainty is 3 × 2% = 6%.</p></div>
+<details class="pp-reveal"><summary>Readings of a wire's diameter: 0.34, 0.36, 0.35, 0.37, 0.33 mm. Give the diameter with its uncertainty.</summary><p>Mean = 0.35 mm. Range = 0.37 − 0.33 = 0.04 mm, half the range = 0.02 mm. Diameter = 0.35 ± 0.02 mm.</p></details>
+
+<div class="pp-summary"><p><strong>Summary</strong></p><ul><li>Random error: scatter, reduced by repeating and averaging. Systematic error: constant shift, removed by fixing the cause.</li><li>Precise = close together. Accurate = close to the true value.</li><li>Add or subtract → add absolute uncertainties. Multiply, divide, powers → add percentage uncertainties × power.</li></ul></div>

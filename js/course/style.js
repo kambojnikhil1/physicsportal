@@ -101,6 +101,7 @@ export function contentCss(input = current, scope = '.pp-content') {
   return `
 ${S}{font-family:${fam(s.bodyFont)};font-size:${Number(s.baseSize) || 17}px;line-height:${Number(s.lineHeight) || 1.7};color:var(--ink);max-width:${WIDTHS[s.width] || WIDTHS.medium};margin:0 auto;overflow-wrap:break-word}
 ${S}::after{content:"";display:block;clear:both}
+${S}{--pa:var(--accent);--pb:var(--accent-2);--pc:#f59e0b}
 ${S} .pp-callout,${S} .pp-formula,${S} .pp-example,${S} .pp-quiz,${S} .pp-poll,${S} details.pp-reveal,${S} table,${S} .pp-cards,${S} .pp-cols,${S} blockquote,${S} pre{display:flow-root}
 ${S} table{display:table}
 ${S} .pp-cols{display:grid}
@@ -156,8 +157,57 @@ ${S} .pp-callout > :last-child{margin-bottom:0}
 ${S} .pp-callout-title{font-family:${fam(s.headingFont)};font-weight:700;color:var(--c);margin:0 0 .35em !important;font-size:1.02em}
 ${S} .pp-tip{--c:#38bdf8} ${S} .pp-exam{--c:#fbbf24} ${S} .pp-warn{--c:#fb7185} ${S} .pp-real{--c:#34d399} ${S} .pp-fact{--c:#c084fc} ${S} .pp-def{--c:#60a5fa}
 ${S} .pp-formula{text-align:center;margin:1.4em auto;padding:1.1em 1.4em;border-radius:16px;font-size:1.25em;max-width:34em;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--accent) 16%,transparent),transparent 75%),var(--raised,rgba(255,255,255,.04));border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+${S} .pp-formula .katex-display{overflow-x:auto;overflow-y:hidden;padding:.1em 0}
 ${S} .pp-formula small{display:block;font-size:.62em;color:var(--muted);margin-top:.5em}
 ${S} .pp-example{border:1px dashed color-mix(in srgb,var(--accent-2) 60%,transparent);border-radius:14px;padding:1em 1.2em;margin:1.3em 0}
+${S} .pp-dia{display:flow-root;margin:1.4em 0;padding:1em 1.1em .9em;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:var(--raised,rgba(255,255,255,.04))}
+${S} .pp-dia:empty::before{content:"📈 Interactive diagram: " attr(data-dia);color:var(--muted);font-size:.9em}
+${S} .pp-dia .pd-title{font-family:${fam(s.headingFont)};font-weight:700;margin:0 0 .5em !important;color:var(--ink)}
+${S} .pp-dia .pd-title::before{content:"📈 ";}
+${S} .pd-svg{display:block;width:100%;height:auto;max-height:70vh;font-family:inherit;touch-action:none;user-select:none}
+${S} .pd-svg text{fill:var(--ink)}
+${S} .pd-tick{font-size:11px;fill:var(--muted) !important}
+${S} .pd-label{font-size:13px;font-weight:700}
+${S} .pd-big{font-size:17px;font-weight:800}
+${S} .pd-grid line{stroke:var(--line);stroke-width:1;opacity:.7}
+${S} .pd-axis{stroke:var(--muted);stroke-width:1.5}
+${S} .pd-line{stroke-width:2;fill:none;stroke-linecap:round}
+${S} .pd-thick{stroke-width:3.2}
+${S} .pd-curve{stroke-width:3;fill:none;stroke-linejoin:round}
+${S} .pd-a{stroke:var(--pa)} ${S} .pd-b{stroke:var(--pb)} ${S} .pd-c{stroke:var(--pc)} ${S} .pd-ink{stroke:var(--ink)} ${S} .pd-muted{stroke:var(--muted)} ${S} .pd-good{stroke:#22c55e} ${S} .pd-bad{stroke:#ef4444}
+${S} .pd-fill-a{fill:var(--pa) !important} ${S} .pd-fill-b{fill:var(--pb) !important} ${S} .pd-fill-c{fill:var(--pc) !important} ${S} .pd-fill-ink{fill:var(--ink) !important} ${S} .pd-fill-muted{fill:var(--muted) !important} ${S} .pd-fill-good{fill:#22c55e !important} ${S} .pd-fill-bad{fill:#ef4444 !important}
+${S} .pd-area{fill:color-mix(in srgb,var(--pa) 28%,transparent);stroke:none}
+${S} .pd-ring{fill:color-mix(in srgb,var(--pa) 10%,transparent);stroke:var(--line)} ${S} .pd-ring2{fill:color-mix(in srgb,var(--pa) 20%,transparent);stroke:var(--line)}
+${S} .pd-dot{fill:var(--pc);stroke:var(--panel-solid,#111836);stroke-width:1.5}
+${S} .pd-ball{fill:var(--pc);stroke:var(--ink);stroke-width:1.5}
+${S} .pd-body{fill:color-mix(in srgb,var(--muted) 25%,transparent);stroke:var(--muted)} ${S} .pd-body2{fill:color-mix(in srgb,var(--pb) 22%,transparent);stroke:var(--pb)}
+${S} .pd-scale{stroke:var(--ink);stroke-width:1.2}
+${S} .pd-ground{stroke:var(--muted);stroke-width:2}
+${S} .pd-grab{fill:transparent;stroke-width:2.5;cursor:grab;stroke-dasharray:3 3} ${S} .pd-grab-a{stroke:var(--pa)} ${S} .pd-grab-b{stroke:var(--pb)} ${S} .pd-grab:active{cursor:grabbing}
+${S} .pd-ctrls{display:flex;flex-wrap:wrap;gap:.5em 1.2em;align-items:center;margin:.7em 0 .2em;font-size:.88em}
+${S} .pd-slider{display:grid;grid-template-columns:auto minmax(5em,1fr) auto;align-items:center;gap:.55em;flex:1 1 19em;min-width:min(100%,17em)}
+${S} .pd-sl-name{color:var(--muted);white-space:nowrap}
+${S} .pd-slider input{width:100%;accent-color:var(--accent);margin:0}
+${S} .pd-slider output{font-weight:700;min-width:5.5em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+${S} .pd-btn{font:inherit;font-size:.95em;padding:.35em .9em;border-radius:99px;border:1px solid var(--line);background:var(--panel-solid,#111836);color:var(--ink);cursor:pointer}
+${S} .pd-btn:hover{border-color:var(--accent)} ${S} .pd-primary{background:var(--accent);color:var(--accent-ink,#04111f);border-color:transparent;font-weight:700}
+${S} .pd-toggle{display:flex;align-items:center;gap:.4em;cursor:pointer;color:var(--muted)} ${S} .pd-toggle input{accent-color:var(--accent)}
+${S} .pd-read{display:flex;flex-wrap:wrap;gap:.4em;margin:.5em 0 .2em}
+${S} .pd-chip{font-size:.82em;padding:.25em .7em;border-radius:99px;background:var(--panel-solid,#111836);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+${S} .pd-chip b{font-weight:600;color:var(--muted)} ${S} .pd-chip-a{border-color:var(--pa)} ${S} .pd-chip-b{border-color:var(--pb)} ${S} .pd-chip-c{border-color:var(--pc)}
+${S} .pd-note{font-size:.84em;color:var(--muted);margin:.5em 0 0 !important}
+${S} .pd-calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:.6em;font-size:.9em}
+${S} .pd-calc label{display:flex;flex-direction:column;gap:.2em;color:var(--muted)}
+${S} .pd-calc input{font:inherit;padding:.35em .5em;border-radius:8px;border:1px solid var(--line);background:var(--panel-solid,#111836);color:var(--ink)}
+${S} .pd-calc-out{margin-top:.8em;display:grid;gap:.25em;font-size:.92em}
+${S} .pd-calc-out > div{display:flex;justify-content:space-between;gap:1em;padding:.3em .6em;border-radius:8px;background:var(--panel-solid,#111836)}
+${S} .pd-calc-out span{color:var(--muted)} ${S} .pd-calc-final{border:1px solid var(--accent)}
+${S} .pp-diagram{margin:1.3em auto;text-align:center} ${S} .pp-diagram svg{max-width:100%;height:auto}
+${S} .pp-diagram svg text{fill:var(--ink);font-family:inherit} ${S} .pp-diagram figcaption{text-align:center}
+${S} .pp-summary{border-radius:14px;padding:.9em 1.2em;margin:1.4em 0;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,transparent),transparent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+${S} .pp-summary > :last-child{margin-bottom:0}
+${S} .pp-objectives{border-left:4px solid var(--accent);padding:.4em 1em;margin:0 0 1.4em;background:var(--raised,rgba(255,255,255,.04));border-radius:0 12px 12px 0}
+${S} .pp-objectives > :last-child{margin-bottom:0}
 ${S} .pp-example-title{font-family:${fam(s.headingFont)};font-weight:700;color:var(--accent-2);margin:0 0 .4em !important}
 ${S} ol.pp-steps{list-style:none;counter-reset:st;padding-left:0}
 ${S} ol.pp-steps > li{counter-increment:st;position:relative;padding-left:2.6em;margin:.7em 0}
