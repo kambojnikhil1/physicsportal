@@ -1,0 +1,30 @@
+# Files Claude does not need to read for normal changes (saves tokens)
+
+# Git internals
+.git/
+
+# Third-party libraries (KaTeX, DOMPurify, supabase-js, fflate)
+vendor/
+
+# Generated course packs (rebuilt from content/src by tools/build-packs.mjs)
+content/packs/
+
+# Images and figures (SVG/JPG are large and not readable as text anyway)
+img/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Large data files
+*.pack
+*.zip
+*.pdf
+*.woff2
+*.min.js
+*.min.css
