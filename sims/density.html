@@ -6,8 +6,8 @@
 <title>Density and pressure lab</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  .de-stage { height: 360px; }
-  :root.fs .de-stage { height: 52vh; min-height: 360px; }
+  .de-stage { height: 420px; }
+  :root.fs .de-stage { height: calc(100vh - 130px); min-height: 420px; }
   .de-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
   .de-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .de-pick { display: flex; gap: 6px; align-items: center; }
@@ -92,7 +92,7 @@
     var rows = [];
     var liqSel = sel('de-liq', 'Liquid', LIQ.map(function (l) { return [l.id, l.name]; }), S.liq, function (v) { S.liq = v; if (S.where === 'cyl') setWhere('cyl'); draw(); });
     if (t === 'density') {
-      help.textContent = 'Choose an object. Put it on the balance to find its mass. Then lower it into the measuring cylinder (it starts at 100 cm³): the rise in level is the volume of liquid pushed aside. A floating object only pushes aside its own weight of liquid, so it does not give its full volume.';
+      help.textContent = 'Drag an object from the bench onto the balance to find its mass (or use the buttons). Then lower it into the measuring cylinder (it starts at 100 cm³): the rise in level is the volume of liquid pushed aside. A floating object only pushes aside its own weight of liquid, so it does not give its full volume.';
       var objs = el('div', { class: 'de-objs' }, OBJS.map(function (o) {
         return SK.button(o.icon + ' ' + o.name, function () { S.obj = o.id; S.where = 'table'; setTab('density'); }, S.obj === o.id ? 'on' : '');
       }));
@@ -103,7 +103,7 @@
         SK.button('↩ Back on the table', function () { setWhere('table'); }, ''), liqSel));
       if (missions) missions.setActive('density');
     } else {
-      help.textContent = 'Pressure in a liquid increases with depth: p = ρ g h. The probe measures the pressure caused by the liquid above it. Holes in the side show the same thing: deeper holes squirt further.';
+      help.textContent = 'Pressure in a liquid increases with depth: p = ρ g h. Drag the probe up and down (or use the slider): it measures the pressure caused by the liquid above it. Holes in the side show the same thing: deeper holes squirt further.';
       var atmBtn = SK.button(S.atm ? 'Air pressure included' : 'Add air pressure', function () { S.atm = !S.atm; setTab('pressure'); }, S.atm ? 'on' : '');
       var holeBtn = SK.button(S.holes ? '🚿 Holes open' : '🚿 Open the holes', function () { S.holes = !S.holes; setTab('pressure'); }, S.holes ? 'on' : '');
       rows.push(el('div', { class: 'sk-row' }, sDepth, liqSel));
@@ -116,39 +116,105 @@
   }
 
   // ---------- Drawing ----------
+  // Where everything sits on the bench (shared by drawing and dragging).
+  function layout(w, h) {
+    var base = h - 40, narrow = w < 600;
+    var scale = narrow ? 6.5 : 12;
+    var slotsW = Math.max(150, w * 0.4), slot = slotsW / OBJS.length;
+    var bx = Math.max(slotsW + 70, w * 0.53), cx = Math.min(w - 70, bx + (narrow ? 110 : Math.max(170, w * 0.24)));
+    if (narrow) { bx = slotsW + 58; cx = w - 60; }
+    return { base: base, scale: scale, slot: slot, bx: bx, cx: cx, cw: narrow ? 56 : 80, top: 28, narrow: narrow,
+      slotX: function (i) { return 14 + slot * (i + 0.5); } };
+  }
   function draw() {
     var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(0, h - 22, w, 22);
     if (S.tab === 'density') drawDensity(ctx, w, h, ink, dim); else drawPressure(ctx, w, h, ink, dim);
     meterDraw();
   }
+  // Each material drawn with its own look. (x, y) is the middle of the bottom edge.
   function shape(ctx, o, x, y, scale) {
-    // Size from volume (cm³) so bigger objects look bigger
-    var s = Math.cbrt(o.V) * scale;
-    ctx.fillStyle = o.color; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    if (o.round) ctx.arc(x, y - s / 2, s / 2, 0, 7); else if (ctx.roundRect) ctx.roundRect(x - s / 2, y - s, s, s, 3); else ctx.rect(x - s / 2, y - s, s, s);
-    ctx.fill(); ctx.stroke();
+    var s = Math.cbrt(o.V) * scale, g;
+    ctx.save();
+    if (o.id === 'marble') {
+      g = ctx.createRadialGradient(x - s * 0.18, y - s * 0.68, s * 0.05, x, y - s / 2, s / 2);
+      g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.25, 'rgba(165,243,252,.85)'); g.addColorStop(1, 'rgba(8,145,178,.9)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - s / 2, s / 2, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(14,116,144,.6)'; ctx.lineWidth = 1; ctx.stroke();
+    } else if (o.id === 'x') {
+      // An irregular stone
+      var pts = [[-.5, 0], [-.46, -.55], [-.2, -.95], [.25, -1], [.5, -.62], [.48, -.1], [.2, 0]];
+      g = ctx.createRadialGradient(x - s * 0.15, y - s * 0.7, s * 0.05, x, y - s / 2, s * 0.7);
+      g.addColorStop(0, '#9b93a8'); g.addColorStop(1, '#4b4458');
+      ctx.fillStyle = g; ctx.beginPath(); pts.forEach(function (p, i) { var px = x + p[0] * s, py = y + p[1] * s; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(x - s * 0.1, y - s * 0.6, s * 0.06, 0, 7); ctx.arc(x + s * 0.18, y - s * 0.35, s * 0.04, 0, 7); ctx.fill();
+    } else if (o.id === 'wax') {
+      g = ctx.createLinearGradient(x - s / 2, 0, x + s / 2, 0);
+      g.addColorStop(0, '#e8dcb5'); g.addColorStop(0.35, '#fffaf0'); g.addColorStop(1, '#cdbd8d');
+      ctx.fillStyle = g; ctx.fillRect(x - s * 0.32, y - s * 1.25, s * 0.64, s * 1.25);
+      ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.ellipse(x, y - s * 1.25, s * 0.32, s * 0.08, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#374151'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - s * 1.25); ctx.lineTo(x, y - s * 1.4); ctx.stroke();
+      s = s * 1.4;
+    } else if (o.id === 'steel') {
+      // A bolt: hex head and threaded shank
+      var hw = s * 0.9, hh = s * 0.28, sw = s * 0.42;
+      SK.metal(ctx, x - sw / 2, y - s, sw, s - hh, '#6b7280', true, 1);
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1;
+      for (var t = y - s + 3; t < y - hh; t += 3) { ctx.beginPath(); ctx.moveTo(x - sw / 2, t); ctx.lineTo(x + sw / 2, t + 1.5); ctx.stroke(); }
+      SK.metal(ctx, x - hw / 2, y - hh, hw, hh, '#52525b', true, 2);
+    } else {
+      var base = o.id === 'al' ? '#c7ced8' : '#b07a43';
+      if (o.id === 'al') SK.metal(ctx, x - s / 2, y - s, s, s, base, true, 2);
+      else {
+        g = ctx.createLinearGradient(x - s / 2, y - s, x + s / 2, y);
+        g.addColorStop(0, '#c99560'); g.addColorStop(1, '#8a5a2e');
+        ctx.fillStyle = g; ctx.fillRect(x - s / 2, y - s, s, s);
+        ctx.strokeStyle = 'rgba(70,35,10,.45)'; ctx.lineWidth = 1;
+        for (var k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(x - s / 2, y - s + k * s / 5); ctx.bezierCurveTo(x - s / 6, y - s + k * s / 5 - 2, x + s / 6, y - s + k * s / 5 + 2, x + s / 2, y - s + k * s / 5); ctx.stroke(); }
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.strokeRect(x - s / 2 + 0.5, y - s + 0.5, s - 1, s - 1);
+    }
+    ctx.restore();
     return s;
   }
   function drawDensity(ctx, w, h, ink, dim) {
-    var o = obj(), a = S.anim === undefined ? 1 : S.anim, base = h - 22;
-    // Balance
-    var bx = Math.min(w * 0.22, 150);
-    ctx.fillStyle = '#334155'; ctx.fillRect(bx - 70, base - 46, 140, 46);
-    ctx.fillStyle = '#94a3b8'; ctx.fillRect(bx - 56, base - 54, 112, 8);
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(bx - 46, base - 36, 92, 26);
+    var o = obj(), a = S.anim === undefined ? 1 : S.anim, L = layout(w, h), base = L.base, scale = L.scale;
+    SK.bench(ctx, 0, base, w, h - base);
+    // Digital top-pan balance
+    var bx = L.bx, bw = L.narrow ? 90 : 140, bh = 46;
+    SK.shadow(ctx, bx, base + 2, bw * 0.55);
+    var bg = ctx.createLinearGradient(0, base - bh, 0, base); bg.addColorStop(0, '#4b5563'); bg.addColorStop(1, '#1f2937');
+    ctx.fillStyle = bg; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx - bw / 2, base - bh, bw, bh, 6); else ctx.rect(bx - bw / 2, base - bh, bw, bh); ctx.fill();
+    SK.metal(ctx, bx - 4, base - bh - 6, 8, 6, '#6b7280', true, 1);
+    SK.metal(ctx, bx - bw * 0.4, base - bh - 10, bw * 0.8, 5, '#d1d5db', false, 3);
+    ctx.fillStyle = '#0b1f14'; ctx.fillRect(bx - bw * 0.33, base - 36, bw * 0.66, 22);
     var mass = S.where === 'bal' ? o.rho * o.V : 0;
-    ctx.fillStyle = '#4ade80'; ctx.font = '700 17px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.fillText(SK.fmt(mass * Math.min(1, a * 1.5), 1) + ' g', bx + 40, base - 23);
-    // Measuring cylinder: 0–250 cm³
-    var cx = Math.min(w * 0.6, bx + 260), cw = 70, top = 26, ch = base - top - 10, perCm3 = ch / 250;
+    ctx.fillStyle = '#4ade80'; ctx.font = '700 ' + (L.narrow ? 14 : 17) + 'px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(SK.fmt(mass * Math.min(1, a * 1.5), 1) + ' g', bx + bw * 0.3, base - 25);
+    ctx.fillStyle = '#9ca3af'; ctx.font = '600 8px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('ON  TARE', bx - bw * 0.42, base - 6);
+    S.panY = base - bh - 10;
+    // Measuring cylinder: 0–250 cm³, glass
+    var cx = L.cx, cw = L.cw, top = L.top, ch = base - top - 10, perCm3 = ch / 250;
     var level = 100 + rise() * a, ly = base - 10 - level * perCm3;
-    ctx.fillStyle = liq().color; ctx.fillRect(cx - cw / 2, ly, cw, base - 10 - ly);
-    ctx.strokeStyle = dim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - cw / 2, top); ctx.lineTo(cx - cw / 2, base - 10); ctx.lineTo(cx + cw / 2, base - 10); ctx.lineTo(cx + cw / 2, top); ctx.stroke();
-    ctx.fillStyle = dim; ctx.fillRect(cx - cw / 2 - 16, base - 10, cw + 32, 8);
-    ctx.lineWidth = 1; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'left';
+    var lg = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+    lg.addColorStop(0, liq().color); lg.addColorStop(0.5, liq().color.replace(/[\d.]+\)$/, '.3)')); lg.addColorStop(1, liq().color);
+    ctx.fillStyle = lg; ctx.fillRect(cx - cw / 2, ly, cw, base - 10 - ly);
+    SK.shadow(ctx, cx, base + 2, cw * 0.75);
+    SK.metal(ctx, cx - cw / 2 - 16, base - 10, cw + 32, 9, '#cbd5e1', false, 3);
+    // The object in the cylinder goes behind the glass front
+    var dragging = S.drag && S.drag.moved;
+    if (S.where === 'cyl' && !(dragging && S.drag.id === S.obj)) {
+      var s = Math.cbrt(o.V) * scale, restY;
+      if (floats()) restY = ly + s * (o.rho / liq().rho);   // bottom sits below the surface by the submerged fraction
+      else restY = base - 10;
+      var y0 = top - 4, yNow = y0 + (restY - y0) * a + (floats() && a >= 1 && !SK.reduced ? Math.sin(S.t * 3) * 1.2 : 0);
+      shape(ctx, o, cx, yNow, scale);
+      // The liquid in front of the sunk part
+      if (yNow > ly) { ctx.fillStyle = liq().color.replace(/[\d.]+\)$/, '.35)'); ctx.fillRect(cx - cw / 2, ly, cw, Math.min(base - 10, yNow) - ly); }
+    }
+    SK.glass(ctx, cx - cw / 2, top, cw, base - 10 - top);
+    ctx.lineWidth = 1; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     for (var v = 0; v <= 250; v += 2) {
       var yy = base - 10 - v * perCm3, len = v % 50 === 0 ? 18 : v % 10 === 0 ? 12 : 6;
       if (perCm3 * 2 < 2 && v % 10) continue;
@@ -157,30 +223,64 @@
     }
     ctx.fillText('cm³', cx + cw / 2 + 6, top - 10);
     // Meniscus
-    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - cw / 2, ly - 3); ctx.quadraticCurveTo(cx, ly + 4, cx + cw / 2, ly - 3); ctx.stroke();
-    // The object
-    var scale = 9;
-    if (S.where === 'bal') shape(ctx, o, bx, base - 54 - (1 - a) * 40, scale);
-    else if (S.where === 'cyl') {
-      var s = Math.cbrt(o.V) * scale, restY;
-      if (floats()) restY = ly + s * (o.rho / liq().rho);   // bottom sits below the surface by the submerged fraction
-      else restY = base - 10;
-      var y0 = top - 4, yNow = y0 + (restY - y0) * a + (floats() && a >= 1 && !SK.reduced ? Math.sin(S.t * 3) * 1.2 : 0);
-      shape(ctx, o, cx, yNow, scale);
-    } else shape(ctx, o, Math.max(30, bx - 110), base, scale);
-    ctx.fillStyle = ink; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillText('Balance', bx, base - 30 + 34 - 6 > 0 ? base + 4 : 0);
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - cw / 2, ly - 3); ctx.quadraticCurveTo(cx, ly + 4, cx + cw / 2, ly - 3); ctx.stroke();
+    // Drop targets while dragging
+    if (dragging) {
+      var over = dropTarget(S.drag.x, S.drag.y, w, h);
+      ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+      ctx.strokeStyle = over === 'bal' ? SK.color('--good') : 'rgba(255,255,255,.25)'; ctx.strokeRect(bx - bw / 2 - 6, base - bh - 70, bw + 12, 66);
+      ctx.strokeStyle = over === 'cyl' ? SK.color('--good') : 'rgba(255,255,255,.25)'; ctx.strokeRect(cx - cw / 2 - 8, top - 8, cw + 16, base - top);
+      ctx.setLineDash([]);
+    }
+    // Objects on the bench (and the one on the balance)
+    ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    OBJS.forEach(function (ob, i) {
+      if (dragging && S.drag.id === ob.id) return;
+      if (ob.id === S.obj && S.where === 'bal') { shape(ctx, ob, bx, S.panY - (1 - a) * 40, scale); return; }
+      if (ob.id === S.obj && S.where === 'cyl') return;
+      var x = L.slotX(i);
+      SK.shadow(ctx, x, base + 1, Math.cbrt(ob.V) * scale * 0.5);
+      shape(ctx, ob, x, base + 1, scale);
+      ctx.fillStyle = 'rgba(255,245,230,.9)'; if (!L.narrow) ctx.fillText(ob.name.split(' ').pop(), x, base + 18);
+    });
+    if (dragging) { var dob = OBJS.filter(function (x) { return x.id === S.drag.id; })[0]; shape(ctx, dob, S.drag.x, S.drag.y + Math.cbrt(dob.V) * scale / 2, scale); }
+    ctx.fillStyle = 'rgba(255,245,230,.9)'; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('Balance', bx, base + 18);
+    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    ctx.fillText(L.narrow ? 'Drag objects to the balance or cylinder' : 'Drag an object onto the balance or into the cylinder', 10, 8);
+    ctx.textAlign = 'center';
     if (S.where === 'cyl' && a >= 1) {
-      ctx.fillStyle = floats() ? SK.color('--good') : SK.color('--c2'); ctx.font = '800 14px Inter, system-ui, sans-serif';
+      ctx.fillStyle = floats() ? SK.color('--good') : SK.color('--c2'); ctx.font = '800 14px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top';
       ctx.fillText(floats() ? 'It floats' : 'It sinks', cx, 6);
     }
   }
+  function dropTarget(x, y, w, h) {
+    var L = layout(w, h), bw = L.narrow ? 90 : 140;
+    if (Math.abs(x - L.bx) < bw / 2 + 10 && y > L.base - 130 && y < L.base) return 'bal';
+    if (Math.abs(x - L.cx) < L.cw / 2 + 20 && y > L.top - 40 && y < L.base) return 'cyl';
+    return 'table';
+  }
+  function objAt(x, y, w, h) {
+    var L = layout(w, h), hit = null;
+    OBJS.forEach(function (ob, i) {
+      var s = Math.cbrt(ob.V) * L.scale * (ob.id === 'wax' ? 1.4 : 1), ox, oy;
+      if (ob.id === S.obj && S.where === 'bal') { ox = L.bx; oy = S.panY; }
+      else if (ob.id === S.obj && S.where === 'cyl') { ox = L.cx; oy = L.base - 10; s = L.base - L.top; }
+      else { ox = L.slotX(i); oy = L.base; }
+      if (Math.abs(x - ox) < Math.max(14, s / 2 + 6) && y < oy + 6 && y > oy - s - 8) hit = ob.id;
+    });
+    return hit;
+  }
   function drawPressure(ctx, w, h, ink, dim) {
-    var base = h - 22, L = liq(), tx = 40, tw = Math.min(260, w * 0.42), top = 40, depthPx = base - 30 - top, ppm = depthPx / 1.0;
-    // Tank on a stand
-    ctx.fillStyle = L.color; ctx.fillRect(tx, top, tw, depthPx);
-    ctx.strokeStyle = dim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tx, top - 14); ctx.lineTo(tx, top + depthPx); ctx.lineTo(tx + tw, top + depthPx); ctx.lineTo(tx + tw, top - 14); ctx.stroke();
-    ctx.fillStyle = dim; ctx.fillRect(tx + 10, top + depthPx, 10, base - top - depthPx); ctx.fillRect(tx + tw - 20, top + depthPx, 10, base - top - depthPx);
+    var base = h - 34, L = liq(), tx = 50, tw = Math.min(400, w * 0.45), top = 40, depthPx = base - 50 - top, ppm = depthPx / 1.0;
+    SK.bench(ctx, 0, base, w, h - base);
+    // Tank on a metal stand
+    SK.metal(ctx, tx + 10, top + depthPx, 10, base - top - depthPx, '#9ca3af', true, 1); SK.metal(ctx, tx + tw - 20, top + depthPx, 10, base - top - depthPx, '#9ca3af', true, 1);
+    SK.metal(ctx, tx - 4, top + depthPx, tw + 8, 7, '#6b7280', false, 2);
+    var lg = ctx.createLinearGradient(0, top, 0, top + depthPx); lg.addColorStop(0, L.color.replace(/[\d.]+\)$/, '.35)')); lg.addColorStop(1, L.color.replace(/[\d.]+\)$/, '.75)'));
+    ctx.fillStyle = lg; ctx.fillRect(tx, top, tw, depthPx);
+    SK.glass(ctx, tx, top - 14, tw, depthPx + 14);
+    S.tank = { tx: tx, tw: tw, top: top, ppm: ppm };
     // Depth scale
     ctx.fillStyle = ink; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (var d = 0; d <= 1.0001; d += 0.1) { var yy = top + d * ppm; ctx.fillRect(tx - 8, yy, 6, 1.5); ctx.fillText(SK.fmt(d, 1), tx - 10, yy); }
@@ -196,17 +296,22 @@
         if (!SK.reduced) { ctx.fillStyle = 'rgba(255,255,255,.75)'; var t2 = ((S.t * 1.5 + hd) % 1) * T; ctx.beginPath(); ctx.arc(tx + tw + v * t2 * ppm * sx, hy + 0.5 * G * t2 * t2 * ppm, 2.2, 0, 7); ctx.fill(); }
       });
     }
-    // Probe
+    // Probe (drag it up and down)
     var px = tx + tw * 0.45, py = top + S.depth * ppm;
-    
-    ctx.fillStyle = SK.color('--c3'); ctx.beginPath(); ctx.arc(px, py, 7, 0, 7); ctx.fill();
-    ctx.setLineDash([4, 4]); ctx.strokeStyle = SK.color('--c3'); ctx.beginPath(); ctx.moveTo(tx, py); ctx.lineTo(px - 8, py); ctx.stroke(); ctx.setLineDash([]);
+    SK.metal(ctx, px - 2, top - 30, 4, py - top + 22, '#9ca3af', true, 1);
+    var pg = ctx.createRadialGradient(px - 3, py - 3, 1, px, py, 9); pg.addColorStop(0, '#fde68a'); pg.addColorStop(1, '#b45309');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, 8, 0, 7); ctx.fill();
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = SK.color('--c3'); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tx, py); ctx.lineTo(px - 9, py); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('⇕ drag the probe', px + 14, py);
     // Gauge
     var r = w < 560 ? 34 : 52, gx = Math.min(w - r - 6, Math.max(tx + tw + 120, w - 80)), gy = top + 50;
     var p = L.rho * 1000 * G * S.depth / 1000 + (S.atm ? 101 : 0), pmax = S.atm ? 130 : 20;
-    ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, top - 30); ctx.lineTo(gx, top - 30); ctx.lineTo(gx, gy - r); ctx.stroke();
-    ctx.fillStyle = SK.color('--panel'); ctx.strokeStyle = dim; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(gx, gy, r, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.lineWidth = 1.5; ctx.fillStyle = ink; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px, top - 30); ctx.lineTo(gx, top - 30); ctx.lineTo(gx, gy - r); ctx.stroke();
+    var gg = ctx.createRadialGradient(gx - r * 0.3, gy - r * 0.3, 2, gx, gy, r + 6); gg.addColorStop(0, '#f3f4f6'); gg.addColorStop(1, '#6b7280');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy, r + 5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fbfaf5'; ctx.beginPath(); ctx.arc(gx, gy, r, 0, 7); ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#1f2937'; ctx.fillStyle = '#1f2937'; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     var a0 = Math.PI * 0.75, span = Math.PI * 1.5, lo = S.atm ? 100 : 0, step = S.atm ? 5 : 2;
     for (var k = lo; k <= pmax + 1e-9; k += step) {
       var an = a0 + (k - lo) / (pmax - lo) * span;
@@ -214,9 +319,39 @@
       if ((k - lo) % (step * 2) === 0) ctx.fillText(String(k), gx + Math.cos(an) * (r - 18), gy + Math.sin(an) * (r - 18));
     }
     var na = a0 + Math.max(0, Math.min(1, (p - lo) / (pmax - lo))) * span;
-    ctx.strokeStyle = SK.color('--c2'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(na) * (r - 10), gy + Math.sin(na) * (r - 10)); ctx.stroke();
-    ctx.fillStyle = ink; ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.fillText('kPa', gx, gy + r * 0.55);
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(na) * (r - 10), gy + Math.sin(na) * (r - 10)); ctx.stroke();
+    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, 7); ctx.fill();
+    ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.fillText('kPa', gx, gy + r * 0.55);
   }
+  // ---------- Drag and drop ----------
+  SK.drag(stage, {
+    hit: function (x, y) {
+      var r = stage.getBoundingClientRect();
+      if (S.tab === 'pressure') { var T = S.tank; if (!T) return null; var px = T.tx + T.tw * 0.45, py = T.top + S.depth * T.ppm; return Math.abs(x - px) < 18 && y > T.top - 34 && y < py + 14 ? 'probe' : null; }
+      return objAt(x, y, r.width, r.height);
+    },
+    start: function (id, x, y) { if (id !== 'probe') S.drag = { id: id, x: x, y: y, moved: false }; },
+    move: function (id, x, y) {
+      if (id === 'probe') {
+        var T = S.tank, d = Math.max(0, Math.min(1, Math.round((y - T.top) / T.ppm / 0.05) * 0.05));
+        if (d !== S.depth) { S.depth = d; sDepth.set(d); SK.sound.click(); draw(); }
+        return;
+      }
+      S.drag.x = x; S.drag.y = y; S.drag.moved = true; draw();
+    },
+    drop: function (id, x, y) {
+      if (id === 'probe') return;
+      var r = stage.getBoundingClientRect(), to = isFinite(x) ? dropTarget(x, y, r.width, r.height) : null;
+      S.drag = null;
+      if (!to) { draw(); return; }
+      var was = S.obj;
+      if (to === 'table') { if (id === S.obj && S.where !== 'table') setWhere('table'); else draw(); return; }
+      S.obj = id;
+      if (was !== id) setTab('density');
+      setWhere(to);
+    },
+    tap: function (id) { if (id !== 'probe' && id !== S.obj) { S.obj = id; S.where = 'table'; setTab('density'); } S.drag = null; draw(); }
+  });
   function meterDraw() {
     var parts = [], o = obj();
     if (S.tab === 'density') {
@@ -235,9 +370,9 @@
 
   SK.host.connect('density').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '⚖️ Density and pressure lab'), tabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meters), help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '⚖️ Density and pressure lab'), tabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, help], foot: [missions.el] }));
     setTab(SK.host.preset.tab === 'pressure' ? 'pressure' : 'density');
     if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
     document.addEventListener('sk-theme', draw);

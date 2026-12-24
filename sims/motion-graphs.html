@@ -303,11 +303,10 @@
   // ---------- Start ----------
   SK.host.connect('motion-graphs').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🚗 Motion graphs lab'), modeTabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, el('div', { class: 'mg-stagebox' }, stage, countEl), readout),
-      el('div', { class: 'sk-graphs' }, gd.wrap, gv.wrap),
-      banner, help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🚗 Motion graphs lab'), modeTabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, el('div', { class: 'mg-stagebox' }, stage, countEl), readout), el('div', { class: 'sk-graphs' }, gd.wrap, gv.wrap)],
+      side: [controls, banner, help], foot: [missions.el] }));
     sU.set(num('u', 0)); sA.set(num('a', 1));
     var L = num('level', 1); S.level = Math.max(0, Math.min(2, L - 1)); levelTabs.set(S.level);
     var m = SK.host.preset.mode;

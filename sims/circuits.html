@@ -298,14 +298,14 @@
 
   SK.host.connect('circuits').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '⚡ Circuit builder'), SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, info),
-      toolbar,
-      el('p', { class: 'sk-help' }, 'Choose a part, then tap between two dots to place it. Tap the same part again to turn a switch on or off, or to turn a cell or diode round. Yellow dots show the current (from + to −).'),
-      el('div', { class: 'sk-row' }, sLight, sTemp, sVr),
-      el('div', { class: 'sk-row' }, SK.button('Starter: cell, switch and lamp', function () { load('series'); }, ''), SK.button('🗑 Clear the board', function () { load('blank'); }, '')),
-      missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '⚡ Circuit builder'), SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, info)],
+      side: [toolbar,
+        el('div', { class: 'sk-row' }, sLight, sTemp, sVr),
+        el('div', { class: 'sk-row' }, SK.button('Starter: cell, switch and lamp', function () { load('series'); }, ''), SK.button('🗑 Clear the board', function () { load('blank'); }, '')),
+        el('p', { class: 'sk-help' }, 'Choose a part, then tap between two dots to place it. Tap the same part again to turn a switch on or off, or to turn a cell or diode round. Yellow dots show the current (from + to −).')],
+      foot: [missions.el] }));
     load(SK.host.preset.start === 'blank' ? 'blank' : 'series');
     if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
     document.addEventListener('sk-theme', draw);

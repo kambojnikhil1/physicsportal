@@ -6,7 +6,7 @@
 <title>Thermal lab</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  .th-stage { height: 260px; }
+  .th-stage { height: 300px; }
   :root.fs .th-stage { height: 36vh; min-height: 260px; }
   .th-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
   .th-big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -144,25 +144,31 @@
     var T = S.tab === 'curve' ? curveState(S.E).T : S.bT;
     var heating = S.run && (S.tab === 'curve' || S.heater);
     // Bench
-    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(0, h - 26, w, 26);
-    var cx = Math.min(w * 0.38, 260);
+    SK.bench(ctx, 0, h - 26, w, 26);
+    var cx = Math.max(150, Math.round(w / 2 - 70));
     if (S.tab === 'curve') drawBeaker(ctx, cx, h, heating);
     else drawBlock(ctx, cx, h, heating, ink, dim);
     // Thermometer
     var tx = cx + 150, top = 20, bot = h - 60;
-    ctx.fillStyle = SK.color('--panel'); ctx.strokeStyle = dim; ctx.lineWidth = 2;
+    // A glass thermometer held in a clamp
+    SK.metal(ctx, tx + 40, top - 6, 6, h - 26 - top + 6, '#aab2bd', true, 2);
+    SK.metal(ctx, tx + 6, top + 20, 38, 7, '#6b7280', false, 2);
+    ctx.fillStyle = 'rgba(235,245,255,.9)'; ctx.strokeStyle = 'rgba(148,163,184,.9)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx - 8, top, 16, bot - top, 8) : ctx.rect(tx - 8, top, 16, bot - top); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(tx, bot + 6, 13, 0, 7); ctx.fillStyle = '#ef4444'; ctx.fill();
+    var bulb = ctx.createRadialGradient(tx - 4, bot + 2, 1, tx, bot + 6, 13); bulb.addColorStop(0, '#fca5a5'); bulb.addColorStop(1, '#b91c1c');
+    ctx.beginPath(); ctx.arc(tx, bot + 6, 13, 0, 7); ctx.fillStyle = bulb; ctx.fill();
     var lo = S.tab === 'curve' ? -40 : 0, hi = S.tab === 'curve' ? 140 : 100, ty = bot - (Math.max(lo, Math.min(hi, T)) - lo) / (hi - lo) * (bot - top - 8);
-    ctx.fillRect(tx - 4, ty, 8, bot - ty + 4);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(tx - 3, ty, 6, bot - ty + 4);
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(tx - 6, top + 6, 2, bot - top - 10);
     ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     for (var v = lo; v <= hi; v += (S.tab === 'curve' ? 20 : 10)) { var yy = bot - (v - lo) / (hi - lo) * (bot - top - 8); ctx.fillRect(tx + 9, yy, 6, 1.5); ctx.fillText(v + '°', tx + 18, yy); }
     meterDraw(T);
     gT.draw();
   }
   function hotplate(ctx, cx, y, on) {
-    ctx.fillStyle = '#334155'; ctx.fillRect(cx - 80, y, 160, 14);
-    ctx.fillStyle = on ? '#f97316' : '#64748b'; ctx.fillRect(cx - 70, y - 4, 140, 5);
+    SK.metal(ctx, cx - 80, y, 160, 14, '#3f4652', false, 3);
+    ctx.fillStyle = on ? '#fb923c' : '#e5e7eb'; ctx.beginPath(); ctx.arc(cx + 66, y + 7, 3, 0, 7); ctx.fill();
+    ctx.fillStyle = on ? '#f97316' : '#6b7280'; ctx.fillRect(cx - 70, y - 4, 140, 5);
     if (on && !SK.reduced) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#fb923c'; ctx.fillRect(cx - 70, y - 9, 140, 5); ctx.globalAlpha = 1; }
   }
   function drawBeaker(ctx, cx, h, on) {
@@ -188,11 +194,15 @@
       for (var k = 0; k < 3; k++) { ctx.beginPath(); for (var j = 0; j < 12; j++) { var yy = by - 4 - j * 6, xx = bx + 30 + k * 30 + Math.sin(t + j * 0.6 + k) * 6; j ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke(); }
     }
     // Glass
-    ctx.strokeStyle = SK.color('--dim'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx - 4, by); ctx.lineTo(bx, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw + 4, by); ctx.stroke();
+    SK.glass(ctx, bx, by, bw, bh);
   }
   function drawBlock(ctx, cx, h, on, ink, dim) {
     var bw = 130, bh = 110, bx = cx - bw / 2, by = h - 26 - bh;
-    if (S.ins) { ctx.fillStyle = '#a3a3a3'; ctx.globalAlpha = 0.5; ctx.fillRect(bx - 12, by - 12, bw + 24, bh + 12); ctx.globalAlpha = 1; }
+    if (S.ins) {
+      // Foam lagging
+      ctx.fillStyle = '#e9dcae'; ctx.fillRect(bx - 14, by - 12, bw + 28, bh + 12);
+      ctx.fillStyle = 'rgba(160,130,60,.35)'; for (var d = 0; d < 60; d++) { ctx.beginPath(); ctx.arc(bx - 12 + (d * 37 % (bw + 24)), by - 10 + (d * 53 % (bh + 8)), 1.4, 0, 7); ctx.fill(); }
+    }
     var hot = Math.max(0, Math.min(1, (S.bT - 20) / 70));
     var g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
     g.addColorStop(0, '#cbd5e1'); g.addColorStop(1, hot > 0.05 ? 'rgba(' + Math.round(148 + 100 * hot) + ',' + Math.round(163 - 60 * hot) + ',' + Math.round(184 - 120 * hot) + ',1)' : '#94a3b8');
@@ -224,9 +234,9 @@
 
   SK.host.connect('thermal').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🔥 Thermal lab'), tabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meters), el('div', { class: 'sk-graphs' }, gT.wrap), help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🔥 Thermal lab'), tabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meters), el('div', { class: 'sk-graphs' }, gT.wrap)], side: [controls, help], foot: [missions.el] }));
     setTab(SK.host.preset.tab === 'shc' ? 'shc' : 'curve');
     if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
     document.addEventListener('sk-theme', draw);

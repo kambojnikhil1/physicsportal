@@ -29,7 +29,26 @@ button { cursor: pointer; }
 .sk-tab.on { background: var(--acc); color: var(--acc-ink); }
 
 .sk-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
-.sk-stage { display: block; width: 100%; border-radius: 10px; touch-action: none; }
+.sk-stage { display: block; width: 100%; border-radius: 10px; touch-action: none;
+  background: linear-gradient(180deg, #1b2a52 0%, #142045 62%, #0f1a38 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+:root.light .sk-stage { background: linear-gradient(180deg, #eef3fb 0%, #e3eaf6 62%, #d9e2f1 100%); box-shadow: inset 0 0 0 1px rgba(20,32,66,.06); }
+
+/* Experiment on the left, toolbox on the right (stacked on narrow screens) */
+.sk-lab { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.sk-main { display: grid; gap: 10px; align-content: start; }
+.sk-main > .sk-graphs { margin-top: 0; }
+.sk-side-in { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.sk-side-h { font-weight: 800; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+.sk-side .sk-help { margin: 4px 0 0; }
+.sk-side .sk-row { margin-top: 8px; gap: 8px; }
+.sk-side .sk-graphs { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) {
+  .sk-lab { grid-template-columns: minmax(0, 1fr) clamp(300px, 30vw, 380px); min-height: 420px; }
+  .sk-side { position: relative; }
+  .sk-side-in { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: thin; }
+  .sk-side .sk-slider { flex-basis: 100%; }
+  .sk-side .sk-graph canvas { height: 190px; }
+}
 .sk-graphs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin-top: 10px; }
 .sk-graph { position: relative; }
 .sk-graph canvas { display: block; width: 100%; height: 210px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); touch-action: none; cursor: crosshair; }
