@@ -155,6 +155,17 @@
     if (S.seenState.solid && S.seenState.liquid && S.seenState.gas && now === 'gas' && missions) missions.complete('states', 100, stage);
   } });
   var sTK = SK.slider({ label: '🌡 Temperature', min: 100, max: 900, step: 50, value: S.TK, decimals: 0, unit: 'K', onInput: function (v) { S.TK = v; } });
+  SK.drag(stage, {
+    hit: function (x, y) {
+      var pi = S.piston; if (S.tab !== 'gas' || !pi) return null;
+      return (Math.abs(x - pi.x - 6) < 16 || x > pi.x) && y > pi.t && y < pi.b ? 'piston' : null;
+    },
+    start: function (it, x) { S.grab = x - S.piston.x; },
+    move: function (it, x) {
+      var pi = S.piston, V = Math.max(0.5, Math.min(2, Math.round((x - S.grab - 30) / pi.maxW * 2 / 0.1) * 0.1));
+      if (Math.abs(V - S.V) > 1e-9) { S.V = Math.round(V * 10) / 10; sV.set(S.V); SK.sound.click(); draw(); }
+    }
+  });
   var sV = SK.slider({ label: '⬌ Volume', min: 0.5, max: 2, step: 0.1, value: S.V, decimals: 1, unit: 'L', onInput: function (v) { S.V = v; } });
   var sN = SK.slider({ label: 'Particles', min: 20, max: 200, step: 10, value: S.N, decimals: 0, onInput: function (v) { S.N = v; makeGas(); } });
   var rec = SK.button('📍 Record', function () {
@@ -223,20 +234,26 @@
     ctx.clearRect(0, 0, w, h);
     if (S.tab === 'states') {
       var bw = Math.min(260, w - 140); box = { l: (w - bw) / 2, r: (w + bw) / 2, t: 30, b: h - 30 };
-      ctx.strokeStyle = dim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(box.l, box.t - 10); ctx.lineTo(box.l, box.b); ctx.lineTo(box.r, box.b); ctx.lineTo(box.r, box.t - 10); ctx.stroke();
+      SK.glass(ctx, box.l, box.t - 10, box.r - box.l, box.b - box.t + 10);
       var st = stateName(S.T), col = st === 'solid' ? '#7dd3fc' : st === 'liquid' ? '#38bdf8' : '#e0f2fe';
-      P.forEach(function (p) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.stroke(); });
+      P.forEach(function (p) { var pg = ctx.createRadialGradient(p.x - 3, p.y - 3, 1, p.x, p.y, 9); pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.35, col); pg.addColorStop(1, '#0369a1'); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill(); });
       // Flame or ice under the box
       ctx.font = '26px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(S.T > 20 ? '🔥' : S.T < 0 ? '❄️' : '', (box.l + box.r) / 2, box.b + 2);
       thermo(ctx, box.r + 50, box.t, box.b - 10, S.T, -50, 150, ink, dim);
     } else if (S.tab === 'gas') {
-      var maxW = w - 120, bw2 = maxW * S.V / 2, bh = h - 70;
+      var maxW = w - 150, bw2 = maxW * S.V / 2, bh = h - 70;
       box = { l: 30, t: 40, r: 30 + bw2, b: 40 + bh };
       ctx.fillStyle = 'rgba(56,189,248,.06)'; ctx.fillRect(box.l, box.t, bw2, bh);
-      ctx.strokeStyle = dim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(box.l, box.t); ctx.lineTo(box.l, box.b); ctx.lineTo(box.r, box.b); ctx.stroke();
-      if (S.lid) { ctx.beginPath(); ctx.moveTo(box.l, box.t); ctx.lineTo(box.r, box.t); ctx.stroke(); }
-      // Piston (right wall) with handle
-      ctx.fillStyle = '#64748b'; ctx.fillRect(box.r, box.t - 4, 10, bh + 8); ctx.fillRect(box.r + 10, box.t + bh / 2 - 4, Math.max(0, w - box.r - 30), 8);
+      // Thick metal cylinder walls (top wall is the lid)
+      SK.metal(ctx, box.l - 10, box.t - 2, 10, bh + 12, '#8b95a1', true, 2);
+      SK.metal(ctx, box.l - 10, box.b, maxW + 20, 10, '#8b95a1', false, 2);
+      if (S.lid) SK.metal(ctx, box.l - 10, box.t - 10, maxW + 20, 10, '#8b95a1', false, 2);
+      // Piston (right wall) with rod and handle: drag it
+      SK.metal(ctx, box.r, box.t, 12, bh, '#4b5563', true, 2);
+      SK.metal(ctx, box.r + 12, box.t + bh / 2 - 4, Math.max(0, w - box.r - 44), 8, '#cbd5e1', false, 3);
+      SK.metal(ctx, w - 34, box.t + bh / 2 - 22, 14, 44, '#1f2937', true, 5);
+      S.piston = { x: box.r, maxW: maxW, t: box.t, b: box.b, hx: w - 27 };
+      ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('⬌ drag the piston', w - 40, box.t + bh / 2 - 8);
       var heat = Math.min(1, S.TK / 900);
       P.forEach(function (p) { ctx.fillStyle = 'rgb(' + Math.round(80 + 175 * heat) + ',' + Math.round(180 - 80 * heat) + ',' + Math.round(250 - 180 * heat) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 7); ctx.fill(); });
       gauge(ctx, Math.max(box.r + 60, w - 60), 56, 44, S.lid ? pressure() : 0, ink, dim);
@@ -284,9 +301,9 @@
 
   SK.host.connect('particles').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🫧 Particles lab'), tabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meters), graphBox, help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🫧 Particles lab'), tabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, graphBox, help], foot: [missions.el] }));
     var t = SK.host.preset.tab;
     draw();
     setTab(t === 'gas' || t === 'brown' ? t : 'states');

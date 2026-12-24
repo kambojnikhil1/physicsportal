@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="kit.css">
 <style>
   .fo-stage { height: 440px; }
-  :root.fs .fo-stage { height: 56vh; min-height: 440px; }
+  :root.fs .fo-stage { height: calc(100vh - 130px); min-height: 440px; }
   .fo-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
   .fo-big { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .fo-pick { display: flex; gap: 6px; align-items: center; }
@@ -116,6 +116,37 @@
     if (S.friction && Math.abs(S.v) > 0.5 && Math.abs(res) < 1e-6) { S.steadyT += dt; if (S.steadyT >= 3 && missions) missions.complete('steady', 100, stage); } else S.steadyT = 0;
   }, draw);
 
+  // ---------- Drag and drop ----------
+  // Hooke's law: drag a 100 g mass from the tray onto the hanger, or from the hanger back to the tray.
+  // Forces and motion: grab the box and pull it; let go and the push stops.
+  SK.drag(stage, {
+    hit: function (x, y) {
+      if (S.tab === 'spring') {
+        var g = S.geo; if (!g) return null;
+        if (g.spare > 0 && Math.abs(x - g.tx) < 32 && y > g.tBot - g.spare * g.slotH - 12 && y < g.tBot + 4) return 'add';
+        if (g.n > 1 && Math.abs(x - g.cx) < 32 && y > g.bot - g.n * g.slotH - 8 && y < g.bot + 6) return 'remove';
+        return null;
+      }
+      var b = S.boxGeo; return b && x > b.x - 6 && x < b.x + b.s + 6 && y > b.y - 6 && y < b.y + b.s + 6 ? 'box' : null;
+    },
+    start: function (it, x, y) { if (it === 'box') { S.grabX = x; } },
+    move: function (it, x, y) {
+      if (it === 'box') {
+        var F = Math.max(-200, Math.min(200, Math.round((x - S.grabX) / (S.fs || 1) / 5) * 5));
+        S.pull = x; S.F = F; sF.set(F); boxLoop.start(); draw(); return;
+      }
+      S.dragM = { kind: it, x: x, y: y }; draw();
+    },
+    drop: function (it, x, y) {
+      if (it === 'box') { S.pull = undefined; S.F = 0; sF.set(0); boxLoop.start(); draw(); return; }
+      var g = S.geo, near = g && Math.abs(x - g.cx) < 60 && y > g.endY - 20 && y < g.bot + 50;
+      S.dragM = null;
+      if (it === 'add' && near) addLoad(0.1);
+      else if (it === 'remove' && isFinite(x) && !near) addLoad(-0.1);
+      draw();
+    }
+  });
+
   // ---------- UI ----------
   var tabs = SK.tabs([{ value: 'spring', label: "Hooke's law" }, { value: 'motion', label: 'Forces and motion' }], 'spring', function (t) { setTab(t); });
   function sel(id, label, opts, value, onChange) {
@@ -134,7 +165,7 @@
     springLoop.stop(); boxLoop.stop(); S.tab = t; tabs.set(t);
     var rows = [];
     if (t === 'spring') {
-      help.textContent = 'Hang masses on the spring (each 100 g mass weighs 0.98 N; the hanger is one of them). Wait for it to settle, read the bottom of the hanger on the ruler, then press “Plot point”. Extension = new length − original length.';
+      help.textContent = 'Drag 100 g masses from the tray onto the hanger, or back off it (or use the buttons). Each mass weighs 0.98 N; the hanger is one of them. Wait for it to settle, read the bottom of the hanger on the ruler, then press “Plot point”. Extension = new length − original length.';
       var xBtn = SK.button(S.showX ? '📏 Extension shown' : '📏 Show extension', function () { S.showX = !S.showX; xBtn.textContent = S.showX ? '📏 Extension shown' : '📏 Show extension'; xBtn.classList.toggle('on', S.showX); draw(); }, S.showX ? 'on' : '');
       rows.push(el('div', { class: 'sk-row' },
         sel('fo-spring', 'Spring', SPRINGS.map(function (s) { return [s.id, s.name]; }), S.spring, function (v) { S.spring = v; resetSpring(); }),
@@ -145,7 +176,7 @@
       if (missions) missions.setActive('hooke');
       resetSpring();
     } else {
-      help.textContent = 'Drag the push slider (negative pushes to the left). Arrows show each force; the resultant force makes the box accelerate (F = m a). Friction acts against the motion, and only as hard as it needs to when the box is still.';
+      help.textContent = 'Grab the box and pull it left or right to push it (let go to stop pushing), or use the push slider (negative pushes to the left). Arrows show each force; the resultant force makes the box accelerate (F = m a). Friction acts against the motion, and only as hard as it needs to when the box is still.';
       var frBtn = SK.button(S.friction ? 'Friction on' : 'Friction off (ice)', function () { S.friction = !S.friction; frBtn.textContent = S.friction ? 'Friction on' : 'Friction off (ice)'; frBtn.classList.toggle('on', S.friction); sFr.disable(!S.friction); boxLoop.start(); }, S.friction ? 'on' : '');
       sFr.disable(!S.friction);
       rows.push(el('div', { class: 'sk-row' }, sF, sFr));
@@ -176,68 +207,142 @@
     (S.tab === 'spring' ? gHooke : gV).draw();
   }
   function drawSpring(ctx, w, h, ink, dim) {
-    var cx = Math.min(w * 0.35, 220), top = 30, L0p = 70, HG = 50, px = (h - top - L0p - HG - 24) / 0.8;   // px per metre: 80 cm of ruler
-    // Stand
-    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(cx - 120, h - 16, 240, 10);
-    ctx.fillStyle = dim; ctx.fillRect(cx - 100, top - 14, 8, h - top); ctx.fillRect(cx - 100, top - 14, 110, 8);
-    // Ruler (0 at the bottom of the unstretched hanger)
-    var r0 = top + L0p + HG, rx = cx + 60;
-    ctx.fillStyle = 'rgba(250,204,21,.18)'; ctx.fillRect(rx, r0 - 10, 34, 0.82 * px + 14);
-    ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    var base = h - 34, top = 44, L0p = 70, HG = 66, px = (base - 10 - top - L0p - HG) / 0.8;   // px per metre: 80 cm of ruler
+    var narrow = w < 520, cx = Math.round(narrow ? w * 0.4 : Math.max(150, w / 2 - 50));
+    SK.bench(ctx, 0, base, w, h - base);
+    // Retort stand: base plate, rod, boss and arm
+    var rodX = cx - (narrow ? 90 : 120);
+    SK.metal(ctx, rodX - 50, base - 10, 120, 10, '#3f4652', false, 3);
+    SK.metal(ctx, rodX, top - 26, 9, base - top + 18, '#aab2bd', true, 2);
+    SK.metal(ctx, rodX - 4, top - 22, 17, 18, '#4b5563', true, 3);
+    SK.metal(ctx, rodX + 9, top - 18, cx - rodX + 4, 8, '#aab2bd', false, 2);
+    // Ruler (0 at the bottom of the unstretched hanger): a wooden metre rule
+    var r0 = top + L0p + HG, rx = cx + (narrow ? 48 : 62), rw = narrow ? 34 : 40;
+    var rg = ctx.createLinearGradient(rx, 0, rx + rw, 0); rg.addColorStop(0, '#f3dd92'); rg.addColorStop(1, '#d8bb63');
+    ctx.fillStyle = rg; ctx.fillRect(rx, r0 - 14, rw, 0.82 * px + 18);
+    ctx.strokeStyle = 'rgba(90,60,10,.5)'; ctx.lineWidth = 1; ctx.strokeRect(rx + 0.5, r0 - 13.5, rw - 1, 0.82 * px + 17);
+    ctx.strokeStyle = '#1f2937'; ctx.fillStyle = '#1f2937'; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     for (var mm = 0; mm <= 800; mm += 5) {
       var yy = r0 + mm / 1000 * px, len = mm % 50 === 0 ? 14 : mm % 10 === 0 ? 9 : 5;
       if (px * 0.005 < 2.2 && mm % 10) continue;
       ctx.beginPath(); ctx.moveTo(rx, yy); ctx.lineTo(rx + len, yy); ctx.stroke();
-      if (mm % 50 === 0) ctx.fillText(String(mm / 10), rx + 16, yy);
+      if (mm % 50 === 0) ctx.fillText(String(mm / 10), rx + 17, yy);
     }
-    ctx.fillText('cm', rx + 2, r0 - 16);
-    // Spring coil
-    var sp = spring(), endY = top + L0p + S.x * px, coils = 14, amp = 12;
-    ctx.strokeStyle = S.spring === 'b' ? '#94a3b8' : S.spring === 'x' ? '#c084fc' : '#38bdf8'; ctx.lineWidth = S.spring === 'b' ? 3.2 : 2.2;
-    ctx.beginPath(); ctx.moveTo(cx, top - 6); ctx.lineTo(cx, top + 4);
-    for (var i = 0; i <= coils * 8; i++) { var fr = i / (coils * 8), yv = top + 4 + fr * (endY - top - 8); ctx.lineTo(cx + Math.sin(fr * coils * Math.PI * 2) * amp, yv); }
-    ctx.lineTo(cx, endY); ctx.stroke();
-    // Hanger and slotted masses
-    ctx.strokeStyle = dim; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, endY); ctx.lineTo(cx, endY + HG - 6); ctx.stroke();
-    var n = Math.round(S.load * 10), slotH = 4.6;
-    for (var k = 0; k < n; k++) {
-      var yk = endY + HG - (k + 1) * slotH;
-      ctx.fillStyle = k === 0 ? '#64748b' : k % 2 ? '#b45309' : '#d97706';
-      ctx.fillRect(cx - 22, yk, 44, slotH - 1);
+    ctx.fillText('cm', rx + 4, r0 - 7);
+    // Spring coil: a dark edge, the metal, then a highlight
+    var sp = spring(), n = Math.round(S.load * 10), dragOff = S.dragM && S.dragM.kind === 'remove' ? 1 : 0;
+    var endY = top + L0p + S.x * px, coils = 14, amp = 12;
+    var col = S.spring === 'b' ? '#a7b0bc' : S.spring === 'x' ? '#c07a45' : '#7aa7cf', lw = S.spring === 'b' ? 3.4 : 2.4;
+    function coil(color, width, dx, dy) {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(cx + dx, top - 12 + dy); ctx.lineTo(cx + dx, top + 4 + dy);
+      for (var i = 0; i <= coils * 10; i++) { var fr = i / (coils * 10), yv = top + 4 + fr * (endY - top - 8); ctx.lineTo(cx + dx + Math.sin(fr * coils * Math.PI * 2) * amp, yv + dy); }
+      ctx.lineTo(cx + dx, endY + dy); ctx.stroke();
+    }
+    coil('rgba(0,0,0,.45)', lw + 2, 0, 0); coil(col, lw, 0, 0); coil('rgba(255,255,255,.45)', Math.max(1, lw - 1.6), -0.6, -0.6);
+    // Hook, hanger and slotted masses
+    ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, endY + 5, 5, -Math.PI / 2, Math.PI * 1.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, endY + 9); ctx.lineTo(cx, endY + HG - 4); ctx.stroke();
+    var slotH = 5.6, bot = endY + HG, shown = n - dragOff;
+    for (var k = 0; k < shown; k++) {
+      var yk = bot - (k + 1) * slotH;
+      SK.metal(ctx, cx - 24, yk, 48, slotH - 0.8, k === 0 ? '#5b6472' : '#c9a227', true, 1.5);
     }
     // Pointer at the bottom of the hanger
-    var bot = endY + HG;
-    ctx.strokeStyle = SK.color('--c2'); ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(cx + 22, bot); ctx.lineTo(rx, bot); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = SK.color('--c2'); ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(cx + 24, bot); ctx.lineTo(rx, bot); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = ink; ctx.font = '700 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText(Math.round(S.load * 1000) + ' g', cx - 28, bot - 10);
+    ctx.fillText(Math.round(S.load * 1000) + ' g', cx - 30, bot - 12);
     ctx.textAlign = 'left'; ctx.fillStyle = dim; ctx.font = '600 12px Inter, system-ui, sans-serif';
-    ctx.fillText(sp.name, cx - 88, top - 24);
+    ctx.fillText(sp.name, rodX + 14, top - 34);
+    // Tray of spare masses on a peg (drag them onto the hanger)
+    var tx = narrow ? w - 30 : Math.min(w - 60, rx + rw + 120), spare = 10 - n, tBot = base - 8;
+    SK.metal(ctx, tx - 34, base - 8, 68, 8, '#3f4652', false, 2);
+    SK.metal(ctx, tx - 2, tBot - 70, 4, 70, '#9ca3af', true, 1);
+    for (var j = 0; j < spare; j++) SK.metal(ctx, tx - 24, tBot - (j + 1) * slotH, 48, slotH - 0.8, '#c9a227', true, 1.5);
+    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    if (narrow) { ctx.textAlign = 'right'; ctx.fillText('drag a mass', w - 6, tBot - 92); ctx.fillText('to the hanger', w - 6, tBot - 77); }
+    else { ctx.fillText('100 g masses:', tx, tBot - 92); ctx.fillText('drag one to the hanger', tx, tBot - 77); }
+    // Where things are, for dragging
+    S.geo = { cx: cx, endY: endY, bot: bot, slotH: slotH, n: n, tx: tx, tBot: tBot, spare: spare };
+    if (S.dragM) {
+      var d = S.dragM;
+      ctx.globalAlpha = 0.92; SK.metal(ctx, d.x - 24, d.y - slotH / 2, 48, slotH, '#c9a227', true, 1.5); ctx.globalAlpha = 1;
+      var near = Math.abs(d.x - cx) < 60 && d.y > endY - 20 && d.y < bot + 50;
+      if (d.kind === 'add') { ctx.strokeStyle = near ? SK.color('--good') : 'rgba(255,255,255,.25)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeRect(cx - 32, bot - (n + 1) * slotH - 4, 64, (n + 1) * slotH + 8); ctx.setLineDash([]); }
+    }
   }
   function drawBox(ctx, w, h, ink, dim) {
-    var gy = h - 60, cx = w / 2, m = box().m, bs = 50 + Math.sqrt(m) * 8;
-    // Ground scrolls past (the camera follows the box)
-    ctx.fillStyle = S.friction ? '#7c5a3a' : '#bae6fd'; ctx.fillRect(0, gy, w, 10);
-    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(0, gy + 10, w, h - gy - 10);
-    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    var gy = h - 64, cx = w / 2, m = box().m, bs = 64 + Math.sqrt(m) * 11;
     var scale = 40, off = S.pos * scale;
+    // Back wall: panels and a skirting board, scrolling with the floor
+    ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 2;
+    var wp = 240, o0 = ((off % wp) + wp) % wp;
+    for (var wx = -o0; wx < w + wp; wx += wp) { ctx.beginPath(); ctx.moveTo(wx, 0); ctx.lineTo(wx, gy - 18); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, gy - 18, w, 18);
+    ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, gy - 18, w, 2);
+    // Floor: wooden boards, or ice. It scrolls past (the camera follows the box).
+    if (S.friction) {
+      var fg = ctx.createLinearGradient(0, gy, 0, h); fg.addColorStop(0, '#a87547'); fg.addColorStop(1, '#6e4626');
+      ctx.fillStyle = fg; ctx.fillRect(0, gy, w, h - gy);
+      ctx.strokeStyle = 'rgba(50,25,8,.45)'; ctx.lineWidth = 1.5;
+      var pw = 160, o1 = ((off % pw) + pw) % pw;
+      for (var px = -o1; px < w + pw; px += pw) { ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px, gy + 22); ctx.stroke(); ctx.beginPath(); ctx.moveTo(px + pw / 2, gy + 22); ctx.lineTo(px + pw / 2, h); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(0, gy + 22); ctx.lineTo(w, gy + 22); ctx.stroke();
+    } else {
+      var ig = ctx.createLinearGradient(0, gy, 0, h); ig.addColorStop(0, '#e0f2fe'); ig.addColorStop(1, '#7dd3fc');
+      ctx.fillStyle = ig; ctx.fillRect(0, gy, w, h - gy);
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5;
+      var iw = 120, o2 = ((off % iw) + iw) % iw;
+      for (var ix = -o2; ix < w + iw; ix += iw) { ctx.beginPath(); ctx.moveTo(ix, gy + 10); ctx.lineTo(ix + 40, gy + 16); ctx.moveTo(ix + 60, gy + 30); ctx.lineTo(ix + 90, gy + 34); ctx.stroke(); }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, gy, w, 1.5);
+    ctx.fillStyle = S.friction ? 'rgba(255,240,220,.85)' : '#0c4a6e'; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (var mk = Math.floor((off - w) / scale / 2) * 2; mk * scale < off + w; mk += 2) {
       var x = cx + mk * scale - off; if (x < -20 || x > w + 20) continue;
-      ctx.fillRect(x, gy + 10, 2, mk % 10 === 0 ? 14 : 7); if (mk % 10 === 0) ctx.fillText(mk + ' m', x, gy + 26);
+      ctx.fillRect(x, gy + 36, 2, mk % 10 === 0 ? 10 : 5); if (mk % 10 === 0) ctx.fillText(mk + ' m', x, gy + 46);
     }
-    // Box
+    // Box: a wooden crate, or a taped cardboard box for the mystery one
     var bx = cx - bs / 2, by = gy - bs;
-    ctx.fillStyle = S.box === 'x' ? '#7c3aed' : '#b45309'; ctx.fillRect(bx, by, bs, bs);
-    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 3; ctx.strokeRect(bx + 4, by + 4, bs - 8, bs - 8);
-    ctx.fillStyle = '#fff'; ctx.font = '800 14px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(S.box === 'x' ? '?' : m + ' kg', cx, by + bs / 2);
+    SK.shadow(ctx, cx, gy + 2, bs * 0.55);
+    if (S.box === 'x') {
+      var cg = ctx.createLinearGradient(bx, by, bx + bs, by + bs); cg.addColorStop(0, '#d6a86a'); cg.addColorStop(1, '#a87a42');
+      ctx.fillStyle = cg; ctx.fillRect(bx, by, bs, bs);
+      ctx.fillStyle = 'rgba(240,220,170,.75)'; ctx.fillRect(cx - 7, by, 14, bs);
+      ctx.strokeStyle = 'rgba(70,40,10,.5)'; ctx.lineWidth = 1.5; ctx.strokeRect(bx + 0.75, by + 0.75, bs - 1.5, bs - 1.5);
+      ctx.fillStyle = '#3b2410'; ctx.font = '800 22px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', cx, by + bs / 2);
+    } else {
+      var wg = ctx.createLinearGradient(bx, by, bx, by + bs); wg.addColorStop(0, '#c58d55'); wg.addColorStop(1, '#94623a');
+      ctx.fillStyle = wg; ctx.fillRect(bx, by, bs, bs);
+      ctx.strokeStyle = 'rgba(60,30,10,.45)'; ctx.lineWidth = 1;
+      for (var p = 1; p < 4; p++) { ctx.beginPath(); ctx.moveTo(bx, by + p * bs / 4); ctx.lineTo(bx + bs, by + p * bs / 4); ctx.stroke(); }
+      var fw = Math.max(7, bs * 0.11);
+      ctx.fillStyle = '#7a4f2c';
+      ctx.fillRect(bx, by, bs, fw); ctx.fillRect(bx, by + bs - fw, bs, fw); ctx.fillRect(bx, by, fw, bs); ctx.fillRect(bx + bs - fw, by, fw, bs);
+      ctx.save(); ctx.beginPath(); ctx.rect(bx + fw, by + fw, bs - 2 * fw, bs - 2 * fw); ctx.clip();
+      ctx.strokeStyle = '#7a4f2c'; ctx.lineWidth = fw; ctx.beginPath(); ctx.moveTo(bx, by + bs); ctx.lineTo(bx + bs, by); ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = 'rgba(30,15,5,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(bx + 0.75, by + 0.75, bs - 1.5, bs - 1.5);
+      ctx.fillStyle = 'rgba(255,248,235,.95)'; var lw2 = 54, lh = 20; ctx.fillRect(cx - lw2 / 2, by + bs / 2 - lh / 2, lw2, lh);
+      ctx.fillStyle = '#1f2937'; ctx.font = '800 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(m + ' kg', cx, by + bs / 2 + 1);
+    }
+    S.boxGeo = { x: bx, y: by, s: bs };
+    // Hand pulling or pushing while you drag the box
+    if (S.pull !== undefined) {
+      var hx = S.pull, hy = by + bs * 0.55, edge = hx >= cx ? bx + bs : bx;
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(edge, hy); ctx.lineTo(hx, hy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✋', hx, hy);
+    }
     // Speed lines
     if (Math.abs(S.v) > 2 && !SK.reduced) { ctx.strokeStyle = dim; ctx.lineWidth = 2; for (var i = 0; i < 3; i++) { var sx = S.v > 0 ? bx - 14 - i * 4 : bx + bs + 14 + i * 4; ctx.beginPath(); ctx.moveTo(sx, by + 14 + i * 16); ctx.lineTo(sx - Math.sign(S.v) * 18, by + 14 + i * 16); ctx.stroke(); } }
     // Force arrows (1 px per N, capped)
     var fs = Math.min(1.2, (w / 2 - 30) / 220), fr = frictionNow(), res = S.F + fr;
+    S.fs = fs;
     arrow(ctx, S.F >= 0 ? bx : bx + bs, by + bs * 0.35, S.F * fs, SK.color('--c1'), 'push ' + Math.abs(S.F) + ' N', true);
     arrow(ctx, fr >= 0 ? bx : bx + bs, gy - 6, fr * fs, SK.color('--c2'), 'friction ' + SK.fmt(Math.abs(fr), 0) + ' N', false);
     arrow(ctx, cx, by - 26, res * fs, SK.color('--c3'), 'resultant ' + SK.fmt(Math.abs(res), 0) + ' N', true);
-    if (Math.abs(res) < 1e-6) { ctx.fillStyle = SK.color('--c3'); ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('forces balanced: resultant 0 N', cx, by - 34); }
+    if (Math.abs(res) < 1e-6) { ctx.fillStyle = SK.color('--c3'); ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText('forces balanced: resultant 0 N', cx, by - 34); }
   }
   function meterDraw() {
     var parts = [];
@@ -260,9 +365,9 @@
 
   SK.host.connect('forces').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🏋️ Forces lab'), tabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meters), graphBox, help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🏋️ Forces lab'), tabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, graphBox, help], foot: [missions.el] }));
     setTab(SK.host.preset.tab === 'motion' ? 'motion' : 'spring');
     if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
     document.addEventListener('sk-theme', draw);

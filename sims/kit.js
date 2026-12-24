@@ -176,6 +176,94 @@
     return wrap;
   };
 
+  // ---------- Page layout: the experiment and its toolbox side by side ----------
+  // o: {top, main: [nodes], side: [nodes], foot: [nodes]}. On wide screens the
+  // toolbox sits to the right of the experiment (and scrolls on its own if long);
+  // on phones it drops below. Use: app.append.apply(app, SK.layout({...})).
+  SK.layout = function (o) {
+    var side = el('aside', { class: 'sk-side', 'aria-label': 'Toolbox' },
+      el('div', { class: 'sk-side-in' }, el('div', { class: 'sk-side-h' }, '🧰 Toolbox'), o.side));
+    return [o.top, el('div', { class: 'sk-lab' }, el('div', { class: 'sk-main' }, o.main), side)].concat(o.foot || []).filter(Boolean);
+  };
+
+  // ---------- Drag and drop on a canvas ----------
+  // o: {hit(x, y) -> item|null, start(item, x, y), move(item, x, y), drop(item, x, y), tap(item, x, y)}
+  // A press that does not move counts as a tap. Coordinates are CSS pixels in the canvas.
+  SK.drag = function (canvas, o) {
+    var cur = null;
+    function pos(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    canvas.addEventListener('pointerdown', function (e) {
+      var p = pos(e), it = o.hit(p.x, p.y);
+      if (!it) return;
+      e.preventDefault();
+      cur = { item: it, x0: p.x, y0: p.y, moved: false };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* old browser */ }
+      canvas.style.cursor = 'grabbing';
+      if (o.start) o.start(it, p.x, p.y);
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      var p = pos(e);
+      if (cur) {
+        if (!cur.moved && Math.abs(p.x - cur.x0) + Math.abs(p.y - cur.y0) > 4) cur.moved = true;
+        if (cur.moved && o.move) o.move(cur.item, p.x, p.y);
+      } else canvas.style.cursor = o.hit(p.x, p.y) ? 'grab' : '';
+    });
+    function end(e, cancel) {
+      if (!cur) return;
+      var p = pos(e), c = cur; cur = null; canvas.style.cursor = '';
+      if (cancel) { if (o.drop) o.drop(c.item, NaN, NaN); return; }
+      if (c.moved) { if (o.drop) o.drop(c.item, p.x, p.y); }
+      else if (o.tap) o.tap(c.item, p.x, p.y);
+      else if (o.drop) o.drop(c.item, NaN, NaN);
+    }
+    canvas.addEventListener('pointerup', function (e) { end(e); });
+    canvas.addEventListener('pointercancel', function (e) { end(e, true); });
+    return { item: function () { return cur && cur.moved ? cur.item : null; } };
+  };
+
+  // ---------- Drawing helpers for a realistic look ----------
+  // shade('#336699', 0.2) lightens, -0.2 darkens.
+  SK.shade = function (hex, amt) {
+    var m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex);
+    if (!m) return hex;
+    var c = [1, 2, 3].map(function (i) { var v = parseInt(m[i], 16); return Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt)); });
+    return 'rgb(' + c.join(',') + ')';
+  };
+  // A rounded metal or plastic bar, lit from the top-left. vertical: the bar runs up and down.
+  SK.metal = function (ctx, x, y, w, h, base, vertical, r) {
+    var g = vertical ? ctx.createLinearGradient(x, 0, x + w, 0) : ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, SK.shade(base, -0.25)); g.addColorStop(0.3, SK.shade(base, 0.45)); g.addColorStop(0.55, base); g.addColorStop(1, SK.shade(base, -0.45));
+    ctx.fillStyle = g; ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r === undefined ? 2 : r); else ctx.rect(x, y, w, h);
+    ctx.fill();
+  };
+  // A wooden lab bench: top surface from y down to the floor (h), with grain.
+  SK.bench = function (ctx, x, y, w, h) {
+    var top = Math.min(14, h * 0.4);
+    var g = ctx.createLinearGradient(0, y, 0, y + top);
+    g.addColorStop(0, '#c08a55'); g.addColorStop(1, '#9a6a3c');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, top);
+    ctx.strokeStyle = 'rgba(80,45,15,.25)'; ctx.lineWidth = 1;
+    for (var i = 0; i < 4; i++) { var yy = y + 2 + i * top / 4; ctx.beginPath(); ctx.moveTo(x, yy); for (var xx = x; xx <= x + w; xx += 40) ctx.lineTo(xx, yy + Math.sin(xx * 0.03 + i * 2) * 1.2); ctx.stroke(); }
+    var f = ctx.createLinearGradient(0, y + top, 0, y + h);
+    f.addColorStop(0, '#6b4423'); f.addColorStop(1, '#4a2f18');
+    ctx.fillStyle = f; ctx.fillRect(x, y + top, w, h - top);
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x, y, w, 1.5);
+  };
+  // Glass: a faint tint with bright edges and a highlight strip.
+  SK.glass = function (ctx, x, y, w, h) {
+    ctx.fillStyle = 'rgba(200,225,255,.07)'; ctx.fillRect(x, y, w, h);
+    var g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(0.12, 'rgba(255,255,255,.04)'); g.addColorStop(0.75, 'rgba(255,255,255,0)'); g.addColorStop(0.9, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,.05)');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(210,230,255,.75)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y); ctx.stroke();
+  };
+  // A soft shadow on the bench under an object.
+  SK.shadow = function (ctx, x, y, rx) {
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, rx, Math.max(2, rx * 0.16), 0, 0, 7); ctx.fill();
+  };
+
   var toastEl;
   SK.toast = function (msg, ms) {
     if (!toastEl) { toastEl = el('div', { class: 'sk-toast', role: 'status', 'aria-live': 'polite' }); document.body.append(toastEl); }

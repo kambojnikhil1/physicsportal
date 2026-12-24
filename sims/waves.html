@@ -262,9 +262,9 @@
 
   SK.host.connect('waves').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🌊 Waves lab'), tabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meters), help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🌊 Waves lab'), tabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, help], foot: [missions.el] }));
     var t = SK.host.preset.tab;
     setTab(t === 'ripple' || t === 'sound' ? t : 'string');
     if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);

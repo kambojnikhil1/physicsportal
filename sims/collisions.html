@@ -104,6 +104,24 @@
   var sUB = SK.slider({ label: 'Cart B velocity', min: -4, max: 4, step: 0.2, value: S.uB, decimals: 1, unit: 'm/s', onInput: function (v) { S.uB = v; loop.stop(); reset(); } });
   var sE = SK.slider({ label: 'Spring energy', min: 1, max: 20, step: 1, value: S.E, decimals: 0, unit: 'J', onInput: function (v) { S.E = v; loop.stop(); reset(); } });
 
+  // Drag a cart sideways before the run to set its velocity (the arrow shows it)
+  SK.drag(stage, {
+    hit: function (x, y) {
+      var g = S.geoC; if (!g || S.mode === 'explode' || loop.running || S.hit) return null;
+      var cw = CW * g.sc;
+      if (Math.abs(x - (g.pad + S.xA * g.sc)) < cw / 2 && y > g.ty - 60 && y < g.ty) return 'A';
+      if (Math.abs(x - (g.pad + S.xB * g.sc)) < cw / 2 && y > g.ty - 60 && y < g.ty) return 'B';
+      return null;
+    },
+    move: function (c, x) {
+      var g = S.geoC, cx = g.pad + (c === 'A' ? S.xA : S.xB) * g.sc;
+      var v = Math.max(-4, Math.min(4, Math.round((x - cx) / 18 / 0.2) * 0.2));
+      v = Math.round(v * 10) / 10;
+      if (c === 'A') { if (v !== S.uA) { S.uA = v; sUA.set(v); reset(); } }
+      else if (v !== S.uB) { S.uB = v; sUB.set(v); reset(); }
+    }
+  });
+
   function setMode(m) {
     loop.stop(); S.mode = m; tabs.set(m);
     var rows = [];
@@ -115,8 +133,8 @@
       rows.push(el('div', { class: 'sk-row' }, pickA, pickB, sE));
     } else {
       help.textContent = m === 'elastic'
-        ? 'Bouncy (elastic) carts have springy bumpers: they bounce apart and no kinetic energy is lost. Momentum = mass × velocity; velocity to the right is positive.'
-        : 'Sticky carts have Velcro bumpers: they join and move off together. Total momentum is the same before and after, but kinetic energy is lost (to heat and sound).';
+        ? 'Bouncy (elastic) carts have springy bumpers: they bounce apart and no kinetic energy is lost. Momentum = mass × velocity; velocity to the right is positive. Drag a cart sideways to set its velocity.'
+        : 'Sticky carts have Velcro bumpers: they join and move off together. Total momentum is the same before and after, but kinetic energy is lost (to heat and sound). Drag a cart sideways to set its velocity.';
       var pickB2 = sel('co-mb', 'Cart B', masses, S.mB, function (v) { S.mB = +v; loop.stop(); reset(); });
       rows.push(el('div', { class: 'sk-row' }, pickA, sUA));
       rows.push(el('div', { class: 'sk-row' }, pickB2, sUB));
@@ -133,9 +151,11 @@
     ctx.clearRect(0, 0, w, h);
     var pad = 16, sc = (w - pad * 2) / TRACK, ty = 100;
     // Track with air holes, and buffers
-    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(pad, ty, w - pad * 2, 12);
-    ctx.fillStyle = dim; for (var i = 0; i < 60; i++) ctx.fillRect(pad + 6 + i * (w - pad * 2 - 12) / 60, ty + 4, 2, 2);
-    ctx.fillRect(pad - 6, ty - 26, 6, 38); ctx.fillRect(w - pad, ty - 26, 6, 38);
+    SK.metal(ctx, pad, ty, w - pad * 2, 12, '#a7b0bc', false, 2);
+    ctx.fillStyle = 'rgba(30,41,59,.7)'; for (var i = 0; i < 60; i++) ctx.fillRect(pad + 6 + i * (w - pad * 2 - 12) / 60, ty + 4, 2, 2);
+    SK.metal(ctx, pad - 8, ty - 26, 8, 40, '#4b5563', true, 2); SK.metal(ctx, w - pad, ty - 26, 8, 40, '#4b5563', true, 2);
+    ctx.fillStyle = dim;
+    S.geoC = { pad: pad, sc: sc, ty: ty };
     ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (var m = 0; m <= TRACK; m++) { ctx.fillRect(pad + m * sc, ty + 14, 1.5, 6); ctx.fillText(m + ' m', pad + m * sc, ty + 22); }
     cart(ctx, pad + S.xA * sc, ty, CW * sc, S.mA, SK.color('--c1'), 'A', S.vA);
@@ -155,8 +175,10 @@
   }
   function cart(ctx, x, ty, cw, m, col, name, v, myst) {
     var hgt = 18 + m * 7, y = ty - hgt;
-    ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - cw / 2, y, cw, hgt, 6) : ctx.rect(x - cw / 2, y, cw, hgt); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - cw / 2, ty - 5, cw, 5);
+    var cg = ctx.createLinearGradient(0, y, 0, ty); cg.addColorStop(0, SK.shade(col, 0.3)); cg.addColorStop(0.5, col); cg.addColorStop(1, SK.shade(col, -0.35));
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - cw / 2, y, cw, hgt, 6) : ctx.rect(x - cw / 2, y, cw, hgt); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x - cw / 2 + 4, y + 2, cw - 8, 2);
+    SK.metal(ctx, x - cw / 2, ty - 6, cw, 6, '#6b7280', false, 1);
     ctx.fillStyle = '#fff'; ctx.font = '800 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(cw < 70 ? name : name + ' · ' + (myst ? '?' : m + ' kg'), x, y + hgt / 2);
     if (S.mode === 'sticky') { ctx.fillStyle = '#16a34a'; ctx.fillRect(name === 'A' ? x + cw / 2 - 4 : x - cw / 2, y + 4, 4, hgt - 10); }
@@ -211,9 +233,9 @@
 
   SK.host.connect('collisions').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '💥 Collisions lab'), tabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meters), help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '💥 Collisions lab'), tabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, help], foot: [missions.el] }));
     var t = SK.host.preset.tab;
     setMode(t === 'sticky' || t === 'explode' ? t : 'elastic');
     if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);

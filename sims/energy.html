@@ -173,14 +173,14 @@
   SK.host.connect('energy').then(function () {
     missions = SK.missions(MISSIONS);
     var t = SK.host.preset.track; if (PRESETS[t]) { S.pts = PRESETS[t].slice(); preset.value = t; }
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🛹 Energy skate park'), SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meters),
-      el('div', { class: 'sk-graphs' }, gE.wrap),
-      el('p', { class: 'sk-help' }, 'Tap anywhere on the track to drop the skater there. Drag the yellow dots to reshape the track. Gravitational potential energy = m g h; kinetic energy = ½ m v². With friction, some energy becomes thermal energy, but the total stays the same.'),
-      el('div', { class: 'sk-row' }, el('span', { class: 'en-pick' }, el('label', { for: 'en-track' }, 'Track'), preset), sM, sF),
-      el('div', { class: 'sk-row' }, playBtn, sSp, SK.button('↺ Reset', function () { loop.stop(); S.drop = null; S.x = 0.6; S.v = 0; S.th = 0; gE.clear(); draw(); }, '')),
-      missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🛹 Energy skate park'), SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meters)],
+      side: [el('div', { class: 'sk-row' }, el('span', { class: 'en-pick' }, el('label', { for: 'en-track' }, 'Track'), preset), sM, sF),
+        el('div', { class: 'sk-row' }, playBtn, sSp, SK.button('↺ Reset', function () { loop.stop(); S.drop = null; S.x = 0.6; S.v = 0; S.th = 0; gE.clear(); draw(); }, '')),
+        el('div', { class: 'sk-graphs' }, gE.wrap),
+        el('p', { class: 'sk-help' }, 'Tap anywhere on the track to drop the skater there. Drag the yellow dots to reshape the track. Gravitational potential energy = m g h; kinetic energy = ½ m v². With friction, some energy becomes thermal energy, but the total stays the same.')],
+      foot: [missions.el] }));
     draw();
     if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
     document.addEventListener('sk-theme', draw);

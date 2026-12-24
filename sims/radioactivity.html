@@ -6,8 +6,8 @@
 <title>Radioactivity lab</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  .ra-stage { height: 230px; }
-  :root.fs .ra-stage { height: 34vh; min-height: 230px; }
+  .ra-stage { height: 290px; }
+  :root.fs .ra-stage { height: 40vh; min-height: 290px; }
   .ra-big { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .ra-meter { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
   .ra-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -171,7 +171,7 @@
         select('ra-iso', ISOTOPES.map(function (i) { return [i.id, i.name]; }), S.iso, function (v) { S.iso = v; stop(); resetHalf(); draw(); }, 'Isotope')));
       rows.push(el('div', { class: 'sk-row' }, playBtn, resetBtn, fastBtn, subBtn));
     } else if (t === 'pen') {
-      help.textContent = 'Put an absorber between the source and the Geiger–Müller tube and watch the count rate. Alpha is stopped by paper, beta by a few mm of aluminium; gamma is only reduced by thick lead.';
+      help.textContent = 'Drag an absorber from the rack into the beam between the source and the Geiger–Müller tube (or choose one above) and watch the count rate. Alpha is stopped by paper, beta by a few mm of aluminium; gamma is only reduced by thick lead.';
       rows.push(el('div', { class: 'sk-row' },
         select('ra-psrc', [['alpha', 'Alpha source'], ['beta', 'Beta source'], ['gamma', 'Gamma source'], ['x', 'Mystery source X'], ['y', 'Mystery source Y'], ['z', 'Mystery source Z']], S.pSrc, function (v) { S.pSrc = v; S.pCounts = 0; S.pT = 0; S.particles = []; }, 'Source'),
         select('ra-abs', ABSORBERS.map(function (a) { return [String(a.id), a.name]; }), String(S.abs), function (v) { S.abs = +v; S.pCounts = 0; S.pT = 0; }, 'Absorber')));
@@ -227,40 +227,66 @@
     gN.draw(); gR.draw();
   }
   function tube(ctx, x, y, len, ink, dim) {
-    ctx.fillStyle = SK.color('--panel-2'); ctx.strokeStyle = dim; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 16, len, 32, 8) : ctx.rect(x, y - 16, len, 32); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = flash > 0 ? SK.color('--c3') : dim; ctx.fillRect(x - 6, y - 10, 6, 20);
-    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('GM tube', x + len / 2, y);
-    ctx.strokeStyle = dim; ctx.beginPath(); ctx.moveTo(x + len, y); ctx.lineTo(x + len + 14, y); ctx.stroke();
+    // A Geiger–Müller tube: thin mica window on the left, metal body, lead to the counter
+    SK.metal(ctx, x, y - 15, len, 30, '#9aa3ad', false, 8);
+    SK.metal(ctx, x + len - 26, y - 17, 26, 34, '#3f4652', false, 4);
+    ctx.fillStyle = flash > 0 ? '#fde047' : '#57534e'; ctx.fillRect(x - 5, y - 11, 6, 22);
+    if (flash > 0) { ctx.fillStyle = 'rgba(253,224,71,.35)'; ctx.beginPath(); ctx.arc(x - 2, y, 16, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#1f2937'; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('GM tube', x + (len - 26) / 2, y);
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x + len, y); ctx.bezierCurveTo(x + len + 20, y, x + len + 10, y + 40, x + len + 30, y + 44); ctx.stroke();
   }
   function drawHalf(ctx, w, h, ink, dim) {
-    var gw = Math.min(w * 0.55, 330), cols = 25, rows = 16, cell = Math.min(gw / cols, (h - 30) / rows), ox = 12, oy = (h - rows * cell) / 2;
+    var gw = Math.min(w * 0.55, 380), cols = 25, rows = 16, cell = Math.min(gw / cols, (h - 30) / rows), ox = Math.max(12, (w - cols * cell - 200) / 2), oy = (h - rows * cell) / 2;
     if (S.src === 'none') {
       ctx.fillStyle = dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('No source: the tube only detects background radiation', ox + cols * cell / 2, h / 2);
     } else {
-      var und = SK.color('--c1'), dec = SK.color('--line');
+      // The sample sits in a lead pot
+      var pg = ctx.createLinearGradient(0, oy - 10, 0, oy + rows * cell + 10); pg.addColorStop(0, '#4b5563'); pg.addColorStop(1, '#1f2937');
+      ctx.fillStyle = pg; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(ox - 10, oy - 10, cols * cell + 20, rows * cell + 20, 10); else ctx.rect(ox - 10, oy - 10, cols * cell + 20, rows * cell + 20); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(ox - 3, oy - 3, cols * cell + 6, rows * cell + 6);
+      var und = '#38bdf8', dec = 'rgba(148,163,184,.35)';
       for (var i = 0; i < N0; i++) {
         var cx = ox + (i % cols + 0.5) * cell, cy = oy + (Math.floor(i / cols) + 0.5) * cell, a = S.n[i];
-        ctx.fillStyle = a === 0 ? und : a < 0.3 ? SK.color('--c3') : dec;
+        ctx.fillStyle = a === 0 ? und : a < 0.3 ? '#fde047' : dec;
         ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.5, cell * (a > 0 && a < 0.3 ? 0.45 : 0.32)), 0, 7); ctx.fill();
       }
     }
-    tube(ctx, Math.min(w - 150, ox + cols * cell + 40), h / 2, 120, ink, dim);
+    tube(ctx, Math.min(w - 160, ox + cols * cell + 50), h / 2, 120, ink, dim);
+  }
+  var ABS_LOOK = [null, { th: 4, col: '#f5f5f0' }, { th: 10, col: '#cfd6de' }, { th: 22, col: '#5b6472' }];
+  function absorber(ctx, id, x, y, hgt) {
+    var L = ABS_LOOK[id];
+    if (id === 1) { ctx.fillStyle = L.col; ctx.fillRect(x - L.th / 2, y - hgt / 2, L.th, hgt); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.strokeRect(x - L.th / 2, y - hgt / 2, L.th, hgt); }
+    else SK.metal(ctx, x - L.th / 2, y - hgt / 2, L.th, hgt, L.col, true, 1.5);
+  }
+  function penGeo(w, h) {
+    var y = h * 0.4, sx = 64, ex = w - 160, ax = sx + (ex - sx) * 0.5;
+    return { y: y, sx: sx, ex: ex, ax: ax, rackY: h - 34, rackX: function (id) { return ax + (id - 2) * 70; } };
   }
   function drawPen(ctx, w, h, ink, dim) {
-    var y = h / 2, sx = 30, ex = w - 150;
-    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(sx - 22, y - 26, 30, 52);
-    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    var g = penGeo(w, h), y = g.y, sx = g.sx, ex = g.ex, ax = g.ax;
+    SK.bench(ctx, 0, h - 16, w, 16);
+    // Source in a lead holder
+    SK.metal(ctx, sx - 30, y - 24, 40, 48, '#4b5563', false, 4);
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(sx - 10, y, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1f2937'; ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('☢', sx - 10, y + 0.5);
+    ctx.fillStyle = ink; ctx.font = '600 13px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top';
     var label = S.pSrc in mysteryNames ? 'Source ' + S.pSrc.toUpperCase() : KINDS[S.pSrc].name;
-    ctx.fillText(label, sx + 10, y + 32);
-    // Absorber
-    var ax = sx + (ex - sx) * 0.5;
-    if (S.abs) {
-      var th = [0, 3, 10, 22][S.abs], col = ['', '#f8fafc', '#cbd5e1', '#64748b'][S.abs];
-      ctx.fillStyle = col; ctx.fillRect(ax - th / 2, y - 50, th, 100);
-      ctx.fillStyle = ink; ctx.fillText(ABSORBERS[S.abs].name, ax, y + 56);
+    ctx.fillText(label, sx - 10, y + 30);
+    // Holder for the absorber, and the rack below
+    SK.metal(ctx, ax - 16, y + 52, 32, 8, '#6b7280', false, 2);
+    var dragId = S.absDrag && S.absDrag.moved ? S.absDrag.id : 0;
+    if (S.abs && S.abs !== dragId) { absorber(ctx, S.abs, ax, y, 100); ctx.fillStyle = ink; ctx.font = '600 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(ABSORBERS[S.abs].name, ax, y + 62); }
+    else if (!S.abs) { ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.strokeRect(ax - 16, y - 52, 32, 104); ctx.setLineDash([]); }
+    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('Drag an absorber into the beam', ax, g.rackY - 30);
+    for (var id = 1; id <= 3; id++) {
+      var rx = g.rackX(id);
+      if (id !== S.abs && id !== dragId) absorber(ctx, id, rx, g.rackY, 40);
+      ctx.fillStyle = dim; ctx.textBaseline = 'top'; ctx.fillText(['', 'paper', 'aluminium', 'lead'][id], rx, g.rackY + 22);
     }
+    if (dragId) absorber(ctx, dragId, S.absDrag.x, S.absDrag.y, 100);
     S.particles.forEach(function (p) {
       var px = sx + 10 + p.x * (ex - sx - 10), py = y + p.y;
       ctx.fillStyle = SK.color(KINDS[p.kind].col);
@@ -269,6 +295,29 @@
     });
     tube(ctx, ex, y, 120, ink, dim);
   }
+  // Drag absorbers between the rack and the beam
+  function setAbs(id) {
+    S.abs = id; S.pCounts = 0; S.pT = 0; SK.sound.click();
+    var s = document.getElementById('ra-abs'); if (s) s.value = String(id);
+  }
+  SK.drag(stage, {
+    hit: function (x, y) {
+      if (S.tab !== 'pen') return null;
+      var r = stage.getBoundingClientRect(), g = penGeo(r.width, r.height);
+      if (S.abs && Math.abs(x - g.ax) < 18 && Math.abs(y - g.y) < 54) return S.abs;
+      for (var id = 1; id <= 3; id++) if (id !== S.abs && Math.abs(x - g.rackX(id)) < 22 && Math.abs(y - g.rackY) < 24) return id;
+      return null;
+    },
+    start: function (id, x, y) { S.absDrag = { id: id, x: x, y: y, moved: false }; },
+    move: function (id, x, y) { S.absDrag.x = x; S.absDrag.y = y; S.absDrag.moved = true; draw(); },
+    drop: function (id, x, y) {
+      var r = stage.getBoundingClientRect(), g = penGeo(r.width, r.height);
+      S.absDrag = null;
+      if (isFinite(x)) { if (Math.abs(x - g.ax) < 70 && Math.abs(y - g.y) < 80) setAbs(id); else if (S.abs === id) setAbs(0); }
+      draw();
+    },
+    tap: function (id) { S.absDrag = null; setAbs(S.abs === id ? 0 : id); draw(); }
+  });
   function drawField(ctx, w, h, ink, dim) {
     var fx0 = w * (0.08 + 0.84 * 0.25), fx1 = w * 0.92;
     if (S.fieldOn) {
@@ -314,9 +363,9 @@
 
   SK.host.connect('radioactivity').then(function () {
     missions = SK.missions(MISSIONS);
-    app.append(
-      el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '☢️ Radioactivity lab'), tabs, SK.sound.button()),
-      el('div', { class: 'sk-card' }, stage, meter), graphs, help, controls, missions.el);
+    app.append.apply(app, SK.layout({
+      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '☢️ Radioactivity lab'), tabs, SK.sound.button()),
+      main: [el('div', { class: 'sk-card' }, stage, meter), graphs], side: [controls, help], foot: [missions.el] }));
     var t = SK.host.preset.tab;
     S.src = 'sample'; resetHalf();
     setTab(t === 'pen' || t === 'field' ? t : 'half');
