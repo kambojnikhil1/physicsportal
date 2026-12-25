@@ -3,6 +3,7 @@
 // Safe to run again: papers, chapters and questions are matched by their codes.
 import { sb, q } from '../../supa.js';
 import { h, clear, card, pageHead, field, toast, errorToast, levelOptions, select, confirmBox, add } from '../../ui.js';
+import { bankCheckCard } from './bank-check.js';
 
 const DIFF = { easy: 1, medium: 2, hard: 3, L1: 1, L2: 2, L3: 3 };
 const LEVEL_MAP = { igcse1: 'igcse1', igcse2: 'igcse2', as: 'as', a2: 'a2', 'IGCSE1': 'igcse1', 'IGCSE2': 'igcse2', 'AS': 'as', 'A2': 'a2', 'A Level': 'a2' };
@@ -148,13 +149,17 @@ export default async function importer(root) {
           return { path: uploaded.get(f) || `bank/${f}`, placeholder: img.placeholder || '{{figure}}', width: img.width || null, height: img.height || null };
         }),
         is_active: true,
+        ...(x.explanation ? { explanation: x.explanation } : {}),
       }));
       let n = 0;
-      for (let i = 0; i < rows.length; i += 200) {
-        const chunk = rows.slice(i, i + 200);
-        await q(sb.from('questions').upsert(chunk, { onConflict: 'source_ref', ignoreDuplicates: !overwrite.checked }));
-        n += chunk.length;
-        say(`… ${n} / ${rows.length} questions`);
+      // Questions without an explanation go separately, so an explanation already in the bank is kept.
+      for (const set of [rows.filter((r) => r.explanation), rows.filter((r) => !r.explanation)]) {
+        for (let i = 0; i < set.length; i += 200) {
+          const chunk = set.slice(i, i + 200);
+          await q(sb.from('questions').upsert(chunk, { onConflict: 'source_ref', ignoreDuplicates: !overwrite.checked }));
+          n += chunk.length;
+          say(`… ${n} / ${rows.length} questions`);
+        }
       }
       say(`✓ Done. ${rows.length} questions processed${overwrite.checked ? ' (existing ones updated)' : ' (existing ones left as they were)'}.`, 'good');
       toast('Import finished');
@@ -174,5 +179,6 @@ export default async function importer(root) {
       field('Class level for imported questions', levelDefault, 'Automatic uses your split: Sec 3 learns blocks 1–3, Sec 4 learns blocks 4–6 and revises 1–3. You can change it later with “Set level by chapter” in the Question bank.'),
       h('label', { class: 'check' }, overwrite, 'Overwrite questions that were already imported (replaces any edits you made to them)'),
       h('label', { class: 'check' }, skipImages, 'Skip figure upload (figures already uploaded before)')),
-    card('3. Import', h('div', { class: 'actions' }, btn), log));
+    card('3. Import', h('div', { class: 'actions' }, btn), log),
+    bankCheckCard());
 }

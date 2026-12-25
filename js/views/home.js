@@ -229,7 +229,7 @@ function page({ session, embedded }) {
     h('div', { class: 'hp-free' },
       h('a', { class: 'hp-card hp-free-card', href: '#/sims' },
         h('div', { class: 'hp-free-icon' }, '🧪'), h('h3', 'Simulators'),
-        h('p', `${SIMS.length} interactive labs and games: motion graphs, circuits, optics, waves, orbits and more. Each has missions to try.`),
+        h('p', `${SIMS.length} interactive labs and games: 3D labs for motors, transformers, stars, lasers and more. Each has missions to try.`),
         h('div', { class: 'hp-free-tags' }, SIMS.slice(0, 6).map((x) => h('span', `${x.icon} ${x.title}`))),
         h('span', { class: 'hp-free-go' }, 'Open the simulators →')),
       h('a', { class: 'hp-card hp-free-card', href: '#/practice' },

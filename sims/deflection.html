@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electron beams lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var ME = 9.11e-31, QE = 1.6e-19, TY = pick([-1.2, -0.8, 0.8, 1.2]), BS = pick([0.8, 1.0, 1.2, 1.5]);   // target height (cm), selector field (mT)
+  Lab3D.run({
+    id: 'deflection', title: '⚡ Electron beam lab',
+    tabs: [['e', 'Electric field'], ['b', 'Magnetic field'], ['sel', 'Velocity selector']],
+    active: { e: 'target', b: 'em', sel: 'select' },
+    missions: [
+      { id: 'target', title: 'Hit the target', text: 'Use the plates to steer the electrons onto the ring on the screen.', points: 10 },
+      { id: 'em', title: 'e/m of the electron', text: 'Magnetic field: measure the radius r, then use e/m = 2V ÷ (B²r²). Give your answer in 10¹¹ C/kg.', points: 10, answer: { unit: '×10¹¹ C/kg', check: function (v) { return SK.close(v, 1.76, 0.04) || 'Not quite. Put B in tesla and r in metres.'; } } },
+      { id: 'select', title: 'Straight through', text: 'Velocity selector: the magnetic field is fixed at ' + BS.toFixed(1) + ' mT. Set the plate voltage so the electric and magnetic forces balance.', points: 10 }
+    ],
+    setup: function (L, tab) { ({ e: plates, b: helm, sel: plates })[tab](L, tab === 'sel'); },
+    tile: function (L) { L.view([4, 3.8, 12], [0.6, 2.4, 0], 38, 6.2); L.keepDraw = true; return function (p) { L.S.Vd = 420 * Math.sin(p * 2 * PI); L.S.ph = p * 3; L.S.upd(); }; }
+  });
+  function gun(L, x, y, dir) {
+    var g = L.group(x, y, 0); if (dir) g.rotation.z = dir; var h = L.cyl(0.4, 0.9, 'alu', -0.6, 0, 0, g); h.rotation.z = PI / 2; L.halo(0xff8a3c, 1, -1.2, 0, 0, g); var a = L.cyl(0.55, 0.1, 'brass', 0.3, 0, 0, g); a.rotation.z = PI / 2; var n = L.cyl(0.55, 0.5, 'alu', 0.6, 0, 0, g, 0.2); n.rotation.z = -PI / 2; return g;
+  }
+  // Scale here: 1 unit = 2 cm
+  function plates(L, sel) {
+    var S = L.S = { Va: 2000, Vd: sel ? 0 : 200, B: sel ? BS : 0, ph: 0 }; L.view([3.2, 4.4, 15], [0.6, 2.5, 0], 36, 7.4); L.light(10); L.bench();
+    // Glass tube with a wide screen end
+    var gl = L.lathe([[0.001, -5.8], [0.8, -5.7], [0.85, -5.2], [0.85, -1.2], [1.7, 0.6], [2.25, 4.2], [2.25, 4.9], [2.1, 5.05]], 'glass', 0.4, 2.6, 0); gl.rotation.z = -PI / 2; [-4.2, 3.6].forEach(function (x) { L.box(0.7, x < 0 ? 1.7 : 0.4, 1.8, 'black', x, x < 0 ? 0.85 : 0.2, 0); });
+    gun(L, -4, 2.6); var X1 = -2.2, X2 = 1.8, XS = 5.2, d = 1; var pu = L.box(4, 0.07, 1.4, 'alu', -0.2, 2.6 + d, 0, null, 0.01), pd = L.box(4, 0.07, 1.4, 'alu', -0.2, 2.6 - d, 0, null, 0.01), lu = L.label('+', -0.2, 2.6 + d + 0.5, 0, { size: 0.6, plain: true }), ld = L.label('−', -0.2, 2.6 - d - 0.5, 0, { size: 0.6, plain: true });
+    var scr = L.cyl(2.05, 0.06, new L.T.MeshStandardMaterial({ color: 0x24483a, emissive: 0x0d3a24, emissiveIntensity: 0.5, roughness: 0.8, transparent: true, opacity: 0.7 }), XS, 2.6, 0); scr.rotation.z = PI / 2; var spot = L.halo(0x7dffb0, 1.3, XS - 0.05, 2.6, 0), core = L.ball(0.08, Lab3D.glow(0xb7ffd4, 3), XS - 0.05, 2.6, 0);
+    var tg = L.ring(0.22, 0.035, Lab3D.glow(0xffd23f, 1), XS - 0.08, 2.6 + TY / 2, 0); tg.rotation.y = PI / 2; tg.visible = !sel && !L.tile; if (sel) for (var i = 0; i < 12; i++) { var c = L.group(-1.8 + (i % 4) * 1.07, 1.95 + Math.floor(i / 4) * 0.65, 0.72); L.ring(0.1, 0.018, 0x5cc8ff, 0, 0, 0, c); [1, -1].forEach(function (k) { L.rod(V(-0.065, -0.065 * k, 0), V(0.065, 0.065 * k, 0), 0.016, 0x5cc8ff, c); }); }
+    var beam = L.line(0x9ad8ff, 160), beam2 = L.line(0x9ad8ff, 160), dots = L.swarm(26, 0.055, Lab3D.glow(0xaee4ff, 2)), path = [], FE = L.arrow(0xfb7185, 0.06), FB = L.arrow(0x34d399, 0.06);
+    function v0() { return Math.sqrt(2 * QE * S.Va / ME); }
+    S.upd = function () { // integrate in cm: u units = 2 cm
+      var v = v0(), x = -6.4, y = 0, vx = v, vy = 0, E = S.Vd / 0.04, hit = false, B = S.B * 1e-3, dt = 0.1e-2 / v; path = []; S.yEnd = null;
+      while (x < XS * 2) { var inn = x >= X1 * 2 && x <= X2 * 2, ax = 0, ay = 0; if (inn) { ay = QE * E / ME; if (B) { ay -= QE * vx * B / ME; ax += QE * vy * B / ME; } } vx += ax * dt; vy += ay * dt; x += vx * dt * 100; y += vy * dt * 100; if (path.length === 0 || x / 2 - path[path.length - 1].x > 0.08) path.push(V(x / 2, 2.6 + y / 2, 0)); if (inn && Math.abs(y) > 1.95) { hit = true; break; } }
+      S.hit = hit; if (!hit) S.yEnd = y; beam.set(path); beam2.set(path.map(function (p) { return V(p.x, p.y + 0.02, 0.02); })); spot.visible = core.visible = !hit && Math.abs(y) < 4; spot.position.y = core.position.y = 2.6 + y / 2; lu.set(S.Vd >= 0 ? '+' : '−'); ld.set(S.Vd >= 0 ? '−' : '+'); lu.visible = ld.visible = S.Vd !== 0;
+    };
+    // Field into the page (−z, drawn as crosses): F = −e v × B pushes electrons moving +x downwards.
+    L.step = function (dt) { S.ph += dt * 0.6; if (S.moved && S.yEnd !== null && !sel && Math.abs(S.yEnd - TY) < 0.13) L.done('target'); if (sel && S.moved && S.yEnd !== null && Math.abs(S.yEnd) < 0.12) L.done('select'); };
+    L.draw = function () { for (var i = 0; i < 26; i++) { var u = ((i / 26 + S.ph) % 1) * (path.length - 1), p = path[Math.floor(u)]; dots.put(i, p.x, p.y, p.z, 1); } dots.done(); var m = path[Math.floor(path.length * 0.5)] || path[0], fe = S.Vd / 400, fb = S.B ? -v0() * S.B * 1e-3 * 0.04 / 400 : 0; FE.set(V(-0.3, m.y, 0.1), V(0, Math.max(-1.5, Math.min(1.5, fe)), 0)); FB.set(V(0.3, m.y, 0.1), V(0, Math.max(-1.5, Math.min(1.5, fb)), 0)); };
+    L.slider('Accelerating voltage', 1000, 5000, 100, S.Va, 'V', function (v) { S.Va = v; S.upd(); }); L.slider('Voltage across the plates', -800, 1600, 10, S.Vd, 'V', function (v) { S.Vd = v; S.moved = true; S.upd(); });
+    L.help(sel ? 'The crosses show a magnetic field going into the page. Pink: electric force (Ee), towards the positive plate. Green: magnetic force (Bev), opposite to it. Only electrons with v = E ÷ B go straight through. Plates are 4.0 cm apart. Speed from the gun: ½mv² = eV.' : 'Between the plates the field is uniform, E = V ÷ d (d = 4.0 cm), so the force is constant and the path is a parabola, like a ball thrown sideways. Outside the plates the path is straight. Electrons bend towards the positive plate.');
+    L.readout(function () { var o = [['Electron speed', SK.fmt(v0() / 1e7, 2) + ' ×10⁷ m/s'], ['E', SK.fmt(S.Vd / 0.04 / 1000, 1) + ' kV/m']]; if (sel) o.push(['B', S.B.toFixed(1) + ' mT'], ['E/B', SK.fmt(S.Vd / 0.04 / (S.B * 1e-3) / 1e7, 2) + ' ×10⁷ m/s']); o.push(['Spot', S.hit ? 'hits a plate' : SK.fmt(S.yEnd, 2) + ' cm']); return o; }); S.upd();
+  }
+  function helm(L) {
+    var S = L.S = { V: 200, B: 1, ph: 0 }; L.view([2.8, 4.4, 14], [0, 3.1, 0], 36, 5); L.light(10); L.bench();   // 1 unit = 4 cm
+    L.ball(2.6, 'glass', 0, 3.2, 0); L.cyl(0.5, 0.9, 'black', 0, 0.35, 0); L.box(3.4, 0.2, 3.4, 'wood', 0, 0.1, 0); [-1.35, 1.35].forEach(function (z) { L.ring(2.95, 0.17, 'copper', 0, 3.2, z); L.ring(2.95, 0.2, 'black', 0, 3.2, z * 1.12); }); [-2.2, 2.2].forEach(function (x) { L.rod(V(x, 0.2, -1.4), V(x, 1.2, -1.4), 0.08, 'steel'); L.rod(V(x, 0.2, 1.4), V(x, 1.2, 1.4), 0.08, 'steel'); });
+    var g = gun(L, 0, 0); g.scale.setScalar(0.5); var glow = L.mesh(new L.T.TorusGeometry(1, 0.03, 10, 120), Lab3D.glow(0x66c8ff, 3), 0, 0, 0), dots = L.swarm(16, 0.05, Lab3D.glow(0xd9f3ff, 3)), F = L.arrow(0xfb7185, 0.05), VA = L.arrow(0xffd23f, 0.05), halo = L.halo(0x3aa0ff, 5, 0, 3.2, 0);
+    var ru = L.ruler(2.5, 0, 0, 0); ru.scale.set(1, 1, 0.6); ru.rotation.x = PI / 2; ru.visible = false;
+    function r() { return Math.sqrt(2 * ME * S.V / QE) / (S.B * 1e-3); }   // m
+    L.step = function (dt) { S.ph += dt * 2; };
+    L.draw = function () {
+      var R = r() / 0.04, big = R > 2.45, y0 = 3.2 - Math.min(R, 2.45); g.position.set(0, y0, 0); glow.visible = !big; glow.scale.set(R, R, 1); glow.position.set(0, y0 + R, 0); halo.material.opacity = 0.16; halo.scale.setScalar(Math.min(6, R * 2.6)); halo.position.y = y0 + R; halo.visible = !big;
+      for (var i = 0; i < 16; i++) { var a = -PI / 2 + i / 16 * 2 * PI + S.ph; dots.put(i, Math.cos(a) * R, y0 + R + Math.sin(a) * R, 0, big ? 0 : 1); } dots.done(); var b = -PI / 2 + S.ph, p = V(Math.cos(b) * R, y0 + R + Math.sin(b) * R, 0); F.visible = VA.visible = !big; if (!big) { F.set(p, V(-Math.cos(b), -Math.sin(b), 0).multiplyScalar(0.9)); VA.set(p, V(-Math.sin(b), Math.cos(b), 0).multiplyScalar(0.9)); }
+    };
+    L.slider('Accelerating voltage', 100, 300, 10, S.V, 'V', function (v) { S.V = v; }); L.slider('Magnetic field', 0.4, 2.5, 0.05, S.B, 'mT', function (v) { S.B = v; });
+    L.help('A fine-beam tube: the electrons make the gas glow. The magnetic force (pink) is always at right angles to the velocity (yellow), so it gives a circle: Bev = mv² ÷ r. A stronger field gives a smaller circle; faster electrons give a bigger one.');
+    L.readout(function () { var R = r(); return [['Radius', R / 0.04 > 2.45 ? 'too big: hits the glass' : SK.fmt(R * 100, 2) + ' cm'], ['Speed', SK.fmt(Math.sqrt(2 * QE * S.V / ME) / 1e6, 1) + ' ×10⁶ m/s'], ['B', SK.fmt(S.B, 2) + ' mT'], ['V', S.V + ' V']]; });
+  }
+})();
+</script>
+</body>
+</html>

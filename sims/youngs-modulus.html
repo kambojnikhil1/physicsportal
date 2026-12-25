@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Young modulus lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var WIRES = { steel: ['Steel', 200, 480, 0xb9c0ca], copper: ['Copper', 120, 190, 0xd27a48], x: ['Mystery wire', pick([70, 100, 130, 160]), 420, 0xd9c27a] };   // E / GPa, limit / MPa
+  var LEN = 2.5, DIA = 0.40, A = PI * DIA * DIA / 4 * 1e-6;
+  Lab3D.run({
+    id: 'youngs-modulus', title: '🧵 Young modulus lab',
+    missions: [
+      { id: 'stress', title: 'Stress in the wire', text: 'The wire’s diameter is 0.40 mm. What is the stress when the load is 20 N?', points: 10, answer: { unit: 'MPa', check: function (v) { return SK.close(v, 20 / A / 1e6, 0.02) || 'Not quite. Stress = F ÷ A, with A = πd² ÷ 4 in m². Give the answer in MPa.'; } } },
+      { id: 'limit', title: 'Past the limit', text: 'Load the copper wire until it stretches plastically, then take all the masses off and see the permanent extension.', points: 10 },
+      { id: 'young', title: 'Mystery wire', text: 'Record force and extension for the mystery wire. E = (gradient of F against x) × length ÷ area. Give E in GPa.', points: 10, answer: { unit: 'GPa', check: function (v) { return SK.close(v, WIRES.x[1], 0.06) || 'Not quite. Remember: extension in mm, so the gradient is in N/mm = 1000 N/m.'; } } }
+    ],
+    setup: function (L) {
+      var S = L.S = { w: 'x', n: 0, set: 0, show: 0 };
+      L.view([3, 5, 17], [1, 1.2, 0], 36, 8); L.light(12);
+      var b = L.box(14, 0.5, 6, 'bench', -1.5, -0.25, 0); L.box(0.6, 6, 0.6, 'wood', 4.6, -3.4, 2); L.box(0.6, 6, 0.6, 'wood', 4.6, -3.4, -2);
+      // Clamp blocks, G-clamp, wire, marker, ruler, pulley
+      L.box(1.1, 0.42, 1.2, 'pine', -7.2, 0.21, 0); L.box(1.1, 0.42, 1.2, 'pine', -7.2, 0.72, 0); L.box(0.26, 1.9, 0.34, 'iron', -7.2, 0.3, 0.86); L.box(0.26, 0.24, 1.1, 'iron', -7.2, 1.2, 0.4); L.cyl(0.08, 0.9, 'steel', -7.2, 1.1, 0);
+      L.ruler(6, -2.6, 0.04, 0.55);
+      var wm = new L.T.MeshStandardMaterial({ color: WIRES.x[3], metalness: 1, roughness: 0.3 }); var py = 0.62;
+      L.rod(V(-6.7, py - 0.15, 0), V(5.35, py + 0.12, 0), 0.02, wm);
+      var pg = L.group(5.4, 0.2, 0); L.box(0.7, 0.3, 0.5, 'iron', -0.3, 0, 0, pg); [-0.16, 0.16].forEach(function (z) { L.box(0.8, 0.2, 0.05, 'steel', 0.2, 0.05, z, pg); });
+      var wheel = L.group(0.32, 0.1, 0, pg), rim = L.ring(0.4, 0.06, 'alu', 0, 0, 0, wheel); var disc = L.cyl(0.38, 0.09, 'alu', 0, 0, 0, wheel); disc.rotation.x = PI / 2; [0, 1, 2].forEach(function (i) { var h = L.cyl(0.08, 0.1, 'black', Math.cos(i * 2.1) * 0.22, Math.sin(i * 2.1) * 0.22, 0, wheel); h.rotation.x = PI / 2; });
+      var vx = 6.14, hang = L.group(vx, 0, 0), vw = L.rod(V(vx, 0.35, 0), V(vx, -2, 0), 0.02, wm);
+      L.rod(V(0, 0, 0), V(0, -2.3, 0), 0.04, 'steel', hang); L.cyl(0.55, 0.08, 'steel', 0, -2.3, 0, hang); var stack = L.group(0, 0, 0, hang);
+      var mk = L.box(0.1, 0.36, 0.14, 'red', 1.2, py, 0, null, 0.01); L.label('marker', 1.2, 1.35, 0, { size: 0.34 });
+      // Travelling microscope view
+      var sc = L.group(-1.2, 3.5, -1.2); L.box(5.6, 2.7, 0.16, 'plastic', 0, 0, -0.1, sc, 0.1); var scr = L.screen(5.3, 2.4, 848, 384, 0, 0, 0, sc); L.rod(V(-1.2, 2.2, -1.3), V(-1.2, 0, -1.3), 0.08, 'steel');
+      function ext(F) { // mm: elastic, plus plastic flow past the limit
+        var w = WIRES[S.w], st = F / A / 1e6, el = st / (w[1] * 1000) * LEN * 1000, over = Math.max(0, st - w[2]); return { e: el, p: over > 0 ? Math.pow(over / 60, 1.7) * 2.2 : 0 };
+      }
+      function load() { return S.n * 5; }
+      function upd() {
+        var e = ext(load()); S.set = Math.max(S.set, e.p); S.x = e.e + S.set;
+        stack.children.slice().forEach(function (c) { stack.remove(c); }); for (var i = 0; i < S.n; i++) L.mass(0.5, 0.17, 0, -2.25 + i * 0.18, 0, stack); wm.color.setHex(WIRES[S.w][3]);
+        if (S.w === 'copper' && S.set > 0.3 && S.n === 0) L.done('limit');
+      }
+      L.S.upd = upd;
+      L.draw = function () {
+        S.show += (S.x - S.show) * 0.12; mk.position.x = 1.2 + S.show * 0.01; hang.position.y = -1 - S.show * 0.02; L.span(vw, V(vx, 0.35, 0), V(vx, hang.position.y, 0)); wheel.rotation.z = -S.show * 0.05; hang.rotation.z = Math.sin(L.time * 2) * 0.012;
+        scr.paint(function (c, w, h) {
+          c.fillStyle = '#f2d9a6'; c.fillRect(0, 0, w, h); var mm = 60, off = Math.max(0, S.show - 9); c.fillStyle = '#2a1a08'; c.textAlign = 'center'; c.font = '700 26px Inter, sans-serif';
+          for (var i = Math.floor(off * 2); i <= (off + 14) * 2; i++) { var x = 90 + (i / 2 - off) * mm; c.fillRect(x, 0, i % 2 ? 2 : 3, i % 2 ? 46 : i % 10 ? 74 : 98); if (i % 2 === 0) c.fillText(String(i / 2), x, 128); }
+          var px = 90 + (S.show - off) * mm; c.fillStyle = 'rgba(190,190,200,.95)'; c.fillRect(0, 236, w, 26); c.fillStyle = '#d42a35'; c.fillRect(px - 1.5, 90, 3, 200); c.fillRect(px, 190, 60, 110);
+          c.fillStyle = 'rgba(8,14,32,.8)'; c.fillRect(0, h - 58, w, 58); c.fillStyle = '#f3f7ff'; c.font = '700 30px Inter, sans-serif'; c.textAlign = 'left'; c.fillText('Microscope: extension / mm', 20, h - 19); c.textAlign = 'right'; c.fillText(SK.fmt(S.show, 2) + ' mm', w - 20, h - 19);
+        });
+      };
+      L.pick('Wire', Object.keys(WIRES).map(function (k) { return [k, WIRES[k][0]]; }), S.w, function (v) { S.w = v; S.n = 0; S.set = 0; upd(); rec.clear(); });
+      L.row(SK.button('＋ 5 N', function () { if (S.n < 11) { S.n++; upd(); SK.sound.click(); } }, 'go'), SK.button('− 5 N', function () { if (S.n > 0) { S.n--; upd(); SK.sound.click(); } }), SK.button('New wire', function () { S.n = 0; S.set = 0; upd(); rec.clear(); }));
+      L.help('Length of wire to the marker 2.50 m, diameter 0.40 mm. A long, thin wire gives an extension big enough to measure. Stress = F ÷ A, strain = x ÷ L, E = stress ÷ strain.');
+      L.readout(function () { return [['Load', load() + ' N'], ['Extension', SK.fmt(S.x, 2) + ' mm'], ['Strain', (S.x / (LEN * 1000)).toExponential(2)]]; });
+      var rec = L.recorder({ cols: ['Extension / mm', 'Force / N'], dp: [2, 0], row: function () { return [S.x, load()]; }, graph: { xLabel: 'extension / mm', yLabel: 'force / N', xMax: 6, yMax: 60, autoX: true }, gradUnit: 'N/mm' });
+      upd();
+    },
+    tile: function (L) { L.view([8, 4.6, 14], [2.2, 1, 0], 40); L.S.w = 'copper'; L.keepDraw = true; return function (p) { var q = 0.5 - 0.5 * Math.cos(p * 2 * PI); L.S.n = Math.round(q * 6); L.S.set = 0; L.S.upd(); L.S.x = q * 40; L.S.show = L.S.x; L.time = p * PI; }; }
+  });
+})();
+</script>
+</body>
+</html>

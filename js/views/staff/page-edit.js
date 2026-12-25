@@ -12,7 +12,7 @@ export async function uploadCourseFile(courseId, file) {
   if (file.size > 50 * 1024 * 1024) throw new Error('File is larger than 50 MB.');
   const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
   const path = `${courseId}/${Date.now().toString(36)}-${safe}`;
-  const { error } = await sb.storage.from('course-media').upload(path, file, { contentType: file.type || undefined, upsert: false });
+  const { error } = await sb.storage.from('course-media').upload(path, file, { contentType: file.type || undefined, upsert: false, cacheControl: '31536000' });
   if (error) throw new Error(error.message);
   return sb.storage.from('course-media').getPublicUrl(path).data.publicUrl;
 }

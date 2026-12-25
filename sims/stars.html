@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stars and universe lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var H0 = 2.2;   // ×10⁻¹⁸ per second
+  Lab3D.run({
+    id: 'stars', title: '🌟 Stars and universe lab',
+    tabs: [['life', 'Life of a star'], ['red', 'Redshift']],
+    active: { life: 'sun', red: 'hubble' },
+    missions: [
+      { id: 'sun', title: 'The Sun’s future', text: 'Follow a star with the mass of the Sun all the way to a white dwarf.', points: 10 },
+      { id: 'hole', title: 'Make a black hole', text: 'Choose a star massive enough to end as a black hole and follow it to the end.', points: 10 },
+      { id: 'hubble', title: 'Hubble constant', text: 'Redshift: record speed and distance for 4 or more galaxies. The gradient is the Hubble constant. Answer in 10⁻¹⁸ per second.', points: 10, answer: { unit: '×10⁻¹⁸ s⁻¹', check: function (v) { return SK.close(v, H0, 0.08) || 'Not quite. H₀ = v ÷ d. With v in 10⁶ m/s and d in 10²⁴ m the gradient is already in 10⁻¹⁸ s⁻¹.'; } } }
+    ],
+    setup: function (L, tab) { L.stage.style.background = 'radial-gradient(circle at 50% 45%,#18204a,#04060f 75%)'; sky(L); L.light(10); (tab === 'life' ? life : red)(L); },
+    tile: function (L) { L.view([0, 1.4, 11], [0, 0, 0], 42, 4.5); L.S.stage = 3; L.S.u = 0.6; L.S.set(3); L.keepDraw = true; L.S.shell = false; return function (p) { L.S.spin = 0.35 * Math.sin(p * 2 * PI); L.S.tileP = p; }; }
+  });
+  function sky(L) { var n = 700, a = new Float32Array(n * 3); for (var i = 0; i < n; i++) { var y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), t = i * 2.39996, R = 70 + (i * 37) % 40; a[i * 3] = Math.cos(t) * r * R; a[i * 3 + 1] = y * R; a[i * 3 + 2] = Math.sin(t) * r * R; } var g = new L.T.BufferGeometry(); g.setAttribute('position', new L.T.BufferAttribute(a, 3)); L.root.add(new L.T.Points(g, new L.T.PointsMaterial({ color: 0xffffff, size: 0.32, transparent: true, opacity: 0.8 }))); }
+  function life(L) {
+    var S = L.S = { m: 1, stage: 0, u: 0, run: false, spin: 0, shell: true }; L.view([0, 2, 14], [0, 0, 0], 40, 6);
+    // Star surface: bright granules, drawn once in grey and tinted by temperature
+    var tex = Lab3D.canvasTex(1024, 512, function (c, w, h) { c.fillStyle = '#c9c9c9'; c.fillRect(0, 0, w, h); for (var i = 0; i < 2600; i++) { var x = (i * 0.61803 % 1) * w, y = (i * 0.75487 % 1) * h, r = 5 + (i * 0.331 % 1) * 16, g = c.createRadialGradient(x, y, 0, x, y, r), b = i % 3; g.addColorStop(0, b ? 'rgba(255,255,255,.5)' : 'rgba(95,95,95,.45)'); g.addColorStop(1, 'rgba(128,128,128,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } }, [1, 1]);
+    var sm = new L.T.MeshBasicMaterial({ map: tex, toneMapped: false }), star = L.ball(1, sm, 0, 0, 0), h1 = L.halo(0xffffff, 1, 0, 0, 0), h2 = L.halo(0xffffff, 1, 0, 0, 0), gas = []; star.castShadow = false;
+    for (var i = 0; i < 60; i++) gas.push(L.halo([0xff5fa2, 0x5f8bff, 0xb65fff, 0xff9a5f][i % 4], 3, 0, 0, 0));
+    var hole = L.ball(0.8, new L.T.MeshBasicMaterial({ color: 0x000000 }), 0, 0, 0), dt_ = Lab3D.canvasTex(512, 512, function (c) { c.translate(256, 256); for (var r = 250; r > 100; r--) { var k = (250 - r) / 150; c.strokeStyle = 'rgba(255,' + Math.round(90 + 150 * k) + ',' + Math.round(30 + 190 * k * k) + ',' + (0.15 + 0.85 * k * (0.75 + 0.25 * Math.sin(r * 0.9))) + ')'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); } for (var a = 0; a < 40; a++) { c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 110 + a * 3.4, a * 1.7, a * 1.7 + 1.6); c.stroke(); } });
+    var disc = L.mesh(new L.T.PlaneGeometry(6.4, 6.4), new L.T.MeshBasicMaterial({ map: dt_, transparent: true, side: 2, blending: L.T.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0, 0); disc.rotation.x = -PI / 2 + 0.28; var lens = L.ring(1.02, 0.07, new L.T.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }), 0, 0, 0); var jets = [1, -1].map(function (s) { var j = L.mesh(new L.T.ConeGeometry(0.32, 5, 20, 1, true), new L.T.MeshBasicMaterial({ color: 0x8fc7ff, transparent: true, opacity: 0.35, side: 2, blending: L.T.AdditiveBlending, depthWrite: false }), 0, s * 2.7, 0); if (s > 0) j.rotation.z = PI; return j; }); var jg = L.group(0, 0, 0); jets.forEach(function (j) { jg.add(j); });
+    var tag = L.label('', 0, -4.2, 0, { size: 0.6 }); tag.visible = !L.tile;
+    // stage: [name, radius, colour, gas mode, explanation]
+    function list() {
+      var big = S.m >= 8, hot = S.m >= 3 ? 0x9fc4ff : S.m >= 1.4 ? 0xfff6e0 : S.m >= 0.8 ? 0xffd860 : 0xff9a4d, R = 0.75 + Math.pow(S.m, 0.4) * 0.45;
+      var a = [['Interstellar cloud', 0, 0xffffff, 'cloud', 'A huge, cold cloud of gas and dust, mostly hydrogen. Gravity slowly pulls it together.'], ['Protostar', 0.9, 0xff7a3c, 'fall', 'As the cloud collapses, gravitational potential energy becomes thermal energy. The centre gets hotter and denser.'], ['Main sequence star', R, hot, '', 'Hydrogen fuses into helium in the core. The outward push from the hot core balances the inward pull of gravity, so the star is stable. ' + (S.m >= 8 ? 'A massive star burns its fuel quickly: only millions of years.' : 'This lasts billions of years.')], big ? ['Red supergiant', 3.4, 0xff5a30, '', 'Hydrogen in the core runs out. The core shrinks and heats up while the outer layers expand and cool. Heavier elements form, up to iron.'] : ['Red giant', 2.7, 0xff6e3a, '', 'Hydrogen in the core runs out. The core shrinks and heats up while the outer layers expand and cool. Helium fuses into carbon.']];
+      if (!big) a.push(['Planetary nebula', 0.35, 0xdfeaff, 'ring', 'The outer layers drift away as a glowing shell of gas, leaving the hot core.'], ['White dwarf', 0.32, 0xe8f0ff, '', 'A hot, very dense core about the size of the Earth. No fusion: it slowly cools for billions of years.']);
+      else { a.push(['Supernova', 1.2, 0xffffff, 'boom', 'The iron core collapses and the star explodes. Elements heavier than iron are made and thrown into space, where they can form new stars and planets.']); a.push(S.m >= 25 ? ['Black hole', 0, 0, 'hole', 'The core collapses completely. Gravity is so strong that not even light can escape. The glowing disc is hot gas falling in.'] : ['Neutron star', 0.22, 0xbfe0ff, 'pulsar', 'The core is crushed into neutrons: more mass than the Sun in a ball about 20 km across, spinning fast.']); }
+      return a;
+    }
+    var info = SK.el('div', { class: 'sk-banner', 'aria-live': 'polite' }), steps = SK.el('div', { class: 'l3-pick' });
+    S.set = function (i) { var a = list(); S.stage = Math.max(0, Math.min(a.length - 1, i)); S.u = 0; var s = a[S.stage]; tag.set(s[0]); info.replaceChildren(SK.el('b', null, s[0]), SK.el('div', null, s[4])); steps.replaceChildren.apply(steps, a.map(function (x, k) { return SK.button(x[0], function () { S.run = false; S.set(k); }, k === S.stage ? 'on' : ''); })); if (s[3] === 'boom') SK.sound.tone(70, 1.2, 'sawtooth', 0.25, 30); if (S.walk && S.stage === a.length - 1) { if (Math.abs(S.m - 1) < 0.01) L.done('sun'); if (s[0] === 'Black hole') L.done('hole'); } };
+    L.step = function (dt) { S.u += dt / 3.6; S.spin += dt * 0.12; if (S.run && S.u >= 1) { if (S.stage < list().length - 1) S.set(S.stage + 1); else S.run = false; } };
+    var c1 = new L.T.Color(), R = 0.01, tc = new L.T.Color();
+    L.draw = function () {
+      var a = list(), s = a[S.stage], g = s[3], u = Math.min(1, S.u), t = L.time, tr = s[1] || 0.001; if (L.tile) { u = S.tileP || 0; }
+      if (g === 'boom') tr = u < 0.12 ? 3.4 * (1 - u / 0.12) + 0.2 : 0.25; R += (tr - R) * (L.tile ? 1 : 0.06); c1.setHex(s[2]); tc.lerp(c1, L.tile ? 1 : 0.06); sm.color.copy(tc).multiplyScalar(1.25); star.visible = R > 0.02 && g !== 'hole'; star.scale.setScalar(R * (1 + (s[1] > 2 ? 0.025 * Math.sin((L.tile ? (S.tileP || 0) * 2 * PI : t * 1.4)) : 0))); star.rotation.y = S.spin * (g === 'pulsar' ? 60 : 1);
+      h1.material.color.copy(tc); h2.material.color.copy(tc); h1.visible = h2.visible = star.visible; h1.scale.setScalar(R * 3.7 + 0.5); h1.material.opacity = 0.75; h2.scale.setScalar(R * 6 + 2); h2.material.opacity = g === 'boom' ? Math.max(0, 1 - Math.abs(u - 0.16) * 5) : 0.22; if (g === 'boom') h2.scale.setScalar(4 + 30 * Math.max(0, u - 0.1));
+      hole.visible = disc.visible = lens.visible = g === 'hole'; disc.rotation.z = t * 0.5; lens.quaternion.copy(L.camera.quaternion); jg.visible = g === 'pulsar'; jg.rotation.set(0, t * 5, 0.5);
+      gas.forEach(function (q, i) { var y = 1 - 2 * (i + 0.5) / 60, r = Math.sqrt(1 - y * y), th = i * 2.39996 + t * 0.03, k = 0, o = 0, z = 3; if (g === 'cloud') { k = 3.6 - u * 0.6 - (i % 5) * 0.4; o = 0.2; z = 3.4; } else if (g === 'fall') { k = 2.8 * (1 - ((u * 1.5 + i / 60) % 1)) + 0.7; o = 0.16; y *= 0.35; z = 1.8; } else if (g === 'ring') { k = 0.6 + u * 2.3; o = 0.3 * (1 - u * 0.3); z = 1.3; } else if (g === 'boom') { k = Math.max(0, u - 0.1) * (5 + (i % 4)); o = u < 0.1 ? 0 : 0.55 * (1 - u * 0.65); z = 1.6 + u * 2; } q.visible = o > 0; q.position.set(Math.cos(th) * r * k, y * k, Math.sin(th) * r * k); q.material.opacity = o; q.scale.setScalar(z); });
+    };
+    L.pick('Mass of the star', [[0.5, '0.5 × the Sun'], [1, '1 × the Sun'], [3, '3 × the Sun'], [12, '12 × the Sun'], [30, '30 × the Sun']], 1, function (v) { S.m = +v; S.run = false; S.walk = false; S.set(0); });
+    L.row(SK.button('▶ Play its life', function () { S.walk = true; S.set(0); S.run = true; }, 'go'), SK.button('Next stage', function () { S.run = false; if (S.stage === 0) S.walk = true; S.set(S.stage + 1); })); L.add(info); L.under(steps);
+    L.help('Sizes are not to scale: a red giant is hundreds of times wider than the star it came from, and a neutron star would be far too small to see.'); L.readout(function () { return [['Mass', S.m + ' × the Sun'], ['Now', list()[S.stage][0]]]; }); S.set(L.tile ? 0 : 2);
+  }
+  function red(L) {
+    var G = [['Galaxy A', 0.6, 1.03], ['Galaxy B', 1.4, 0.97], ['Galaxy C', 2.3, 1.02], ['Galaxy D', 3.4, 0.98], ['Galaxy E', 4.6, 1.01], ['Galaxy F', 5.7, 0.995]], S = L.S = { g: 0, show: 0 }; L.view([0, 4.4, 15], [0, 0.9, 0], 40, 7.5);
+    function galaxy(seed) { var n = 1500, a = new Float32Array(n * 3), c = new Float32Array(n * 3); for (var i = 0; i < n; i++) { var u = Math.pow(i / n, 0.7), arm = i % 2, th = u * 8 + arm * PI + (Math.sin(i * 12.9898 + seed) * 43758.5 % 1) * 0.55, r = u * 1.25, y = (Math.sin(i * 78.233) * 9999 % 1) * 0.07 * (1.4 - u); a[i * 3] = Math.cos(th) * r; a[i * 3 + 1] = y; a[i * 3 + 2] = Math.sin(th) * r; c[i * 3] = 1 - u * 0.4; c[i * 3 + 1] = 0.85 - u * 0.2; c[i * 3 + 2] = 0.6 + u * 0.4; } var g = new L.T.BufferGeometry(); g.setAttribute('position', new L.T.BufferAttribute(a, 3)); g.setAttribute('color', new L.T.BufferAttribute(c, 3)); var o = L.group(0, 0, 0); o.add(new L.T.Points(g, new L.T.PointsMaterial({ size: 0.045, vertexColors: true, transparent: true, opacity: 0.95, blending: L.T.AdditiveBlending, depthWrite: false }))); L.halo(0xffe0b0, 1.1, 0, 0, 0, o); return o; }
+    var gs = G.map(function (g, i) { var o = galaxy(i), x = -5.5 + i * 2.2; o.position.set(x, 1.6 + Math.sin(i * 2) * 0.7, -i * 1.6); o.rotation.set(0.6 + i * 0.25, 0, i * 0.4 - 0.6); var hit = L.ball(1.2, new L.T.MeshBasicMaterial({ visible: false }), 0, 0, 0, o); L.label(g[0], x, 3.4 + Math.sin(i * 2) * 0.7, -i * 1.6, { size: 0.42 + i * 0.03 }); L.grab(o, { move: function () { }, end: function () { S.g = i; p.pick.value = i; } }); return o; }), arrow = L.arrow(0xff5a4a, 0.07);
+    function v(i) { return H0 * G[i][1] * G[i][2]; }   // 10⁶ m/s for d in 10²⁴ m
+    var sc = L.screen(9.6, 2.3, 1200, 288, 0, -1.4, 1.5), old = -1;
+    L.draw = function () { gs.forEach(function (g, i) { g.rotation.y = L.time * 0.15; }); S.show += (v(S.g) - S.show) * 0.1; var p = gs[S.g].position; arrow.set(V(p.x, p.y - 1.1, p.z), V(0.3 + v(S.g) * 0.12, 0, 0)); if (Math.abs(S.show - old) < 0.001) return; old = S.show; sc.paint(function (c, w, h) {
+      c.fillStyle = '#060913'; c.fillRect(0, 0, w, h); function X(l) { return (l - 400) / 300 * (w - 240) + 200; } [[22, 0, 'In the lab'], [128, S.show * 1e6 / 3e8 * 3, 'From the galaxy']].forEach(function (r) { var g = c.createLinearGradient(X(400), 0, X(700), 0); [[0, '#6a1bff'], [0.18, '#2b4bff'], [0.33, '#00c8ff'], [0.45, '#13e05a'], [0.6, '#f5ee2a'], [0.75, '#ff8c1a'], [0.9, '#ff2a1a'], [1, '#a80d0d']].forEach(function (s) { g.addColorStop(s[0], s[1]); }); c.fillStyle = g; c.fillRect(X(400), r[0], X(700) - X(400), 76); c.fillStyle = '#04060c'; [410, 434, 486, 656].forEach(function (l) { var x = X(l * (1 + r[1])); if (x < X(700)) c.fillRect(x - 3, r[0], 6, 76); }); c.fillStyle = '#e8eefc'; c.font = '700 21px Inter, sans-serif'; c.textAlign = 'right'; c.fillText(r[2], 188, r[0] + 46); }); c.textAlign = 'center'; c.font = '700 22px Inter, sans-serif'; for (var l = 400; l <= 700; l += 50) { c.fillStyle = '#e8eefc'; c.fillRect(X(l) - 1, 212, 2, 12); c.fillText(l + (l === 700 ? ' nm' : ''), X(l), 250); } }); };
+    var p = L.pick('Look at', G.map(function (g, i) { return [i, g[0]]; }), 0, function (x) { S.g = +x; });
+    L.help('Dark lines are colours absorbed by hydrogen. In light from distant galaxies they are shifted towards red because the galaxies are moving away. Further galaxies move away faster: evidence that the universe is expanding (the Big Bang). The shift is drawn 3 times bigger than real so you can see it. Tap a galaxy to choose it.');
+    L.readout(function () { var i = S.g; return [[G[i][0], ''], ['Distance d', SK.fmt(G[i][1], 1) + ' ×10²⁴ m'], ['Speed v', SK.fmt(v(i), 2) + ' ×10⁶ m/s'], ['Redshift Δλ/λ', SK.fmt(v(i) / 300, 4)]]; });
+    L.recorder({ cols: ['d / 10²⁴ m', 'v / 10⁶ m/s'], dp: [1, 2], fit: 'origin', row: function () { return [G[S.g][1], v(S.g)]; }, graph: { xLabel: 'd / 10²⁴ m', yLabel: 'v / 10⁶ m/s', xMax: 6, yMax: 14 }, gradUnit: '×10⁻¹⁸ s⁻¹' });
+  }
+})();
+</script>
+</body>
+</html>

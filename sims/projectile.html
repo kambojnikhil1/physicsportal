@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projectile lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var G = 9.81, TX = pick([24, 28, 32, 36]), BX = pick([18, 22, 26, 30]), CH = 20;
+  Lab3D.run({
+    id: 'projectile', title: '🎯 Projectile lab',
+    tabs: [['launch', 'Cannon'], ['cliff', 'Off a cliff']],
+    active: { launch: 'target', cliff: 'cliff' },
+    missions: [
+      { id: 'target', title: 'Bullseye', text: 'Cannon, no air resistance: hit the target at ' + TX + ' m.', points: 10 },
+      { id: 'max', title: 'Furthest shot', text: 'At 20 m/s with no air resistance, find the angle that sends the ball the furthest.', points: 10 },
+      { id: 'cliff', title: 'Land on the raft', text: 'Off a cliff: the ball leaves horizontally from ' + CH + ' m up. Work out the speed that lands it on the raft ' + BX + ' m away. One shot at a time!', points: 10 }
+    ],
+    setup: function (L, tab) {
+      var cliff = tab === 'cliff', H = cliff ? CH : 1.6;
+      var S = L.S = { u: cliff ? 8 : 18, a: cliff ? 0 : 40, air: false, fly: false, t: 0, x: 0, y: H, vx: 0, vy: 0, trail: [], best: 0 };
+      L.view(cliff ? [16, 16, 44] : [20, 10, 44], cliff ? [16, 9.5, 0] : [20, 6, 0], 38, 23); L.light(34, -18, 40, 30);
+      if (!cliff) { L.box(140, 1, 60, 0x5f9a4a, 30, -0.5, 0).castShadow = false; }
+      else {
+        L.box(16, CH, 22, 0x8d7b66, -8, CH / 2, 0, null, 0.8); L.box(16, 0.5, 22, 0x6aa14f, -8, CH + 0.02, 0, null, 0.2);
+        var sea = L.box(120, 1, 70, new L.T.MeshPhysicalMaterial({ color: 0x1f7fb8, roughness: 0.12, clearcoat: 1 }), 50, -0.55, 0); sea.castShadow = false;
+        var raft = L.group(BX, 0, 0); for (var i = 0; i < 6; i++) { var lg = L.cyl(0.28, 4, 'pine', -1.25 + i * 0.5, 0.18, 0, raft); lg.rotation.x = PI / 2; } L.label('🛟 raft ' + BX + ' m', 0, 2.2, 0, { parent: raft, size: 1.4 });
+        L.raft = raft;
+      }
+      for (var d = 0; d <= 60; d += 10) { if (!cliff) { L.box(0.14, 0.04, 5, 'white', d, 0.02, 0); } if (d) L.label(d + ' m', d, 0.7, 4, { size: 1, plain: true }); }
+      if (!cliff) { var tg = L.group(TX, 0, 0); [[2, 'red'], [1.4, 'white'], [0.8, 'red'], [0.35, 'yellow']].forEach(function (q, i) { L.cyl(q[0], 0.06, q[1], 0, 0.03 + i * 0.03, 0, tg); }); }
+      // Cannon
+      var c = L.group(0, cliff ? CH + 0.3 : 0, 0), y0 = cliff ? 0 : 1.6; c.position.y = H - 1.6;
+      [-0.9, 0.9].forEach(function (z) { var w = L.ring(0.95, 0.14, 'wood', 0, 1.05, z, c); for (var k = 0; k < 4; k++) { var sp = L.box(1.8, 0.12, 0.1, 'wood', 0, 1.05, z, c); sp.rotation.z = k * PI / 4; } var hb = L.cyl(0.2, 0.3, 'brass', 0, 1.05, z, c); hb.rotation.x = PI / 2; });
+      L.box(2.6, 0.3, 1.1, 'wood', -0.7, 0.85, 0, c);
+      var br = L.group(0, 1.6, 0, c), barrel = L.lathe([[0.001, -1.35], [0.5, -1.25], [0.62, -0.9], [0.55, 0.2], [0.44, 1.7], [0.52, 1.8], [0.52, 2], [0.32, 2], [0.32, 0.4]], 'iron', 0, 0, 0, br); barrel.rotation.z = -PI / 2;
+      var ball = L.ball(0.42, 'black', 0, -50, 0), av = L.arrow(0xffd23f, 0.1), ax = L.arrow(0x38bdf8, 0.08), ay = L.arrow(0xfb7185, 0.08);
+      var dots = L.swarm(160, 0.13, Lab3D.glow(0xffb020, 0.9)), old = L.line(0xffffff, 400, { opacity: 0.35 });
+      var smoke = L.halo(0xffddaa, 0.01, 0, 0, 0);
+      function vel() { var r = S.a * PI / 180; return [S.u * Math.cos(r), S.u * Math.sin(r)]; }
+      function fire() { if (S.trail.length) old.set(S.trail.map(function (p) { return V(p[0], p[1], 0); })); var v = vel(); S.x = 0; S.y = H; S.vx = v[0]; S.vy = v[1]; S.t = 0; S.fly = true; S.trail = [[0, H]]; S.top = H; S.res = null; S.smoke = 1; SK.sound.tone(90, 0.35, 'square', 0.25, 40); }
+      L.fire = fire;
+      L.step = function (dt) {
+        if (S.smoke > 0) S.smoke -= dt * 1.6;
+        if (!S.fly) return;
+        var k = S.air ? 0.012 : 0, sp = Math.hypot(S.vx, S.vy), ox = S.x, oy = S.y; var axx = -k * sp * S.vx, ayy = -G - k * sp * S.vy;
+        S.x += S.vx * dt + axx * dt * dt / 2; S.y += S.vy * dt + ayy * dt * dt / 2; S.vx += axx * dt; S.vy += ayy * dt; S.t += dt; S.top = Math.max(S.top, S.y);
+        if (S.t > S.trail.length * 0.05) S.trail.push([S.x, S.y]);
+        if (S.y <= 0) { var f = oy / (oy - S.y); S.x = ox + (S.x - ox) * f; S.y = 0; S.t -= dt * (1 - f); S.fly = false; S.trail.push([S.x, 0]); land(); }
+      };
+      function land() {
+        S.res = { r: S.x, t: S.t, v: Math.hypot(S.vx, S.vy) }; SK.sound.tone(cliff ? 300 : 110, 0.25, 'sine', 0.25, 60);
+        if (S.air) return;
+        if (cliff) { if (Math.abs(S.x - BX) <= 1.5) L.done('cliff'); else SK.toast('Splash! It landed at ' + SK.fmt(S.x, 1) + ' m.'); }
+        else { if (Math.abs(S.x - TX) <= 1.4) L.done('target'); if (S.u === 20) { var b = 0; for (var a = 1; a < 90; a++) b = Math.max(b, range(a)); if (S.x >= b - 0.03) L.done('max'); } }
+      }
+      function range(a) { var r = a * PI / 180, vy = 20 * Math.sin(r); return 20 * Math.cos(r) * (vy + Math.sqrt(vy * vy + 2 * G * H)) / G; }
+      L.draw = function () {
+        br.rotation.z = S.a * PI / 180; ball.position.set(S.x, Math.max(0.42, S.y), 0); ball.visible = S.fly || !!S.res; ball.rotation.z = -S.t * 5;
+        for (var i = 0; i < 160; i++) { var p = S.trail[i]; dots.put(i, p ? p[0] : 0, p ? p[1] : -99, 0, p ? 1 : 0); } dots.done();
+        var o = ball.position, show = S.fly; ax.visible = ay.visible = av.visible = show; if (show) { av.set(o, V(S.vx, S.vy, 0).multiplyScalar(0.32)); ax.set(o, V(S.vx * 0.32, 0, 0)); ay.set(o, V(0, S.vy * 0.32, 0)); }
+        var r = S.a * PI / 180; smoke.position.set(Math.cos(r) * 2.4, H + Math.sin(r) * 2.4, 0.3); smoke.scale.setScalar(Math.max(0.01, (S.smoke || 0) * 5)); smoke.material.opacity = Math.max(0, S.smoke || 0);
+        if (L.raft) { L.raft.position.y = Math.sin(L.time * 1.4) * 0.1; L.raft.rotation.z = Math.sin(L.time * 1.1) * 0.03; }
+      };
+      L.slider('Launch speed', 4, 25, 0.5, S.u, 'm/s', function (v) { S.u = v; });
+      if (!cliff) L.slider('Launch angle', 0, 85, 1, S.a, '°', function (v) { S.a = v; });
+      L.check('Air resistance', false, function (v) { S.air = v; });
+      L.row(SK.button('🔥 Fire', fire, 'go'), SK.button('Slow motion', function (e) { L.speed = L.speed === 1 ? 0.3 : 1; e.target.classList.toggle('on', L.speed < 1); }));
+      L.help('Horizontal velocity (blue) stays constant because no horizontal force acts. Vertical velocity (pink) changes by 9.81 m/s every second. Yellow is the resultant. Dots are 0.05 s apart.' + (cliff ? ' The time to fall depends only on the height.' : ' The ball leaves the barrel 1.6 m above the ground.'));
+      L.readout(function () { var v = vel(), r = S.res; return [['t', SK.fmt(S.t, 2) + ' s'], ['Distance', SK.fmt(S.x, 1) + ' m'], ['Height', SK.fmt(S.y, 1) + ' m'], ['Horizontal v', SK.fmt(S.fly || r ? S.vx : v[0], 1) + ' m/s'], ['Vertical v', SK.fmt(S.fly || r ? S.vy : v[1], 1) + ' m/s'], ['Max height', S.top ? SK.fmt(S.top, 1) + ' m' : '—']]; });
+    },
+    tile: function (L) {
+      L.view([14, 7, 30], [15.5, 4.6, 0], 40); L.S.u = 18; L.S.a = 48; L.keepDraw = true; var on = -1;
+      return function (p) { if (p < on || on < 0) { L.S.trail = []; L.fire(); on = 0; } var n = Math.round((p - on) * 3 * 120); on = p; while (n-- > 0) L.step(1 / 120); };
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circular motion lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var G = 9.81, MX = pick([30, 45, 55, 70]), RL = pick([0.5, 0.6, 0.8]);   // mystery bung (g), loop radius (m)
+  Lab3D.run({
+    id: 'circular-motion', title: '🌀 Circular motion lab',
+    tabs: [['whirl', 'Whirling bung'], ['loop', 'Loop the loop']],
+    active: { whirl: 'cut', loop: 'loop' },
+    missions: [
+      { id: 'cut', title: 'Cut the string', text: 'While the bung is moving in a circle, cut the string and watch which way it goes.', points: 10 },
+      { id: 'mass', title: 'Mystery bung', text: 'Record the force at several speeds. F = mv² ÷ r, so the gradient of F against v² is m ÷ r. Find the mass of the bung.', points: 10, answer: { unit: 'g', check: function (v) { return SK.close(v, MX, 0.05) || 'Not quite. m = gradient × r (in kg), then change to grams.'; } } },
+      { id: 'loop', title: 'Just makes it', text: 'Loop the loop, radius ' + RL.toFixed(1) + ' m: what is the smallest speed at the top for the ball to stay on the track?', points: 10, answer: { unit: 'm/s', check: function (v) { return SK.close(v, Math.sqrt(G * RL), 0.02) || 'Not quite. At the slowest speed the weight alone gives the centripetal force: mg = mv² ÷ r.'; } } }
+    ],
+    setup: function (L, tab) { (tab === 'whirl' ? whirl : loop)(L); },
+    tile: function (L) { L.view([4, 10, 14.5], [0, 5, 0], 42); L.keepDraw = true; L.S.r = 0.42; return function (p) { L.S.ph = p * 4 * PI; }; }
+  });
+  function whirl(L) {
+    var S = L.S = { r: 0.6, v: 4, ph: 0, m: 'x', cut: null };
+    L.view([4, 13, 19], [0, 4.2, 0], 40, 10.5); L.light(16); L.bench(34, 26);
+    L.cyl(1.2, 0.2, 'iron', 0, 0.1, 0); L.cyl(0.16, 5.6, 'glass', 0, 5.2, 0, null, 0.16, true); L.cyl(0.24, 1.6, 'rubber', 0, 4, 0); L.stand(-1.3, -1, 5.4, 4, 1.2);
+    var top = V(0, 8.02, 0), s1 = L.rod(top, V(1, 8, 0), 0.02, 'string'), s2 = L.rod(top, V(0, 2, 0), 0.02, 'string');
+    var bung = L.lathe([[0.001, -0.35], [0.3, -0.35], [0.4, 0.35], [0.001, 0.35]], new L.T.MeshStandardMaterial({ color: 0xc4502e, roughness: 0.85 }), 0, 8, 0);
+    var nm = L.group(0, 2.2, 0); L.cyl(0.3, 1, 'alu', 0, -0.4, 0, nm); L.label('newton meter', 0, 0, 0.8, { parent: nm, size: 0.32 });
+    var F = L.arrow(0xfb7185, 0.08), vA = L.arrow(0xffd23f, 0.08), path = L.line(0x8fd3ff, 130, { opacity: 0.6 }), lf = L.label('force to the centre', 0, 0, 0, { size: 0.62, color: '#ffb3c0' }), lv = L.label('velocity', 0, 0, 0, { size: 0.36, color: '#ffe48a' });
+    function mass() { return (S.m === 'x' ? MX : +S.m) / 1000; }
+    function force() { return mass() * S.v * S.v / S.r; }
+    L.step = function (dt) { if (S.cut) { S.cut.t += dt; S.cut.p.addScaledVector(S.cut.v, dt); S.cut.v.y -= G * dt * 10; if (S.cut.p.y < 0.35) { S.cut.p.y = 0.35; S.cut.v.multiplyScalar(0.96); S.cut.v.y = 0; } if (S.cut.t > 3) S.cut = null; } else S.ph += S.v / S.r * dt; };
+    L.draw = function () {
+      var R = S.r * 10, a = S.ph, drop = 0.0, p = S.cut ? S.cut.p : V(Math.cos(a) * R, 8 - drop, -Math.sin(a) * R); bung.position.copy(p); bung.rotation.set(PI / 2, 0, a - PI / 2, 'YXZ'); bung.rotation.set(0, a, -PI / 2);
+      s1.visible = !S.cut; L.span(s1, top, p); L.span(s2, top, V(0, 2.2, 0)); var inw = V(-Math.cos(a), 0, Math.sin(a)), tan = V(-Math.sin(a), 0, -Math.cos(a));
+      F.visible = vA.visible = true; lf.visible = lv.visible = !L.tile; if (S.cut) { F.visible = lf.visible = false; vA.set(p, S.cut.v.clone().multiplyScalar(0.04)); lv.visible = false; } else { var fl = Math.min(R * 0.8, 1 + force() * 0.35); F.set(p, inw.clone().multiplyScalar(fl)); vA.set(p, tan.clone().multiplyScalar(0.6 + S.v * 0.45)); lf.position.copy(p).addScaledVector(inw, fl * 0.5).add(V(0, 0.95, 0)); lv.position.copy(p).addScaledVector(tan, 0.9 + S.v * 0.45).add(V(0, 0.8, 0)); }
+      var pts = []; for (var i = 0; i <= 128; i++) pts.push(V(Math.cos(i / 64 * PI) * R, 8, Math.sin(i / 64 * PI) * R)); path.set(pts);
+    };
+    L.slider('Speed v', 1, 8, 0.1, S.v, 'm/s', function (v) { S.v = v; });
+    L.slider('Radius r', 0.3, 1, 0.05, S.r, 'm', function (v) { S.r = v; rec.clear(); });
+    L.pick('Bung', [['x', 'Mystery bung'], [20, '20 g'], [40, '40 g'], [80, '80 g']], S.m, function (v) { S.m = v; rec.clear(); });
+    L.row(SK.button('✂️ Cut the string', function () { if (S.cut) return; var a = S.ph, R = S.r * 10; S.cut = { t: 0, p: V(Math.cos(a) * R, 8, -Math.sin(a) * R), v: V(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(S.v * 10) }; SK.sound.tone(1200, 0.08, 'square', 0.12); L.done('cut'); }), SK.button('Slow motion', function (e) { L.speed = L.speed === 1 ? 0.2 : 1; e.target.classList.toggle('on', L.speed < 1); }));
+    L.help('The velocity points along the tangent and keeps changing direction, so the bung accelerates towards the centre. The string’s tension provides the centripetal force F = mv² ÷ r = mω²r. (Weight is ignored here.)');
+    L.readout(function () { return [['Force', S.cut ? '0.00 N' : SK.fmt(force(), 2) + ' N'], ['ω', SK.fmt(S.v / S.r, 1) + ' rad/s'], ['Period', SK.fmt(2 * PI * S.r / S.v, 2) + ' s'], ['v²/r', SK.fmt(S.v * S.v / S.r, 1) + ' m/s²']]; });
+    var rec = L.recorder({ cols: ['v / m/s', 'v² / m²/s²', 'F / N'], gx: 1, gy: 2, dp: [1, 1, 2], fit: 'origin', row: function () { return [S.v, S.v * S.v, force()]; }, graph: { xLabel: 'v² / m²/s²', yLabel: 'F / N', xMax: 64, yMax: 4 }, gradUnit: 'kg/m' });
+  }
+  function loop(L) {
+    var R = RL * 10, S = L.S = { h: 1.6, run: false, s: 0, off: null, mode: 'ramp', x: 0, v: 0, th: 0 };
+    L.view([3, 10.5, 34], [-0.5, 7.6, 0], 42, 13); L.light(20); L.bench(44, 14);
+    var x0 = -11, k = 0.6;   // the ramp: a smooth curve down to the loop at x = 3
+    function ry(x) { var u = Math.min(1, Math.max(0, (3 - R * 0.6 - x) / (3 - R * 0.6 - x0))); return u * u * 18; }
+    var pts = [], i; for (i = 0; i <= 40; i++) { var x = x0 + (3 - x0) * i / 40; pts.push(V(x, ry(x) + 0.1, 0)); }
+    var lp = []; for (i = 0; i <= 80; i++) { var a = i / 80 * 2 * PI; lp.push(V(3 + Math.sin(a) * R, 0.1 + R - Math.cos(a) * R, -i / 80 * 0.9)); }
+    var out = []; for (i = 0; i <= 10; i++) out.push(V(3 + i * 1.2, 0.1, -0.9));
+    [pts, lp, out].forEach(function (q) { [-0.2, 0.2].forEach(function (z) { L.mesh(new L.T.TubeGeometry(new L.T.CatmullRomCurve3(q.map(function (p) { return p.clone().add(V(0, 0, z)); })), q.length * 3, 0.07, 8), 'steel', 0, 0, 0); }); });
+    [-10.5, -8, -5.5].forEach(function (x) { L.rod(V(x, 0, 0), V(x, ry(x), 0), 0.09, 'iron'); }); L.rod(V(3 + R + 0.6, 0, -0.45), V(3 + R + 0.6, 2 * R, -0.45), 0.1, 'iron'); L.rod(V(3 + R + 0.6, R, -0.45), V(3 + R, R, -0.3), 0.07, 'iron');
+    L.label('r = ' + RL.toFixed(1) + ' m', 3, R, 0, { size: 0.7 });
+    var ball = L.ball(0.34, 'gold', 0, 0, 0), W = L.arrow(0xfb7185, 0.08), N = L.arrow(0x38bdf8, 0.08);
+    function start() { // find x for this height
+      var xs = x0; for (var x = x0; x < 3; x += 0.02) if (ry(x) <= S.h * 10) { xs = x; break; } S.x = xs; S.v = 0; S.th = 0; S.mode = 'ramp'; S.off = null; S.top = null; S.N = 1;
+    }
+    L.step = function (dt) {
+      if (!S.run) return;
+      if (S.mode === 'ramp') { S.v = Math.sqrt(Math.max(0.02, 2 * G * (S.h - ry(S.x) / 10))); var sl = (ry(S.x + 0.05) - ry(S.x)) / 0.05; S.x += S.v * 10 * dt / Math.sqrt(1 + sl * sl); if (S.x >= 3) { S.mode = 'loop'; S.th = 0; } }
+      else if (S.mode === 'loop') {
+        var v2 = 2 * G * (S.h - RL * (1 - Math.cos(S.th))); S.N = v2 / RL + G * Math.cos(S.th);   // contact force per kg
+        if (v2 <= 0.0001 && S.th < PI / 2) { S.run = false; SK.toast('Not enough energy to pass the side of the loop.'); return; }
+        if (S.N < 0) { var v = Math.sqrt(Math.max(0, v2)); S.off = { p: pos(), v: V(Math.cos(S.th), Math.sin(S.th), 0).multiplyScalar(v * 10) }; S.mode = 'fall'; SK.sound.buzz(); SK.toast('It left the track! Too slow near the top.'); return; }
+        S.v = Math.sqrt(v2); S.th += S.v / RL * dt; if (S.th > PI && !S.top) { S.top = S.v; SK.toast('Speed at the top: ' + SK.fmt(S.v, 2) + ' m/s'); } if (S.th >= 2 * PI) { S.mode = 'out'; S.x = 3; }
+      } else if (S.mode === 'out') { S.x += S.v * 10 * dt; if (S.x > 14) { S.run = false; } }
+      else if (S.mode === 'fall') { S.off.v.y -= G * 10 * dt; S.off.p.addScaledVector(S.off.v, dt); if (S.off.p.y < 0.4) { S.off.p.y = 0.4; S.run = false; } }
+    };
+    function pos() { if (S.mode === 'ramp') return V(S.x, ry(S.x) + 0.5, 0); if (S.mode === 'loop') return V(3 + Math.sin(S.th) * (R - 0.4), 0.1 + R - Math.cos(S.th) * (R - 0.4), -S.th / 2 / PI * 0.9); if (S.mode === 'out') return V(S.x, 0.5, -0.9); return S.off.p; }
+    L.draw = function () { var p = pos(); ball.position.copy(p); W.set(p, V(0, -1.6, 0)); var on = S.mode === 'loop'; N.visible = on; if (on) N.set(p, V(-Math.sin(S.th), Math.cos(S.th), 0).multiplyScalar(Math.min(6, S.N / G * 1.6))); };
+    L.slider('Release height', 0.8, 1.8, 0.05, S.h, 'm', function (v) { S.h = v; S.run = false; start(); });
+    L.row(SK.button('Release', function () { start(); S.run = true; }, 'go'), SK.button('Slow motion', function (e) { L.speed = L.speed === 1 ? 0.25 : 1; e.target.classList.toggle('on', L.speed < 1); }));
+    L.help('Pink: weight. Blue: push of the track. At the top both point down, and together they give the centripetal force. If the speed is too low, the track stops pushing and the ball falls off. (Friction and rolling are ignored.)');
+    L.readout(function () { return [['Release height', SK.fmt(S.h, 2) + ' m'], ['Loop radius', RL.toFixed(1) + ' m'], ['Speed', SK.fmt(S.v, 2) + ' m/s'], ['Speed at top', S.top ? SK.fmt(S.top, 2) + ' m/s' : '—']]; });
+    start();
+  }
+})();
+</script>
+</body>
+</html>

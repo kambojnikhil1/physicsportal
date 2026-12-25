@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interference lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var LX = pick([480, 560, 590, 610]), GX = pick([150, 250, 400, 500]);   // mystery laser (nm), mystery grating (lines/mm)
+  var LASERS = [[405, 'Violet 405 nm'], [450, 'Blue 450 nm'], [532, 'Green 532 nm'], [650, 'Red 650 nm'], ['x', 'Mystery laser']];
+  Lab3D.run({
+    id: 'double-slit', title: '🌈 Interference lab',
+    tabs: [['slit', 'Double slit'], ['grating', 'Diffraction grating']],
+    active: { slit: 'wide', grating: 'grating' },
+    missions: [
+      { id: 'wide', title: 'Five millimetres', text: 'Double slit: make the bright fringes 5.0 mm apart (within 0.1 mm).', points: 10 },
+      { id: 'lambda', title: 'Mystery laser', text: 'Double slit: use the mystery laser. Measure across several fringes and find its wavelength. λ = ax ÷ D.', points: 10, answer: { unit: 'nm', check: function (v) { return SK.close(v, LX, 0.03) || 'Not quite. Measure across 10 fringes if you can, and put every length in metres.'; } } },
+      { id: 'grating', title: 'Mystery grating', text: 'Diffraction grating: use d sinθ = nλ to find how many lines per mm the mystery grating has.', points: 10, answer: { unit: 'lines/mm', check: function (v) { return SK.close(v, GX, 0.04) || 'Not quite. Find d in mm, then lines per mm = 1 ÷ d.'; } } }
+    ],
+    setup: function (L, tab) { (tab === 'slit' ? slit : grating)(L); },
+    tile: function (L) { L.view([3, 6, 11], [1.2, 1.9, -0.4], 42, 6); L.S.dark(); return function (p) { L.S.a = 0.24 + 0.1 * Math.cos(p * 2 * PI); L.S.l = 532; L.S.upd(); }; }
+  });
+  function rgb(l) { var r = 0, g = 0, b = 0; if (l < 440) { r = (440 - l) / 60 * 0.8; b = 1; } else if (l < 490) { g = (l - 440) / 50; b = 1; } else if (l < 510) { g = 1; b = (510 - l) / 20; } else if (l < 580) { r = (l - 510) / 70; g = 1; } else if (l < 645) { r = 1; g = (645 - l) / 65; } else r = 1; return [r, g, b]; }
+  function base(L, S) {
+    S.dark = function () { L.sun.intensity = 0.5; L.scene.environmentIntensity = 0.25; }; S.dark(); L.bench();
+    L.box(10.5, 0.16, 0.7, 'alu', 0, 0.08, 0); var ls = L.group(-5, 1.6, 0); var c = L.cyl(0.42, 2, 'black', -0.6, 0, 0, ls); c.rotation.z = PI / 2; var r = L.cyl(0.45, 0.16, 'steel', 0.42, 0, 0, ls); r.rotation.z = PI / 2; L.cyl(0.1, 1.3, 'steel', -0.5, -0.8, 0, ls); L.box(0.8, 0.2, 0.9, 'dark', -0.5, -1.4, 0, ls); L.label('laser', -0.5, 0.85, 0, { parent: ls, size: 0.4 });
+    S.bm = new L.T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, toneMapped: false, blending: L.T.AdditiveBlending, depthWrite: false });
+  }
+  function nm(S) { return S.l === 'x' ? LX : +S.l; }
+  function slit(L) {
+    var S = L.S = { l: 650, a: 0.25, D: 2 }; L.view([2.6, 6.4, 13.5], [0.8, 1.9, -0.4], 36, 7); L.light(10); base(L, S);
+    var sl = L.group(-2.4, 1.6, 0); L.box(0.08, 1.8, 1.8, 'dark', 0, 0, 0, sl); L.box(0.1, 0.5, 0.03, 'white', 0, 0, 0.05, sl, 0.005); L.box(0.1, 0.5, 0.03, 'white', 0, 0, -0.05, sl, 0.005); L.cyl(0.08, 1, 'steel', 0, -1.1, 0, sl); L.label('double slit', 0, 1.25, 0, { parent: sl, size: 0.4 });
+    var sg = L.group(4.6, 1.9, 0); L.box(0.12, 3, 5.6, 'dark', 0.08, 0, 0, sg); var sc = L.screen(5.4, 2.8, 1080, 280, 0, 0, 0, sg); sc.rotation.y = -PI / 2; L.box(0.6, 0.3, 1.4, 'iron', 0.1, -1.7, 0, sg); var sm = L.screen(7.2, 1.9, 1080, 285, -0.4, 4.6, -3);   // enlarged front view
+    L.box(7.4, 2.1, 0.1, 'plastic', -0.4, 4.6, -3.08);
+    L.rod(V(-4.5, 1.6, 0), V(-2.4, 1.6, 0), 0.035, S.bm); var fan = L.mesh(new L.T.BufferGeometry(), new L.T.MeshBasicMaterial({ transparent: true, opacity: 0.13, side: 2, blending: L.T.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0, 0);
+    function x() { return nm(S) * 1e-9 * S.D / (S.a * 1e-3) * 1000; }   // mm
+    S.upd = function () {
+      var col = rgb(nm(S)), W = 60, sp = x(), env = nm(S) * 1e-9 * S.D / 0.00005 * 1000; S.bm.color.setRGB(col[0], col[1], col[2]); fan.material.color.copy(S.bm.color); sg.position.x = 1.6 + S.D * 1.5;
+      var z = Math.min(2.6, env / W * 5.4); fan.geometry.setAttribute('position', new L.T.BufferAttribute(new Float32Array([-2.4, 1.6, 0, sg.position.x, 1.9, z, sg.position.x, 1.9, -z]), 3)); fan.geometry.computeBoundingSphere();
+      function draw(c, w, h, scale) { var im = c.createImageData(w, 1), i; for (i = 0; i < w; i++) { var y = (i / w - 0.5) * W, u = PI * y / env, e = Math.abs(u) < 1e-6 ? 1 : Math.pow(Math.sin(u) / u, 2), I = Math.pow(Math.cos(PI * y / sp), 2) * e, k = Math.pow(I, 0.55); im.data[i * 4] = Math.min(255, 255 * (col[0] * k + I * I * 0.35) + 10); im.data[i * 4 + 1] = Math.min(255, 255 * (col[1] * k + I * I * 0.35) + 12); im.data[i * 4 + 2] = Math.min(255, 255 * (col[2] * k + I * I * 0.35) + 18); im.data[i * 4 + 3] = 255; } var t = document.createElement('canvas'); t.width = w; t.height = 1; t.getContext('2d').putImageData(im, 0, 0); c.fillStyle = '#0a0c12'; c.fillRect(0, 0, w, h); var b = c.createLinearGradient(0, 0, 0, h); c.drawImage(t, 0, h * 0.18, w, h * (scale ? 0.42 : 0.6));
+        if (scale) { c.fillStyle = '#f3e3bf'; c.fillRect(0, h * 0.64, w, h * 0.36); c.fillStyle = '#20140a'; c.textAlign = 'center'; c.font = '700 26px Inter, sans-serif'; for (var m = 0; m <= W; m++) { var X = m / W * w; c.fillRect(X - 0.75, h * 0.64, 1.6, m % 10 ? (m % 5 ? 18 : 28) : 40); if (m % 10 === 0 && m && m < W) c.fillText(String(m), X, h * 0.64 + 68); } c.fillText('mm', w - 28, h * 0.64 + 92); } }
+      sc.paint(function (c, w, h) { draw(c, w, h); }); sm.paint(function (c, w, h) { draw(c, w, h, true); }); if (S.touched && Math.abs(sp - 5) <= 0.1) L.done('wide');
+    };
+    L.pick('Laser', LASERS, S.l, function (v) { S.l = v; S.upd(); }); L.slider('Slit separation a', 0.1, 0.5, 0.01, S.a, 'mm', function (v) { S.a = v; S.touched = true; S.upd(); }); L.slider('Slits to screen D', 1, 3, 0.1, S.D, 'm', function (v) { S.D = v; S.touched = true; S.upd(); });
+    L.help('Light from the two slits is coherent. Bright fringes form where the waves arrive in phase (path difference nλ), dark ones where they are in antiphase. The panel at the back shows the screen from the front with a mm scale. Fringe spacing x = λD ÷ a.');
+    L.readout(function () { return [['λ', S.l === 'x' ? '? nm' : S.l + ' nm'], ['a', SK.fmt(S.a, 2) + ' mm'], ['D', SK.fmt(S.D, 1) + ' m'], ['Fringe spacing', S.l === 'x' ? 'measure it' : SK.fmt(x(), 2) + ' mm']]; }); S.upd();
+  }
+  function grating(L) {
+    var S = L.S = { l: 650, n: 300, pr: 20 }; L.view([1, 12.5, 9.5], [0.4, 0.8, 0], 38, 7); L.light(11); base(L, S); var X = -1.8, R = 5.2;
+    var g = L.group(X, 1.6, 0); L.box(0.08, 1.7, 1.7, 'dark', 0, 0, 0, g); L.box(0.1, 1, 1, new L.T.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.15, iridescence: 1, iridescenceIOR: 1.8, transparent: true, opacity: 0.65 }), 0, 0, 0, g, 0.01); L.cyl(0.08, 1, 'steel', 0, -1.1, 0, g);
+    // Protractor on the bench, curved screen, and beams for each order
+    var pt = L.screen(11, 11, 1100, 1100, X, 0.2, 0); pt.material.transparent = true; pt.rotation.x = -PI / 2; pt.paint(function (c) { c.clearRect(0, 0, 1100, 1100); c.translate(550, 550); c.strokeStyle = 'rgba(255,255,255,.85)'; c.fillStyle = '#fff'; c.font = '700 24px Inter, sans-serif'; c.textAlign = 'center'; for (var a = -90; a <= 90; a += 1) { var t = a * PI / 180, r1 = 470, r2 = a % 10 ? (a % 5 ? 482 : 490) : 502; c.lineWidth = a % 10 ? 1.4 : 3; c.beginPath(); c.moveTo(Math.cos(t) * r1, Math.sin(t) * r1); c.lineTo(Math.cos(t) * r2, Math.sin(t) * r2); c.stroke(); if (a % 10 === 0) c.fillText(String(Math.abs(a)), Math.cos(t) * 524, Math.sin(t) * 524 + 8); } c.setTransform(1, 0, 0, 1, 0, 0); });
+    L.rod(V(-4.5, 1.6, 0), V(X, 1.6, 0), 0.04, S.bm); var bs = [], tags = []; for (var i = -6; i <= 6; i++) { bs.push(L.rod(V(0, 0, 0), V(1, 0, 0), 0.032, S.bm)); tags.push(L.label('', 0, 0, 0, { size: 0.42 })); }
+    var pg = L.group(X, 0, 0), arm = L.box(4.4, 0.06, 0.1, 'yellow', 2.2, 0.26, 0, pg); L.box(0.2, 1.7, 0.4, 'black', 4.5, 0.95, 0, pg); L.label('detector', 4.5, 2.2, 0, { parent: pg, size: 0.38 });
+    function lines() { return S.n === 'x' ? GX : +S.n; } function th(n) { var s = n * nm(S) * 1e-6 * lines(); return Math.abs(s) <= 0.995 ? Math.asin(s) : null; }
+    S.upd = function () { var c = rgb(nm(S)); S.bm.color.setRGB(c[0], c[1], c[2]); bs.forEach(function (b, i) { var n = i - 6, t = th(n); b.visible = tags[i].visible = t !== null && Math.abs(t) < 1.35; if (!b.visible) return; var p = V(X + Math.cos(t) * R, 1.6, Math.sin(t) * R); L.span(b, V(X, 1.6, 0), p); tags[i].position.copy(p).add(V(0.3, 0.35, 0)); tags[i].set('n = ' + Math.abs(n)); }); };
+    function near() { for (var n = 0; n <= 6; n++) { var t = th(n); if (t !== null && Math.abs(t * 180 / PI - Math.abs(S.pr)) < 0.6) return n; } return -1; }
+    L.draw = function () { pg.rotation.y = -S.pr * PI / 180; };
+    L.pick('Laser', LASERS, S.l, function (v) { S.l = v; S.upd(); }); L.pick('Grating', [[100, '100 lines/mm'], [300, '300 lines/mm'], [600, '600 lines/mm'], ['x', 'Mystery grating']], 300, function (v) { S.n = v; S.upd(); }); var sp = L.slider('Detector angle', -80, 80, 0.5, S.pr, '°', function (v) { S.pr = v; });
+    L.grab(pg, { plane: V(0, 1, 0), move: function (p) { }, end: function () { } });
+    L.help('Every slit in the grating sends out waves. They only add up in directions where d sinθ = nλ, so the beams are sharp. More lines per mm means a smaller d and bigger angles. Turn the detector until it lights up, then read the angle.');
+    L.readout(function () { var n = near(); return [['Detector', SK.fmt(Math.abs(S.pr), 1) + '°'], ['Signal', n < 0 ? 'none' : 'bright: order n = ' + n], ['λ', S.l === 'x' ? '? nm' : S.l + ' nm'], ['Lines per mm', S.n === 'x' ? '?' : String(S.n)]]; }); S.upd();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photoelectric effect lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var PX = pick([2.0, 2.4, 2.7, 3.0]), HC = 1240, METALS = { cs: ['Caesium', 2.1, 0xd9c077], na: ['Sodium', 2.3, 0xc9ced6], zn: ['Zinc', 4.3, 0x9aa7b5], x: ['Mystery metal', PX, 0xb58ad6] };
+  Lab3D.run({
+    id: 'photoelectric', title: '💡 Photoelectric lab',
+    missions: [
+      { id: 'threshold', title: 'Bright is not enough', text: 'Sodium: shine full-intensity red light (650 nm or more), then get a current with dim light (20% or less) by changing the wavelength.', points: 10 },
+      { id: 'work', title: 'Mystery metal', text: 'Find the stopping voltage of the mystery metal at a wavelength you choose. Work function = photon energy − eVs.', points: 10, answer: { unit: 'eV', check: function (v) { return SK.close(v, PX, 0.03) || 'Not quite. The photon energy in eV is shown. Subtract the voltage that just stops the current.'; } } },
+      { id: 'planck', title: 'Planck’s constant', text: 'Record stopping voltage at 3 or more frequencies. Gradient (in V per 10¹⁴ Hz) × 1.6 × 10⁻¹⁹ ÷ 10¹⁴ = h. Answer in 10⁻³⁴ J s.', points: 10, answer: { unit: '×10⁻³⁴ J s', check: function (v) { return SK.close(v, 6.63, 0.05) || 'Not quite. h = e × gradient. For example 0.41 V per 10¹⁴ Hz gives about 6.6 × 10⁻³⁴ J s.'; } } }
+    ],
+    setup: function (L) {
+      var S = L.S = { m: 'na', l: 420, I: 60, U: 0, ph: 0, red: false, e: [], q: 0 }; L.view([1.8, 5.8, 14.5], [0, 2.4, 0.4], 36, 6.8); L.light(10); L.sun.intensity = 1.1; L.scene.environmentIntensity = 0.35; L.bench();
+      // Evacuated tube with the metal plate on the left and the collector on the right
+      var tb = L.lathe([[0.001, -3.3], [0.9, -3.15], [1.15, -2.7], [1.15, 2.7], [0.9, 3.15], [0.001, 3.3]], 'glass', 0, 3, 0); tb.rotation.z = PI / 2; [-2.2, 2.2].forEach(function (x) { L.box(0.5, 1.9, 1.3, 'black', x, 0.95, 0); });
+      var pm = new L.T.MeshStandardMaterial({ metalness: 0.85, roughness: 0.35 }), pl = L.cyl(0.85, 0.12, pm, -2.2, 3, 0); pl.rotation.z = PI / 2; var co = L.ring(0.75, 0.06, 'steel', 2.2, 3, 0); co.rotation.y = PI / 2; [-0.35, 0, 0.35].forEach(function (y) { L.rod(V(2.2, 3 + y, -0.65), V(2.2, 3 + y, 0.65), 0.02, 'steel'); }); L.rod(V(-3.9, 3, 0), V(-2.2, 3, 0), 0.05, 'steel'); L.rod(V(2.2, 3, 0), V(3.9, 3, 0), 0.05, 'steel'); var ml = L.label('', -2.2, 4.75, 0, { size: 0.42 });
+      // Lamp shining down onto the plate
+      var lp = L.group(0.9, 6.1, 1.2); lp.lookAt(-2.2, 3, 0); L.cyl(0.55, 1.2, 'dark', 0, 0, -0.2, lp).rotation.x = PI / 2; L.cyl(0.6, 0.2, 'alu', 0, 0, 0.45, lp).rotation.x = PI / 2; var lh = L.halo(0xffffff, 1.6, 0.9, 6.1, 1.2), from = V(0.55, 5.75, 1.06), to = V(-2.12, 3, 0);
+      var bm = new L.T.MeshBasicMaterial({ transparent: true, opacity: 0.2, blending: L.T.AdditiveBlending, depthWrite: false, toneMapped: false }); L.rod(from, to, 0.36, bm); var phm = new L.T.MeshBasicMaterial({ toneMapped: false }), ph = L.swarm(26, 0.075, phm), es = L.swarm(60, 0.075, Lab3D.glow(0x7fe0ff, 2));
+      var A = L.meter('Current', 1.7, 3, { turn: -0.1 }), sup = L.supply(-2.6, 3, { value: '0.0 V', turn: 0.1 }); L.lead([-3.9, 3, 0], [-3.1, 0.5, 4], 'red'); L.lead([3.9, 3, 0], [2.3, 0.35, 3.7], 'black'); L.lead([-2.1, 0.5, 4], [1.15, 0.35, 3.7], 'green');
+      function phi() { return METALS[S.m][1]; } function Eph() { return HC / S.l; } function K() { return Eph() - phi(); } function cur() { if (K() <= 0) return 0; var f = S.U >= 0 ? 1 : Math.max(0, 1 + S.U / K()); return S.I * 0.02 * f; }   // μA
+      function rgb(l) { if (l < 400) return [0.55, 0.25, 1]; var r = 0, g = 0, b = 0; if (l < 440) { r = (440 - l) / 60 * 0.8 + 0.1; b = 1; } else if (l < 490) { g = (l - 440) / 50; b = 1; } else if (l < 510) { g = 1; b = (510 - l) / 20; } else if (l < 580) { r = (l - 510) / 70; g = 1; } else if (l < 645) { r = 1; g = (645 - l) / 65; } else r = 1; return [r, g, b]; }
+      function upd() { var c = rgb(S.l); [bm, phm, lh.material].forEach(function (m) { m.color.setRGB(c[0], c[1], c[2]); }); bm.opacity = 0.05 + S.I / 100 * 0.32; lh.material.opacity = 0.2 + S.I / 125; pm.color.setHex(METALS[S.m][2]); ml.set(METALS[S.m][0]); sup.set(SK.fmt(S.U, 2) + ' V'); if (S.m === 'na') { if (S.l >= 650 && S.I === 100) S.red = true; if (S.red && S.I <= 20 && cur() > 0.01) L.done('threshold'); } }
+      S.upd = upd;
+      L.step = function (dt) {
+        S.ph += dt * 0.7; if (K() > 0 && S.I > 0) { S.q += dt * S.I / 100 * 22; while (S.q > 1) { S.q--; if (S.e.length < 60) { var k = K() * Math.random(); S.e.push({ x: -2.1, y: (Math.random() - 0.5) * 1.1, z: (Math.random() - 0.5) * 1.1, v: 1.2 + Math.sqrt(Math.max(k, K() * 0.3)) * 2.6, k: k }); } } }
+        var a = S.U * 1.5; S.e = S.e.filter(function (e) { var x0 = e.x; e.v += a * dt; e.x += e.v * dt; return e.x < 2.2 && e.x > -2.2; });
+      };
+      L.draw = function () { var n = Math.round(S.I / 100 * 26); for (var i = 0; i < 26; i++) { var u = (i * 0.618 + S.ph) % 1, p = from.clone().lerp(to, u), a = i * 2.4; ph.put(i, p.x + Math.cos(a) * 0.22, p.y + Math.sin(a) * 0.22, p.z, i < n ? 1 : 0); } ph.done(); for (i = 0; i < 60; i++) { var e = S.e[i]; es.put(i, e ? e.x : 0, e ? 3 + e.y : -99, e ? e.z : 0, e ? 1 : 0); } es.done(); A.set(SK.fmt(cur(), 3) + ' μA'); };
+      L.pick('Metal plate', Object.keys(METALS).map(function (k) { return [k, METALS[k][0] + (k === 'x' ? '' : ' (φ = ' + METALS[k][1] + ' eV)')]; }), S.m, function (v) { S.m = v; S.e = []; rec.clear(); upd(); });
+      L.slider('Wavelength', 200, 700, 10, S.l, 'nm', function (v) { S.l = v; S.e = []; upd(); }); L.slider('Intensity', 0, 100, 5, S.I, '%', function (v) { S.I = v; upd(); }); L.slider('Collector voltage', -4, 4, 0.02, 0, 'V', function (v) { S.U = v; upd(); });
+      L.help('One photon gives its energy hf to one electron. If hf is less than the work function φ, no electrons escape, however bright the light. A negative collector pushes electrons back; the voltage that just stops them all is the stopping voltage Vs: eVs = hf − φ. Light below 400 nm is ultraviolet (shown violet).');
+      L.readout(function () { return [['Photon energy', SK.fmt(Eph(), 2) + ' eV'], ['Frequency', SK.fmt(2998 / S.l, 2) + ' ×10¹⁴ Hz'], ['Current', SK.fmt(cur(), 3) + ' μA'], ['', K() <= 0 ? 'No electrons escape' : cur() === 0 ? 'All electrons stopped' : 'Electrons reach the collector']]; });
+      var rec = L.recorder({ cols: ['λ / nm', 'f / 10¹⁴ Hz', 'Vs / V'], gx: 1, gy: 2, dp: [0, 2, 2], row: function () { if (K() <= 0) { SK.toast('No electrons escape at this wavelength.'); return null; } if (cur() > 0.012 || S.U < -K() - 0.09) { SK.toast('Lower the voltage slowly until the current just reaches zero, then record.'); return null; } return [S.l, 2998 / S.l, -S.U]; }, graph: { xLabel: 'f / 10¹⁴ Hz', yLabel: 'Vs / V', xMax: 15, yMax: 4 }, gradUnit: 'V per 10¹⁴ Hz' }); upd();
+    },
+    tile: function (L) { L.view([2, 4.6, 11.5], [-0.1, 3, 0.6], 40, 4.9); L.S.U = 1; L.S.l = 430; L.S.I = 80; L.S.upd(); L.keepDraw = true; return function (p) { L.S.ph = p * 2; L.S.e = []; for (var i = 0; i < 24; i++) { var u = (i * 0.618 + p * 2) % 1; L.S.e.push({ x: -2.1 + u * 4.3, y: ((i * 0.37) % 1 - 0.5) * 1.1, z: ((i * 0.73) % 1 - 0.5) * 1.1 }); } }; }
+  });
+})();
+</script>
+</body>
+</html>

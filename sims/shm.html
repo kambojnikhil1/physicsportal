@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oscillations and resonance lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var KX = pick([18, 24, 32, 38]);   // mystery spring constant (N/m)
+  Lab3D.run({
+    id: 'shm', title: '〰️ Oscillations lab',
+    tabs: [['free', 'Mass on a spring'], ['drive', 'Resonance']],
+    active: { free: 'spring', drive: 'resonance' },
+    missions: [
+      { id: 'spring', title: 'Mystery spring', text: 'Time the oscillations, then use T = 2π√(m ÷ k) to find the spring constant of the mystery spring.', points: 10, answer: { unit: 'N/m', check: function (v) { return SK.close(v, KX, 0.06) || 'Not quite. Rearrange: k = 4π²m ÷ T².'; } } },
+      { id: 'critical', title: 'Critical damping', text: 'Set the damping so the mass returns to rest as fast as possible without crossing the middle. Release it from 8 cm.', points: 10 },
+      { id: 'resonance', title: 'Hit resonance', text: 'Resonance tab: with light damping, tune the driver until the amplitude is as large as it gets.', points: 10 }
+    ],
+    setup: function (L, tab) {
+      var drv = tab === 'drive', S = L.S = { m: 0.4, k: drv ? 30 : KX, b: drv ? 0.3 : 0, A: 8, x: 0.08, v: 0, t: 0, f: 0.8, ph: 0, drive: 0, amp: 0, peak: 0, mystery: !drv, cross: 0, tt: null };
+      if (drv) { S.x = 0; }
+      L.view([5, 7, 18], [0.8, 5.8, 0], 38, 5.5); L.light(12); L.bench(); L.stand(-2.4, 0, 12, 11.4, 2.6);
+      var vib = L.group(0.1, 11.2, 0); if (drv) { L.box(1.5, 1.1, 1.2, 'dark', 0, 0.35, 0, vib, 0.1); L.cyl(0.45, 0.1, 'alu', 0, -0.24, 0, vib); L.label('vibration generator', 0, 1.5, 0, { parent: vib, size: 0.36 }); }
+      var rod = L.rod(V(0.1, 11, 0), V(0.1, 10.4, 0), 0.05, 'steel'), sp = L.spring(0.34, 16, 0.045, 'steel'), ms = L.group(0.1, 5, 0);
+      L.rod(V(0, 0.9, 0), V(0, -0.5, 0), 0.035, 'steel', ms); var st = L.group(0, 0, 0, ms);
+      function stack() { st.children.slice().forEach(function (c) { st.remove(c); }); var n = Math.round(S.m * 10); for (var i = 0; i < n; i++) L.mass(0.62, 0.17, 0, -0.5 + i * 0.18, 0, st); }
+      var ru = L.ruler(7, 1.9, 2, -0.3); ru.rotation.z = PI / 2; ru.children[1].rotation.x = 0; ru.children[1].position.z = 0.04; ru.children[1].position.y = 0; ru.children[0].rotation.x = PI / 2;
+      var card = null; if (1) { card = L.cyl(1.05, 0.03, 'white', 0, -0.62, 0, ms); } var eq = L.line(0xffd23f, 2); eq.set([V(-1.4, 5.3, 0.6), V(1.6, 5.3, 0.6)]); L.label('rest', -1.8, 5.3, 0.6, { size: 0.36, color: '#ffe48a' });
+      var va = L.arrow(0x38bdf8, 0.06), aa = L.arrow(0xfb7185, 0.06), gr, last = 0;
+      function w0() { return Math.sqrt(S.k / S.m); }
+      function release() { S.x = S.A / 100; S.v = 0; S.t = 0; S.crossed = false; S.tt = null; S.zero = []; gr.clear(); gr.resetScale(); last = 0; S.dampTest = S.b > 0 && S.A === 8; }
+      L.step = function (dt) {
+        S.t += dt; if (drv) { S.ph += 2 * PI * S.f * dt; S.drive = 0.006 * Math.sin(S.ph); }
+        var a = (-S.k * (S.x - S.drive) - S.b * S.v) / S.m, ox = S.x; S.v += a * dt; S.x += S.v * dt; S.a = a;
+        if (!drv) {
+          if (ox < 0 && S.x >= 0) { S.zero.push(S.t); } if (S.x < -0.0004) S.crossed = true;
+          if (S.dampTest && Math.abs(S.x) < 0.0008 && Math.abs(S.v) < 0.004) { S.dampTest = false; var z = S.b / (2 * Math.sqrt(S.k * S.m)); if (!S.crossed && z < 1.2) L.done('critical'); else if (!S.crossed) SK.toast('No overshoot, but too slow: overdamped. Use a little less.'); }
+        } else {
+          if (S.v * S.ov < 0) S.amp = Math.abs(S.x); S.ov = S.v; var best = resp(fr()); if (S.b <= 0.6 && S.amp > 0.93 * best && Math.abs(S.f - fr()) < 0.035) { S.hold = (S.hold || 0) + dt; if (S.hold > 0.5) L.done('resonance'); } else S.hold = 0;
+          if (S.amp > 0.33) { S.v *= 0.995; }
+        }
+      };
+      function resp(f) { var w = 2 * PI * f; return 0.006 * S.k / Math.sqrt(Math.pow(S.k - S.m * w * w, 2) + Math.pow(S.b * w, 2)); }
+      function fr() { return Math.sqrt(Math.max(0.01, w0() * w0() - S.b * S.b / 2 / S.m / S.m)) / 2 / PI; }
+      L.draw = function () {
+        var top = 10.5 + S.drive * 40, y = 5.3 + S.x * 10; vib.children.length && (rod.position.y = 10.7 + S.drive * 40); sp.position.set(0.1, top, 0); sp.stretch(top - y - 0.9); ms.position.y = y; card.scale.set(0.6 + S.b * 0.18, 1, 0.6 + S.b * 0.18); card.visible = S.b > 0.02;
+        va.set(V(-1.1, y, 0.5), V(0, S.v * 2.2, 0)); aa.set(V(-0.8, y, 0.8), V(0, S.a * 0.25, 0));
+        if (L.time - last > 0.03 && !L.tile) { last = L.time; if (S.t < 12 || drv) { if (S.t - (S.g0 || 0) > 12) { S.g0 = S.t; gr.clear(); } if (S.t < (S.g0 || 0)) S.g0 = 0; gr.add(S.t - (S.g0 || 0), S.x * 100); gr.draw(); } }
+      };
+      if (!drv) {
+        L.pick('Mass', [2, 3, 4, 5, 6, 8].map(function (m) { return [m / 10, m * 100 + ' g']; }), S.m, function (v) { S.m = +v; stack(); release(); });
+        L.pick('Spring', [['x', 'Mystery spring'], [20, '20 N/m'], [40, '40 N/m']], 'x', function (v) { S.k = v === 'x' ? KX : +v; S.mystery = v === 'x'; release(); });
+        L.slider('Pull it down/up by', 2, 12, 1, S.A, 'cm', function (v) { S.A = v; release(); });
+        L.slider('Damping', 0, 12, 0.1, S.b, 'N s/m', function (v) { S.b = v; release(); });
+        L.row(SK.button('Release', function () { release(); }, 'go'), SK.button('Slow motion', function (e) { L.speed = L.speed === 1 ? 0.25 : 1; e.target.classList.toggle('on', L.speed < 1); }));
+        L.help('Blue arrow: velocity. Pink arrow: acceleration, always towards the rest position (a = −ω²x). Velocity is greatest in the middle; acceleration is greatest at the ends.');
+        L.readout(function () { var z = S.zero || [], n = z.length - 1; return [['Displacement', SK.fmt(S.x * 100, 1) + ' cm'], ['Velocity', SK.fmt(S.v, 2) + ' m/s'], ['Full oscillations timed', n > 0 ? String(n) : '—'], ['Time for them', n > 0 ? SK.fmt(z[n] - z[0], 2) + ' s' : '—']]; });
+      } else {
+        L.slider('Driver frequency', 0.5, 2.5, 0.01, S.f, 'Hz', function (v) { S.f = v; });
+        L.slider('Damping', 0.1, 3, 0.1, S.b, 'N s/m', function (v) { S.b = v; });
+        L.pick('Mass', [2, 3, 4, 5, 6].map(function (m) { return [m / 10, m * 100 + ' g']; }), S.m, function (v) { S.m = +v; stack(); rec.clear(); });
+        L.help('The generator shakes the spring gently (spring constant 30 N/m). When the driving frequency matches the natural frequency, energy builds up and the amplitude is a maximum: resonance. More damping gives a lower, wider peak. Wait for the motion to settle before you record.');
+        L.readout(function () { return [['Driver', SK.fmt(S.f, 2) + ' Hz'], ['Natural frequency', SK.fmt(w0() / 2 / PI, 2) + ' Hz'], ['Amplitude', SK.fmt(S.amp * 100, 1) + ' cm']]; });
+        var rec = L.recorder({ cols: ['Driver / Hz', 'Amplitude / cm'], dp: [2, 1], fit: false, row: function () { return [S.f, S.amp * 100]; }, graph: { xLabel: 'driver frequency / Hz', yLabel: 'amplitude / cm', xMax: 2.5, yMax: 10 } });
+      }
+      gr = L.graph({ xLabel: 'time / s', yLabel: 'displacement / cm', xMax: 12, yMin: -10, yMax: 10, title: 'Displacement against time' });
+      stack(); if (!drv) release();
+    },
+    tile: function (L) { L.view([4.5, 6.5, 12], [0.3, 6.3, 0], 42); L.keepDraw = true; return function (p) { var a = p * 4 * PI; L.S.x = 0.13 * Math.cos(a); L.S.v = -0.9 * Math.sin(a); L.S.a = -7 * Math.cos(a); }; }
+  });
+})();
+</script>
+</body>
+</html>

@@ -139,6 +139,10 @@ so their teacher still resets them (Users / My students). Set this up once:
 The link works once and expires after an hour (Supabase default). The person
 picks a new password and is logged straight in.
 
+## 3D simulators (SQL 0022)
+
+Run `supabase/migrations/0022_sims_3d.sql` once in the SQL Editor. It switches on mission points for the 19 new simulators. They work without it, but points are not saved.
+
 ## Question insights (SQL 0021)
 
 Run `supabase/migrations/0021_insights.sql` once in the SQL Editor. It switches on:

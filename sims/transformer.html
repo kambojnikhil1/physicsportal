@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var NX = pick([150, 250, 350, 450]);
+  Lab3D.run({
+    id: 'transformer', title: '🔌 Transformer lab',
+    tabs: [['trans', 'Transformer'], ['grid', 'Power lines']],
+    active: { trans: 'lamp', grid: 'grid' },
+    missions: [
+      { id: 'lamp', title: 'Light the 6 V lamp', text: 'The supply is 24 V a.c. Choose the turns so the 6 V lamp gets the right voltage (within 0.2 V).', points: 10 },
+      { id: 'turns', title: 'Mystery coil', text: 'Use the mystery secondary coil. Measure both voltages and find its number of turns.', points: 10, answer: { unit: 'turns', check: function (v) { return SK.close(v, NX, 0.04) || 'Not quite. Vp ÷ Vs = Np ÷ Ns.'; } } },
+      { id: 'grid', title: 'Waste less', text: 'Power lines: send 200 kW to the town and lose less than 1% of it in the cables.', points: 10 }
+    ],
+    setup: function (L, tab) { (tab === 'trans' ? trans : grid)(L); },
+    tile: function (L) { L.view([4, 5.2, 11], [0.6, 2, 0], 40, 5.5); L.keepDraw = true; return function (p) { L.S.ph = p * 4 * PI; L.S.glow = 0.55 + 0.45 * Math.cos(p * 4 * PI); }; }
+  });
+  function trans(L) {
+    var S = L.S = { np: 400, ns: 50, ph: 0, vp: 24, myst: false, dc: false };
+    L.view([3.5, 6, 15.5], [0.4, 2, 0], 36, 7.2); L.light(11); L.bench();
+    // Laminated iron core
+    for (var i = 0; i < 7; i++) { var z = -0.45 + i * 0.15, m = i % 2 ? 'iron' : 'dark'; L.box(5, 0.8, 0.14, m, 0, 0.6, z, null, 0.01); L.box(5, 0.8, 0.14, m, 0, 4, z, null, 0.01); L.box(0.8, 2.6, 0.14, m, -2.1, 2.3, z, null, 0.01); L.box(0.8, 2.6, 0.14, m, 2.1, 2.3, z, null, 0.01); }
+    var P = L.group(-2.1, 2.3, 0), Q = L.group(2.1, 2.3, 0), lp = L.label('', -2.1, 5.1, 0, { size: 0.42, color: '#ffc9a3' }), ls = L.label('', 2.1, 5.1, 0, { size: 0.42, color: '#b7f5c9' });
+    var gm = new L.T.MeshStandardMaterial({ color: 0x2e9e5b, metalness: 0.7, roughness: 0.35 });
+    function wind(g, n, mm) { g.children.slice().forEach(function (c) { g.remove(c); c.geometry.dispose(); }); [-1.18, 1.18].forEach(function (y) { L.box(1.9, 0.08, 1.9, 'black', 0, y, 0, g); }); var t = Math.max(4, Math.round(n / 25)), layers = Math.ceil(t / 14); for (var k = 0; k < layers; k++) { var tt = Math.min(14, t - k * 14); if (tt < 1) break; var c = L.coil(0.72 + k * 0.13, 2.15 * Math.max(0.3, tt / 14), tt, 0.066, mm, g); c.rotation.z = PI / 2; if (tt < 14) c.position.y = 0; } }
+    var sup = L.supply(-5.6, 0.6, { value: '24 V~', turn: 0.25 }), lamp = L.lamp(5.6, 1.2, null, true), M1 = L.meter('Vp', -3.9, 3, { turn: 0.15 }), M2 = L.meter('Vs', 3.2, 3, { body: 'green', turn: -0.15 });
+    L.lead([-5.8, 0.5, 1.8], [-2.8, 1.3, 0.7], 'red'); L.lead([-4.8, 0.5, 1.6], [-2.8, 3.2, 0.7], 'black'); L.lead([2.8, 1.3, 0.7], [5.3, 0.25, 1.5], 'red'); L.lead([2.8, 3.2, 0.7], [5.9, 0.25, 1.5], 'black');
+    // Field going round the core
+    var fl = L.swarm(44, 0.09, Lab3D.glow(0x5cc8ff, 1.6));
+    function vs() { return S.dc ? 0 : S.vp * (S.myst ? NX : S.ns) / S.np; }
+    function upd() { wind(P, S.np, 'copper'); wind(Q, S.myst ? NX : S.ns, gm); lp.set('Np = ' + S.np); ls.set(S.myst ? 'Ns = ?' : 'Ns = ' + S.ns); S.burn = vs() > 9; if (S.burn) { SK.sound.buzz(); SK.toast('Too much voltage: the 6 V lamp has blown!'); } }
+    L.step = function (dt) { S.ph += dt * 4; if (!S.myst && Math.abs(vs() - 6) <= 0.2) { S.ok = (S.ok || 0) + dt; if (S.ok > 1) L.done('lamp'); } else S.ok = 0; };
+    L.draw = function () {
+      var B = S.dc ? 1 : Math.sin(S.ph); for (var i = 0; i < 44; i++) { var u = ((i / 44 + (S.dc ? 0 : -Math.cos(S.ph) * 0.03)) % 1 + 1) % 1 * 15.2, x, y; if (u < 4.2) { x = -2.1 + u; y = 4; } else if (u < 7.6) { x = 2.1; y = 4 - (u - 4.2); } else if (u < 11.8) { x = 2.1 - (u - 7.6); y = 0.6; } else { x = -2.1; y = 0.6 + (u - 11.8); } fl.put(i, x, y, 0.56, Math.abs(B) * 1.1); } fl.done();
+      lamp.set(S.glow !== undefined ? S.glow : S.burn ? 0 : Math.pow(Math.min(1.4, vs() / 6), 2.2) * 0.8); M1.set(SK.fmt(S.vp, 1) + (S.dc ? ' V' : ' V~')); M2.set(SK.fmt(vs(), 1) + ' V~');
+    };
+    L.slider('Primary turns Np', 100, 800, 50, S.np, '', function (v) { S.np = v; upd(); });
+    L.slider('Secondary turns Ns', 50, 800, 50, S.ns, '', function (v) { S.ns = v; upd(); });
+    L.slider('Supply voltage', 2, 24, 1, S.vp, 'V', function (v) { S.vp = v; sup.set(v + (S.dc ? ' V' : ' V~')); upd(); });
+    L.check('Use the mystery secondary coil', false, function (v) { S.myst = v; upd(); }); L.check('Use d.c. instead of a.c.', false, function (v) { S.dc = v; sup.set(S.vp + (v ? ' V' : ' V~')); upd(); });
+    L.help('Alternating current in the primary makes a changing magnetic field in the iron core (blue). The changing field induces an e.m.f. in the secondary. With steady d.c. the field does not change, so nothing is induced. Vp ÷ Vs = Np ÷ Ns.');
+    L.readout(function () { return [['Vp', SK.fmt(S.vp, 1) + ' V'], ['Vs', SK.fmt(vs(), 1) + ' V'], ['Type', vs() > S.vp ? 'Step-up' : vs() < S.vp ? 'Step-down' : '1 : 1'], ['Lamp', S.burn ? 'Blown' : vs() < 3 ? 'Dim' : vs() <= 6.5 ? 'Good' : 'Too bright']]; });
+    upd();
+  }
+  function grid(L) {
+    var S = L.S = { V: 5, P: 200, R: 4, ph: 0 };   // kV, kW, ohm
+    L.view([2, 9, 27], [0, 4, 0], 38, 13.5); L.light(20, -14, 26, 18); L.box(60, 0.6, 26, 0x5f9a4a, 0, -0.3, 0, null, 0.05).castShadow = false;
+    // Power station
+    var ps = L.group(-11, 0, 0); L.box(4, 2.4, 3, 'cream', 0, 1.2, 0, ps); L.box(4.2, 0.2, 3.2, 'iron', 0, 2.5, 0, ps); [-0.9, 0.9].forEach(function (x) { L.lathe([[1, 0], [0.72, 1.8], [0.66, 2.6], [0.78, 3.6], [0.72, 3.6], [0.6, 2.6]], 'white', x * 1.1, 0, -2.6, ps); }); L.label('Power station', 0, 5, 0, { parent: ps, size: 0.8 });
+    var steam = []; for (var i = 0; i < 8; i++) { var s = L.halo(0xffffff, 1, 0, 0, 0, ps); steam.push(s); }
+    function trafo(x, name) { var g = L.group(x, 0, 0); L.box(1.5, 1.5, 1.2, 0x7c8a99, 0, 0.8, 0, g); for (var k = 0; k < 6; k++) L.box(0.08, 1.2, 0.3, 'iron', -0.6 + k * 0.24, 0.8, 0.72, g); [-0.4, 0, 0.4].forEach(function (d) { for (var j = 0; j < 4; j++) L.cyl(0.13 - (j % 2) * 0.04, 0.12, 0x8a4b2a, d, 1.62 + j * 0.12, 0, g); }); L.label(name, 0, 2.9, 0, { parent: g, size: 0.7 }); } trafo(-7.4, 'Step up'); trafo(7.4, 'Step down');
+    function pylon(x) { var g = L.group(x, 0, 0), t = [[1, 0], [0.42, 4], [0.24, 7]]; [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) { for (var k = 0; k < 2; k++) L.rod(V(q[0] * t[k][0], t[k][1], q[1] * t[k][0]), V(q[0] * t[k + 1][0], t[k + 1][1], q[1] * t[k + 1][0]), 0.05, 'steel', g); }); for (var y = 0; y < 6.5; y += 1.1) { var a = y < 4 ? 1 - 0.58 * y / 4 : 0.42 - 0.18 * (y - 4) / 3, y2 = Math.min(7, y + 1.1), b = y2 < 4 ? 1 - 0.58 * y2 / 4 : 0.42 - 0.18 * (y2 - 4) / 3; [1, -1].forEach(function (z) { L.rod(V(-a, y, z * a), V(b, y2, z * b), 0.03, 'steel', g); L.rod(V(a, y, z * a), V(-b, y2, z * b), 0.03, 'steel', g); }); } [5.2, 6.5].forEach(function (yy) { L.rod(V(0, yy, -2), V(0, yy, 2), 0.06, 'steel', g); [-1.8, 1.8].forEach(function (z) { L.cyl(0.09, 0.5, 0x6fae9a, 0, yy - 0.28, z, g); }); }); }
+    pylon(-4); pylon(0.2); pylon(4.4);
+    var hot = new L.T.MeshStandardMaterial({ color: 0x3a3f47, emissive: 0xff3b12, emissiveIntensity: 0, roughness: 0.6 }), paths = [];
+    [[4.7, 1.8], [4.7, -1.8], [6, 1.8], [6, -1.8]].forEach(function (q) { var y = q[0], z = q[1], pts = [[-7.4, 2.1, 0], [-4, y, z], [-1.9, y - 0.5, z], [0.2, y, z], [2.3, y - 0.5, z], [4.4, y, z], [7.4, 2.1, 0]]; L.wire(pts, hot, 0.045); paths.push(new L.T.CatmullRomCurve3(pts.map(function (p) { return V(p[0], p[1], p[2]); }))); });
+    var win = Lab3D.glow(0xffd27a, 1); [[10.4, 1], [12.6, -0.6], [10.8, -2.6], [13.6, 2]].forEach(function (q, i) { var g = L.group(q[0], 0, q[1]); L.box(1.6, 1.3, 1.5, i % 2 ? 'cream' : 0xc98f6b, 0, 0.65, 0, g); var r = L.mesh(new L.T.ConeGeometry(1.35, 0.9, 4), 0x8c3b2e, 0, 1.75, 0, g); r.rotation.y = PI / 4; [-0.4, 0.4].forEach(function (x) { L.box(0.34, 0.4, 0.04, win, x, 0.75, 0.76, g, 0.01); }); }); L.label('Town', 11.6, 3.4, 0, { size: 0.8 });
+    var el2 = L.swarm(48, 0.11, Lab3D.glow(0xffe14d, 1.8));
+    function I() { return S.P / S.V; } function loss() { return I() * I() * S.R / 1000; }
+    L.step = function (dt) { S.ph = ((S.ph || 0) + dt * 0.35) % 1; if (loss() / S.P < 0.01 && S.moved) L.done('grid'); };
+    L.draw = function () { var lf = Math.min(1, loss() / S.P); hot.emissiveIntensity = Math.min(2.2, lf * 7); win.emissiveIntensity = 2 * Math.max(0, 1 - lf); var n = Math.round(Math.min(12, Math.max(1, I() / 16))); for (var i = 0; i < 48; i++) { var k = i % 12, q = paths[i % 4 === 0 ? 0 : i % 4]; if (k < n) { var p = q.getPoint((k / n + S.ph) % 1); el2.put(i, p.x, p.y, p.z, 1); } else el2.put(i, 0, -99, 0, 0); } el2.done(); steam.forEach(function (s, i) { var u = (L.time * 0.18 + i / 8) % 1; s.position.set((i % 2 ? 1 : -1) + u * 1.2, 3.6 + u * 3, -2.6); s.scale.setScalar(0.8 + u * 2); s.material.opacity = 0.45 * (1 - u); }); };
+    L.slider('Transmission voltage', 2, 40, 1, S.V, 'kV', function (v) { S.V = v; S.moved = true; });
+    L.slider('Cable resistance', 1, 8, 1, S.R, 'Ω', function (v) { S.R = v; });
+    L.help('The same power can be sent with a high voltage and a small current (P = IV). Energy wasted in the cables depends on the current: P = I²R. So the voltage is stepped up for the journey and stepped down again for homes.');
+    L.readout(function () { var l = Math.min(S.P, loss()); return [['Power sent', S.P + ' kW'], ['Current', SK.fmt(I(), 1) + ' A'], ['Lost as heat', SK.fmt(l, 1) + ' kW'], ['Wasted', SK.fmt(l / S.P * 100, 1) + ' %']]; });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var BX = pick([0.08, 0.12, 0.15, 0.2]), WL = 0.05;   // field of the mystery magnet (T), length of wire in it (m)
+  Lab3D.run({
+    id: 'motor', title: '⚙️ Motor lab',
+    tabs: [['motor', 'd.c. motor'], ['force', 'Force on a wire']],
+    active: { motor: 'reverse', force: 'field' },
+    missions: [
+      { id: 'reverse', title: 'Spin it backwards', text: 'Get the motor turning, then make it turn the other way.', points: 10 },
+      { id: 'speed', title: 'Full speed', text: 'Make the motor reach 300 turns per minute while lifting the 100 g load.', points: 10 },
+      { id: 'field', title: 'How strong is the magnet?', text: 'Force on a wire: record force and current. F = BIL with L = 5.0 cm, so gradient = B × L. Find B.', points: 10, answer: { unit: 'T', check: function (v) { return SK.close(v, BX, 0.05) || 'Not quite. The graph is in mN, so divide the gradient by 1000, then by 0.050 m.'; } } }
+    ],
+    setup: function (L, tab) { (tab === 'motor' ? motor : force)(L); },
+    tile: function (L) { L.view([4.6, 5, 9.6], [0, 2, 0.4], 40, 4.6); L.keepDraw = true; return function (p) { L.S.ph = p * 2 * PI; L.S.w = 6; }; }
+  });
+  function motor(L) {
+    var S = L.S = { I: 2, dir: 1, pole: 1, n: 20, B: 1, ph: 0.4, w: 0, load: 100, seen: {} };
+    L.view([5, 6.4, 14.5], [0, 2.1, 0.4], 38, 5.8); L.light(10); L.bench();
+    L.box(7.4, 0.6, 3, 'iron', 0, 0.3, 0, null, 0.06); var pl = L.group(0, 0, 0), mg = [L.box(1.4, 2.9, 3, 'red', -2.9, 2.05, 0, pl, 0.08), L.box(1.4, 2.9, 3, 'blue', 2.9, 2.05, 0, pl, 0.08)], tN = L.label('N', -2.9, 2.2, 1.65, { size: 1, plain: true }), tS = L.label('S', 2.9, 2.2, 1.65, { size: 1, plain: true });
+    var rot = L.group(0, 2.3, 0); for (var k = 0; k < 5; k++) { var d = k * 0.07; [[-1, 1]].forEach(function () { var w = 1.65 - d, z = 1.3 - d; L.rod(V(-w, d * 0.4, -z), V(-w, d * 0.4, z), 0.045, 'copper', rot); L.rod(V(w, d * 0.4, -z), V(w, d * 0.4, z), 0.045, 'copper', rot); L.rod(V(-w, d * 0.4, -z), V(w, d * 0.4, -z), 0.045, 'copper', rot); L.rod(V(-w, d * 0.4, z), V(-0.2, 0, 1.7), 0.045, 'copper', rot); L.rod(V(w, d * 0.4, z), V(0.2, 0, 1.7), 0.045, 'copper', rot); }); }
+    var ax = L.cyl(0.07, 6.4, 'steel', 0, 0, 0.4, rot); ax.rotation.x = PI / 2;
+    [0, 1].forEach(function (i) { var h = L.mesh(new L.T.CylinderGeometry(0.34, 0.34, 0.6, 30, 1, false, 0.12, PI - 0.24), 'brass', 0, 0, 2, rot); h.rotation.x = PI / 2; h.rotation.y = i ? PI : 0; });
+    [[-1, 'red'], [1, 'black']].forEach(function (q) { L.box(0.34, 0.26, 0.34, 'black', q[0] * 0.54, 2.3, 2); L.rod(V(q[0] * 0.7, 2.3, 2), V(q[0] * 1.6, 1.2, 2.6), 0.05, 'brass'); L.lead([q[0] * 1.6, 1.2, 2.6], [q[0] * 0.8, 0.45, 4.4], q[1]); });
+    L.cell(0, 4.4, 1); var spool = L.cyl(0.3, 0.7, 'wood', 0, 0, -2.4, rot); spool.rotation.x = PI / 2; L.box(0.3, 2.4, 0.3, 'iron', 0, 1.2, -1.85);
+    var str = L.rod(V(0.3, 2.3, -2.4), V(0.3, 1, -2.4), 0.015, 'string'), ld = L.mass(0.34, 0.5, 0.3, 0.6, -2.4), hgt = 0.6;
+    var F1 = L.arrow(0xffd23f, 0.08), F2 = L.arrow(0xffd23f, 0.08), I1 = L.arrow(0x34d399, 0.05), I2 = L.arrow(0x34d399, 0.05);
+    L.step = function (dt) {
+      if (L.tile) return; var s = S.dir * S.pole, T = s * S.I * S.n * S.B * 0.0021 * Math.abs(Math.cos(S.ph)), drag = 0.0018 * S.w + 0.0001 * S.w * Math.abs(S.w) + 0.006 * Math.tanh(S.w * 3), g = 0;
+      if (S.load && hgt < 1.9) g = S.load / 1000 * 9.8 * 0.012 * Math.sign(S.w || s); var J = 0.0022; S.w += (T - drag - g * (Math.abs(S.w) > 0.2 || Math.abs(T) > Math.abs(g) ? 1 : 0)) / J * dt; if (S.I === 0 && Math.abs(S.w) < 0.1) S.w = 0; S.ph += S.w * dt; hgt += Math.abs(S.w) * 0.012 * dt; if (hgt >= 1.9) hgt = 0.6;
+      S.avg = (S.avg || 0) + (S.w - (S.avg || 0)) * dt * 2; if (S.avg > 3) S.seen.a = 1; if (S.avg < -3) S.seen.b = 1; if (S.seen.a && S.seen.b) L.done('reverse'); if (Math.abs(S.avg) * 60 / 2 / PI >= 300 && S.load === 100) L.done('speed');
+    };
+    L.draw = function () {
+      rot.rotation.z = S.ph; var c = Math.cos(S.ph), s = Math.sin(S.ph), sg = Math.sign(c) * S.dir, f = sg * S.pole * Math.min(1.7, 0.25 + S.I * S.n * S.B * 0.022) * (S.I ? 1 : 0), a = V(c * 1.65, 2.3 + s * 1.65, 0), b = V(-c * 1.65, 2.3 - s * 1.65, 0);
+      F1.set(a, V(0, f, 0)); F2.set(b, V(0, -f, 0)); I1.set(a.clone().add(V(0.14, 0.14, -sg * 0.6)), V(0, 0, S.I ? sg * 1.2 : 0)); I2.set(b.clone().add(V(-0.14, 0.14, sg * 0.6)), V(0, 0, S.I ? -sg * 1.2 : 0));
+      ld.visible = str.visible = S.load > 0; ld.position.y = hgt; L.span(str, V(0.3, 2.3, -2.4), V(0.3, hgt + 0.5, -2.4));
+    };
+    L.slider('Current', 0, 5, 0.5, S.I, 'A', function (v) { S.I = v; }); L.slider('Turns on coil', 10, 50, 10, S.n, '', function (v) { S.n = v; });
+    L.pick('Magnets', [[1, 'Ordinary'], [2, 'Strong']], 1, function (v) { S.B = +v; }); L.pick('Load', [[0, 'None'], [50, '50 g'], [100, '100 g'], [200, '200 g']], S.load, function (v) { S.load = +v; hgt = 0.6; });
+    L.row(SK.button('🔄 Swap the battery leads', function () { S.dir *= -1; }), SK.button('🔄 Swap the poles', function () { S.pole *= -1; mg[0].material = L.mat(S.pole > 0 ? 'red' : 'blue'); mg[1].material = L.mat(S.pole > 0 ? 'blue' : 'red'); tN.set(S.pole > 0 ? 'N' : 'S'); tS.set(S.pole > 0 ? 'S' : 'N'); }), SK.button('Slow motion', function (e) { L.speed = L.speed === 1 ? 0.12 : 1; e.target.classList.toggle('on', L.speed < 1); }));
+    L.help('Green: current. Yellow: force on each side of the coil (Fleming’s left-hand rule). The two forces make a turning effect. Every half turn the split-ring commutator swaps the connections, so the coil keeps turning the same way.');
+    L.readout(function () { return [['Speed', SK.fmt(Math.abs(S.avg || 0) * 60 / 2 / PI, 0) + ' turns/min'], ['Direction', Math.abs(S.avg || 0) < 0.3 ? 'stopped' : S.avg > 0 ? '↺ anticlockwise' : '↻ clockwise']]; });
+  }
+  function force(L) {
+    var S = L.S = { I: 0, dir: 1 }; L.view([3, 5.2, 14], [0, 1.9, 0], 36, 6.2); L.light(10); L.bench();
+    // Top-pan balance with a U magnet on it
+    L.box(3.6, 0.8, 3.4, 'cream', 0, 0.4, 0, null, 0.12); var pan = L.group(0, 0, 0); L.cyl(1.4, 0.1, 'steel', 0, 0.92, 0, pan); L.box(1.6, 0.25, 2, 'iron', 0, 1.1, 0, pan); L.box(1.6, 1.1, 0.35, 'red', 0, 1.7, 0.82, pan); L.box(1.6, 1.1, 0.35, 'blue', 0, 1.7, -0.82, pan);
+    var scr = L.screen(1.9, 0.5, 304, 80, 0, 0.42, 1.71); L.stand(-3.6, 0, 3.4, 1.9, 1.5); L.stand(3.6, 0, 3.4, 1.9, -1.5); L.rod(V(-2.4, 1.9, 0), V(2.4, 1.9, 0), 0.06, 'copper');
+    var sup = L.supply(-5.4, 2.4, { value: '0.0 A', turn: 0.3 }); L.lead([-5.6, 0.5, 3.6], [-2.3, 1.9, 0.05], 'red'); L.lead([-4.6, 0.5, 3.4], [2.3, 1.9, 0.05], 'black');
+    var IA = L.arrow(0x34d399, 0.07), FA = L.arrow(0xffd23f, 0.09), FB = L.arrow(0xfb7185, 0.08), BA = L.arrow(0x8fd3ff, 0.05), old = '';
+    function F() { return BX * S.I * WL * 1000; }   // mN; field from N (front) to S (back) = −z, current +x: F = I x̂ × (−ẑ) = +ŷ
+    L.draw = function () {
+      var f = F() * S.dir, t = SK.fmt(f / 9.81, 2) + ' g'; if (t !== old) { old = t; scr.paint(function (c, w, h) { c.fillStyle = '#b8c9a3'; c.fillRect(0, 0, w, h); c.fillStyle = '#16210f'; c.font = '700 50px "Courier New", monospace'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(t, w - 12, h / 2 + 3); }); }
+      IA.set(V(-S.dir * 0.8, 2.25, 0), V(S.I ? S.dir * 1.6 : 0, 0, 0)); FA.set(V(0, 2, 0), V(0, f * 0.05, 0)); FB.set(V(1.3, 1.6, 0), V(0, -f * 0.05, 0)); BA.set(V(-0.5, 1.6, 0.6), V(0, 0, -1.2)); pan.position.y = -f * 0.0006;
+    };
+    L.slider('Current', 0, 5, 0.25, 0, 'A', function (v) { S.I = v; sup.set(SK.fmt(v, 2) + ' A'); }); L.row(SK.button('🔄 Reverse the current', function () { S.dir *= -1; }));
+    L.help('Green: current. Light blue: field (N to S). Yellow: force on the wire. Pink: equal and opposite force on the magnet, which changes the balance reading (Newton’s third law). The balance was set to zero with the magnet on it. Force = reading in kg × 9.81.');
+    L.readout(function () { return [['Current', SK.fmt(S.I, 2) + ' A'], ['Balance', old], ['Force on wire', SK.fmt(F(), 1) + ' mN ' + (S.I ? S.dir > 0 ? 'up' : 'down' : '')]]; });
+    L.recorder({ cols: ['I / A', 'F / mN'], dp: [2, 1], fit: 'origin', row: function () { return [S.I, F()]; }, graph: { xLabel: 'current / A', yLabel: 'force / mN', xMax: 5, yMax: 40 }, gradUnit: 'mN/A' });
+  }
+})();
+</script>
+</body>
+</html>

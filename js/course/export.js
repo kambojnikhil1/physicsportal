@@ -53,7 +53,13 @@ const katexCss = () => once('katex-css', async () => {
 // A built-in simulator with its kit inside.
 const simHtml = (id) => once(`sim:${id}`, async () => {
   const [page, css, js] = await Promise.all([text(`sims/${id}.html`), text('sims/kit.css'), text('sims/kit.js')]);
-  return page
+  // 3D simulators also load three.js and kit3d.js: put those inside too.
+  let out = page;
+  for (const m of page.matchAll(/<script src="((?:\.\.\/vendor\/three-[\d.]+|kit3d)\.js)"><\/script>/g)) {
+    const code = await text(m[1].startsWith('../') ? m[1].slice(3) : `sims/${m[1]}`);
+    out = out.replace(m[0], () => `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`);
+  }
+  return out
     .replace(/<link[^>]+href="kit\.css"[^>]*>/i, () => `<style>${css}</style>`)
     .replace(/<script src="kit\.js"><\/script>/i, () => `<script>${js.replace(/<\/script/gi, '<\\/script')}</script>`);
 });

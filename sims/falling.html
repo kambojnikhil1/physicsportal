@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal velocity lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var G = 9.81, OIL = { rho: 1260, eta: 0.95 }, BALL = 7800, RX = pick([1.7, 2.2, 2.6]);   // mystery ball radius (mm)
+  function vt(r) { return 2 * r * r * 1e-6 * (BALL - OIL.rho) * G / (9 * OIL.eta); }        // m/s, Stokes
+  Lab3D.run({
+    id: 'falling', title: '🪂 Terminal velocity lab',
+    tabs: [['sky', 'Skydiver'], ['oil', 'Ball in oil']],
+    active: { sky: 'terminal', oil: 'oil' },
+    missions: [
+      { id: 'terminal', title: 'Terminal velocity', text: 'Fall without the parachute until weight and air resistance balance. Open the parachute only after that.', points: 10 },
+      { id: 'land', title: 'Safe landing', text: 'Land at 7 m/s or slower.', points: 10 },
+      { id: 'oil', title: 'Speed in oil', text: 'Ball in oil: drop the mystery ball. The bands are 20 cm apart. Use the times to find its terminal velocity.', points: 10, answer: { unit: 'm/s', check: function (v) { return SK.close(v, vt(RX), 0.05) || 'Not quite. Use distance ÷ time between the lower bands, in metres and seconds.'; } } }
+    ],
+    setup: function (L, tab) { (tab === 'sky' ? sky : oil)(L); },
+    tile: function (L) { L.view([3, 2, 9], [0, 0.9, 0], 42); L.S.v = 50; L.S.jump = true; L.S.h = 2000; L.keepDraw = true; return function (p) { L.S.h = 2000 - p * 60; L.time = p * 2 * PI; L.S.v = 50; }; }
+  });
+  function sky(L) {
+    var S = L.S = { m: 80, h: 3000, v: 0, a: G, t: 0, open: 0, chute: false, jump: false, landed: false, peak: 0 };
+    L.view([3.5, 3.2, 14], [0, 1.6, 0], 40, 4); L.light(8, -5, 14, 8);
+    L.stage.style.background = 'linear-gradient(180deg,#3d8fd6 0%,#8cc7f0 60%,#d5ecfb 100%)';
+    var man = L.group(0, 0, 0), suit = L.mat('red'), dark = L.mat('plastic'), skin = L.mat(0xd9a27a);
+    function limb(a, b, r, m) { var o = L.mesh(new L.T.CapsuleGeometry(r, a.distanceTo(b), 6, 14), m, 0, 0, 0, man); o.position.copy(a).add(b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); return o; }
+    limb(V(-0.55, 0, 0), V(0.42, 0, 0), 0.34, suit);
+    var hd = L.ball(0.3, skin, 1.12, 0.18, 0, man); L.lathe([[0.36, 0], [0.37, 0.12], [0.3, 0.3], [0.001, 0.4]], 'yellow', 1.14, 0.2, 0, man); L.box(0.12, 0.13, 0.42, 'black', 1.38, 0.16, 0, man);
+    [1, -1].forEach(function (s) { limb(V(0.5, 0, s * 0.3), V(0.75, 0.1, s * 1), 0.13, suit); limb(V(0.75, 0.1, s * 1), V(1.25, 0.3, s * 1.05), 0.11, suit); L.ball(0.12, skin, 1.4, 0.36, s * 1.06, man); limb(V(-0.6, 0, s * 0.18), V(-1.25, 0, s * 0.5), 0.17, suit); limb(V(-1.25, 0, s * 0.5), V(-1.75, 0.5, s * 0.6), 0.14, dark); L.box(0.2, 0.34, 0.22, 'black', -1.82, 0.7, s * 0.62, man); });
+    L.box(0.9, 0.4, 0.6, 'dark', -0.1, 0.4, 0, man, 0.12);
+    // Parachute: striped dome with lines
+    var ch = L.group(0, 5.4, 0), cols = ['red', 'white', 'blue', 'white'];
+    for (var i = 0; i < 12; i++) { var g = new L.T.SphereGeometry(2.6, 5, 14, i * PI / 6, PI / 6, 0, PI * 0.42), mm = L.mat(cols[i % 4]).clone(); mm.side = L.T.DoubleSide; L.mesh(g, mm, 0, -1.5, 0, ch); var a = i * PI / 6; L.rod(V(Math.cos(a) * 2.52, -0.85, Math.sin(a) * 2.52), V(Math.cos(a) * 0.2, -4.9, Math.sin(a) * 0.3), 0.012, 'string', ch); }
+    var W = L.arrow(0xfb7185, 0.07), D = L.arrow(0x38bdf8, 0.07), lw = L.label('Weight', 0, 0, 0, { size: 0.34 }), ld = L.label('Air resistance', 0, 0, 0, { size: 0.34 });
+    // Clouds rush past
+    var clouds = [], cm = new L.T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.85 });
+    for (i = 0; i < 11; i++) { var c = L.group(((i * 37) % 23) - 11, 0, -5 - (i * 13) % 14); for (var j = 0; j < 5; j++) { var b = L.ball(0.7 + (j * 7 % 5) * 0.16, cm, j * 0.8 - 1.6, (j % 2) * 0.35, 0, c); b.castShadow = false; b.scale.y = 0.6; } c.y0 = i * 60 / 11; clouds.push(c); }
+    var ground = L.cyl(60, 0.5, 0x5f9a4a, 0, -99, -10), gr;
+    function k() { var ca = S.open ? 0.28 + (32 - 0.28) * S.open : 0.28; return S.open ? 0.5 * 1.2 * (0.42 + S.open * 32 * 1.3) : 0.27; }
+    function reset() { S.h = 3000; S.v = 0; S.t = 0; S.open = 0; S.chute = false; S.jump = false; S.landed = false; S.term = false; gr.clear(); gr.resetScale(); }
+    L.step = function (dt) {
+      if (!S.jump || S.landed) return;
+      if (S.chute && S.open < 1) S.open = Math.min(1, S.open + dt / 2.5);
+      var drag = k() * S.v * S.v; S.a = G - drag / S.m; S.v = Math.max(0, S.v + S.a * dt); S.h -= S.v * dt; S.t += dt; S.drag = drag;
+      if (!S.chute && Math.abs(S.a) < 0.15) S.term = true;
+      if (S.h <= 0) { S.h = 0; S.landed = true; L.speed = 1; sp.classList.remove('on'); if (S.v <= 7) { SK.toast('Safe landing at ' + SK.fmt(S.v, 1) + ' m/s'); L.done('land'); } else { SK.toast('Too fast! You hit the ground at ' + SK.fmt(S.v, 0) + ' m/s. Try again.', 4000); SK.sound.buzz(); } }
+    };
+    var last = -1;
+    L.draw = function () {
+      man.position.y = Math.sin(L.time * 2) * 0.06; man.rotation.set(Math.sin(L.time * 3) * 0.05, 0.35, S.open * 1.35 + Math.sin(L.time * 2) * 0.03);
+      ch.visible = S.open > 0.02; ch.scale.set(0.15 + 0.85 * S.open, 0.4 + 0.6 * S.open, 0.15 + 0.85 * S.open); ch.position.y = 1.2 + 4.2 * (0.4 + 0.6 * S.open);
+      var f = 1.9 / (S.m * G), dr = k() * S.v * S.v, o = V(0, 0, 0.9); W.set(o, V(0, -S.m * G * f, 0)); D.set(o, V(0, Math.min(5, dr * f), 0)); lw.position.set(1.1, -1.5, 0.9); ld.visible = dr > 60; ld.position.set(-1.5, Math.min(4.6, dr * f) + 0.1, 0.9);
+      clouds.forEach(function (c) { var y = (c.y0 + (3000 - S.h)) % 60; c.position.y = y - 26; });
+      ground.visible = S.h < 80; ground.position.y = -1.6 - S.h;
+      if (S.jump && !S.landed && S.t - last > 0.1) { gr.add(S.t, S.v); gr.draw(); last = S.t; } if (!S.jump) last = -1;
+    };
+    L.slider('Mass of skydiver', 50, 120, 5, S.m, 'kg', function (v) { S.m = v; });
+    var sp = SK.button('×4 speed', function () { L.speed = L.speed === 1 ? 4 : 1; sp.classList.toggle('on', L.speed > 1); });
+    L.row(SK.button('Jump', function () { reset(); S.jump = true; SK.sound.tone(500, 0.4, 'sine', 0.15, 200); }, 'go'), SK.button('🪂 Open parachute', function () { if (!S.jump || S.chute) return; S.chute = true; SK.sound.tone(200, 0.3, 'triangle', 0.25, 90); if (S.term) L.done('terminal'); else SK.toast('You were still accelerating. Wait longer next time.'); }), sp);
+    L.help('At first only weight acts, so a = 9.81 m/s². As speed rises, air resistance grows, so the resultant force and acceleration fall. When the two forces are equal the speed is constant: terminal velocity.');
+    L.readout(function () { return [['Height', SK.fmt(S.h, 0) + ' m'], ['Speed', SK.fmt(S.v, 1) + ' m/s'], ['Acceleration', S.jump && !S.landed ? SK.fmt(S.a, 1) + ' m/s²' : '—'], ['Weight', SK.fmt(S.m * G, 0) + ' N'], ['Air resistance', SK.fmt(S.landed ? 0 : k() * S.v * S.v, 0) + ' N']]; });
+    gr = L.graph({ xLabel: 'time / s', yLabel: 'speed / m/s', xMax: 60, yMax: 70, autoX: true, title: 'Speed against time' });
+  }
+  function oil(L) {
+    var S = L.S = { r: 'x', y: 0, v: 0, drop: false, t: 0, times: [] };
+    L.view([5, 6.5, 17], [0.6, 5.2, 0], 38, 4.5); L.light(12); L.bench();
+    L.cyl(1.4, 0.3, 'plastic', 0, 0.15, 0); L.cyl(1, 10.6, 'glass', 0, 5.6, 0, null, 1, true); L.cyl(0.95, 10, new L.T.MeshPhysicalMaterial({ color: 0xe0a52a, transparent: true, opacity: 0.38, roughness: 0.05, clearcoat: 1, depthWrite: false }), 0, 5.3, 0);
+    for (var i = 0; i < 5; i++) { L.ring(1.03, 0.045, 'red', 0, 9.3 - i * 2, 0).rotation.x = PI / 2; L.label(String(i + 1), 1.5, 9.3 - i * 2, 0, { size: 0.45 }); }
+    var ball = L.ball(0.1, 'steel', 0, 10.8, 0), lab = L.label('0.00 s', 3.4, 6.2, 0, { size: 0.7 });
+    function rr() { return S.r === 'x' ? RX : +S.r; }
+    function drop() { S.y = 0; S.v = 0; S.t = 0; S.drop = true; S.times = []; }
+    L.step = function (dt) {
+      if (!S.drop) return; var r = rr() * 1e-3, m = 4 / 3 * PI * r * r * r, V0 = vt(rr()); S.v += (G * (1 - OIL.rho / BALL) * (1 - S.v / V0)) * dt * (1 / Math.max(1, G * (1 - OIL.rho / BALL) / V0 * dt * 2)); S.y += S.v * dt; S.t += dt;
+      var n = S.times.length; if (n < 5 && S.y * 10 >= 1 + n * 2) { S.times.push(S.t); SK.sound.beep(n === 4); } if (S.y >= 0.985) S.drop = false;
+    };
+    L.draw = function () { ball.scale.setScalar(rr() / 1.4); ball.position.y = 10.3 - S.y * 10; lab.set(SK.fmt(S.t, 2) + ' s'); };
+    L.pick('Steel ball', [['x', 'Mystery ball'], [1.5, 'radius 1.5 mm'], [2, 'radius 2.0 mm'], [2.5, 'radius 2.5 mm'], [3, 'radius 3.0 mm']], 'x', function (v) { S.r = v; S.drop = false; S.y = 0; S.times = []; S.t = 0; });
+    L.row(SK.button('Drop the ball', drop, 'go'));
+    L.help('The oil’s drag balances weight minus upthrust very quickly, so the ball falls at a steady speed between the bands. For A Level: drag = 6πηrv, so terminal velocity is proportional to r².');
+    L.readout(function () { return S.times.length ? S.times.map(function (t, i) { return ['Band ' + (i + 1), SK.fmt(t, 2) + ' s']; }) : [['Drop a ball', 'to time it past the bands']]; });
+  }
+})();
+</script>
+</body>
+</html>

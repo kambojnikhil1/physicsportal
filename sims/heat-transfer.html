@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heat transfer lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  Lab3D.run({
+    id: 'heat-transfer', title: '♨️ Heat transfer lab',
+    tabs: [['cond', 'Conduction'], ['conv', 'Convection'], ['rad', 'Radiation']],
+    active: { cond: 'cond', conv: 'conv', rad: 'rad' },
+    missions: [
+      { id: 'cond', title: 'Which pin falls first?', text: 'Conduction: pick the metal you think conducts best, then light the burner and see if you are right.', points: 10 },
+      { id: 'conv', title: 'Clockwise current', text: 'Convection: move the burner so that the water circulates clockwise.', points: 10 },
+      { id: 'rad', title: 'Black or shiny?', text: 'Radiation: both cans start at 90 °C. Let them cool until the black one is at least 10 °C colder than the shiny one.', points: 10 }
+    ],
+    setup: function (L, tab) { L.bench(); L.light(10); ({ cond: cond, conv: conv, rad: rad })[tab](L); },
+    tileTab: 'conv',
+    tile: function (L) { L.view([2.6, 4.4, 9], [0, 2.7, 0], 40, 3.6); L.S.on = true; L.keepDraw = true; L.S.tile = true; L.S.warm = 1; return function (p) { L.S.u = p; L.time = p * 2 * PI / 3; }; }
+  });
+  function burner(L, x, z) {
+    var g = L.group(x, 0, z); L.cyl(0.75, 0.16, 'iron', 0, 0.08, 0, g, 0.68); L.cyl(0.15, 1.3, 'brass', 0, 0.8, 0, g); L.cyl(0.22, 0.26, 'brass', 0, 0.42, 0, g); L.wire([[0.2, 0.3, 0], [1, 0.12, 0.4], [1.8, 0.1, 1.6], [2.2, 0.1, 3.2]], 'rubber', 0.08, g);
+    function fl(r, h, c, o) { return L.mesh(new L.T.LatheGeometry([[0.001, 0], [r * 0.8, 0.02], [r, h * 0.25], [r * 0.7, h * 0.6], [0.001, h]].map(function (p) { return new L.T.Vector2(p[0], p[1]); }), 24), new L.T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: L.T.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 1.45, 0, g); }
+    var a = fl(0.26, 1.15, 0x2f6bff, 0.55), b = fl(0.13, 0.6, 0x9fe0ff, 0.8), h = L.halo(0x4d8dff, 2.2, 0, 1.9, 0, g);
+    g.flame = function (on, t) { a.visible = b.visible = h.visible = on; if (on) { a.scale.set(1 + Math.sin(t * 27) * 0.05, 1 + Math.sin(t * 21) * 0.06, 1); h.material.opacity = 0.4 + Math.sin(t * 24) * 0.05; } }; return g;
+  }
+  function cond(L) {
+    var S = L.S = { on: false, t: 0, guess: '', first: null }; L.view([4.5, 7.6, 12.5], [0, 2.4, 0], 38, 6);
+    var M = [['Copper', 1.11e-4, 0xd27a48], ['Aluminium', 0.92e-4, 0xe2e5ea], ['Brass', 0.36e-4, 0xd9a441], ['Iron', 0.21e-4, 0x6d737c]], b = burner(L, 0, 0); b.scale.setScalar(0.95);
+    [0, 1, 2].forEach(function (i) { var a = i * 2 * PI / 3 + 0.5; L.rod(V(Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8), V(Math.cos(a) * 0.75, 2.75, Math.sin(a) * 0.75), 0.07, 'iron'); }); L.ring(0.8, 0.08, 'iron', 0, 2.75, 0).rotation.x = PI / 2;
+    var N = 24, rods = M.map(function (m, k) {
+      var a = PI / 4 + k * PI / 2, g = L.group(0, 2.92, 0); g.rotation.y = -a; var segs = []; for (var i = 0; i < N; i++) { var s = L.cyl(0.13, 0.171, new L.T.MeshStandardMaterial({ color: m[2], metalness: 0.95, roughness: 0.32, emissive: 0xff2a00, emissiveIntensity: 0 }), 0.3 + i * 0.17, 0, 0, g); s.rotation.z = PI / 2; segs.push(s); }
+      var pins = [1.6, 2.8, 4.1].map(function (d) { var p = L.group(d, -0.16, 0, g); L.ball(0.1, 0xf4efe0, 0, 0, 0, p); L.rod(V(0, 0, 0), V(0, -0.75, 0), 0.025, 'steel', p); L.ball(0.06, 'red', 0, -0.75, 0, p); return { g: p, d: d, f: 0, v: 0, y: -0.16 }; }); L.label(m[0], 4.75, 0.42, 0, { parent: g, size: 0.42 });
+      return { m: m, T: new Float32Array(N).fill(20), s: segs, p: pins };
+    });
+    function reset() { S.on = false; S.t = 0; S.first = null; rods.forEach(function (r) { r.T.fill(20); r.p.forEach(function (p) { p.f = 0; p.v = 0; p.y = -0.16; p.g.rotation.z = 0; }); }); }
+    L.step = function (dt) {
+      if (!S.on) return; var st = dt * 25; S.t += st; var dx = 0.2 / N;
+      rods.forEach(function (r) { var T = r.T, a = r.m[1] / dx / dx, n = 4, h = st / n; while (n--) { T[0] += (400 - T[0]) * Math.min(1, h * 0.12); for (var i = 1; i < N; i++) { var R = i < N - 1 ? T[i + 1] : T[i]; T[i] += h * Math.min(1.9, a) * (T[i - 1] - 2 * T[i] + R) - h * 0.0012 * (T[i] - 20); } }
+        r.p.forEach(function (p) { var i = Math.min(N - 1, Math.round((p.d - 0.3) / 0.17)); if (!p.f && T[i] > 60) { p.f = 1; SK.sound.tone(1500, 0.05, 'triangle', 0.15); if (!S.first && p.d > 4) { S.first = r.m[0]; SK.toast(r.m[0] + ' is the best conductor here.'); if (S.guess === S.first) L.done('cond'); } } if (p.f && p.y > -2.8) { p.v += 30 * dt; p.y = Math.max(-2.8, p.y - p.v * dt); p.g.rotation.z = Math.min(1.5, p.g.rotation.z + dt * 4); } }); });
+    };
+    L.draw = function () { b.flame(S.on, L.time); rods.forEach(function (r) { r.s.forEach(function (s, i) { s.material.emissiveIntensity = Math.max(0, (r.T[i] - 60) / 340) * 1.1; }); r.p.forEach(function (p) { p.g.position.y = p.y; }); }); };
+    L.pick('I think the best conductor is', [['', 'choose…']].concat(M.map(function (m) { return [m[0], m[0]]; })), '', function (v) { S.guess = v; }); L.row(SK.button('🔥 Light the burner', function () { if (!S.guess) { SK.toast('Make your prediction first.'); return; } reset(); S.on = true; }, 'go'), SK.button('Reset', reset));
+    L.help('Each pin is stuck on with wax that melts at 60 °C. In metals, energy is carried quickly by delocalised (free) electrons as well as by vibrating atoms. Time runs 25 times faster than real life.');
+    L.readout(function () { return [['Time', SK.fmt(S.t / 60, 1) + ' min']].concat(rods.map(function (r) { return [r.m[0], r.p.filter(function (p) { return p.f; }).length + '/3 pins']; })); });
+  }
+  function hash(n) { return Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1; }
+  function conv(L) {
+    var S = L.S = { x: -1.5, on: false, warm: 0, u: 0 }; L.view([2.4, 5, 12.5], [0, 3, 0], 36, 4.6); var b = burner(L, S.x, 0); b.scale.setScalar(0.85);
+    [[-2.3, -1], [2.3, -1], [-2.3, 1], [2.3, 1]].forEach(function (q) { L.rod(V(q[0], 0, q[1]), V(q[0], 2.55, q[1]), 0.07, 'iron'); }); L.box(5, 0.07, 2.4, 'iron', 0, 2.58, 0);
+    var tank = L.box(4.4, 3.4, 1.5, 'glass', 0, 4.33, 0, null, 0.06), wat = L.box(4.25, 2.9, 1.36, 'water', 0, 4.1, 0, null, 0.04), n = 150, pt = L.swarm(n, 0.055, Lab3D.glow(0x9b2fd0, 0.7)), seed = []; for (var i = 0; i < n; i++) seed.push([0.18 + 0.8 * hash(i), hash(i + 500), (hash(i + 900) - 0.5) * 1.1]);
+    var ar = [0, 1, 2, 3].map(function () { return L.arrow(0xffd23f, 0.05); });
+    // Closed loops: up above the flame, across, down on the far side
+    function pt_(k, u) { var a = u * 2 * PI; return V(-Math.cos(a) * 1.95 * k, 4.1 + Math.sin(a) * 1.3 * k, 0); }   // clockwise seen from the front
+    function dir() { return S.x < -0.6 ? 1 : S.x > 0.6 ? -1 : 0; }
+    L.step = function (dt) { if (S.tile) return; S.warm = Math.max(0, Math.min(1, S.warm + (S.on ? dt / 5 : -dt / 6))); if (dir() === 0) S.w2 = S.warm; S.u += dt * 0.12 * S.warm; if (S.warm > 0.95 && dir() === 1) L.done('conv'); };
+    L.draw = function () {
+      b.position.x = S.x; b.flame(S.on, L.time); var d = dir(); for (var i = 0; i < n; i++) { var s = seed[i], p; if (d) { p = pt_(s[0], ((s[1] + S.u * d) % 1 + 1) % 1); } else { var h = i % 2 ? 1 : -1, q = pt_(s[0], ((s[1] - S.u * h) % 1 + 1) % 1); p = V(q.x / 2 + h * 1.0, q.y, 0); } pt.put(i, p.x, p.y, s[2], S.warm > 0.03 ? 1 : 0.0001); } pt.done();
+      ar.forEach(function (a, i) { var u = i / 4, e = pt_(0.86, u), t = (d || 1); a.visible = S.warm > 0.4 && d !== 0; if (a.visible) { var g = pt_(0.86, u + 0.02 * t).sub(e).normalize(); a.set(e.clone().add(V(0, 0, 0.8)), g.multiplyScalar(0.9)); } });
+    };
+    L.grab(b, { plane: V(0, 0, 1), move: function (p) { S.x = Math.max(-1.7, Math.min(1.7, p.x)); sl.set(S.x * 10); S.warm = Math.min(S.warm, 0.3); } }); S.x = L.tile ? -1.5 : 1.5;
+    var sl = L.slider('Burner position', -17, 17, 1, 15, 'cm', function (v) { S.x = v / 10; S.warm = Math.min(S.warm, 0.3); }); var bt = SK.button('🔥 Light the burner', function () { S.on = !S.on; bt.textContent = S.on ? 'Turn off the burner' : '🔥 Light the burner'; }, 'go'); L.row(bt);
+    L.help('Purple crystals colour the water. Water above the flame is heated, expands and becomes less dense, so it rises. Cooler, denser water sinks and takes its place. This loop is a convection current. You can drag the burner.');
+    L.readout(function () { return [['Flow', S.warm < 0.2 ? 'none yet' : dir() > 0 ? '↻ clockwise' : dir() < 0 ? '↺ anticlockwise' : 'two loops']]; });
+  }
+  function rad(L) {
+    var S = L.S = { on: false, t: 0, A: 90, B: 90, last: -99 }, gr; L.view([2.4, 5, 13], [0, 2, 0], 36, 5.4);
+    function can(x, m, name) { var g = L.group(x, 0, 0); L.box(2.4, 0.2, 2.4, 'cream', 0, 0.1, 0, g); L.cyl(1, 2.6, m, 0, 1.5, 0, g); L.cyl(1.03, 0.16, m, 0, 2.86, 0, g); L.cyl(0.05, 3, 'glass', 0, 3.4, 0, g); L.cyl(0.035, 1, 'red', 0, 0, 0, g).name = 'hg'; L.label(name, 0, 0.55, 1.6, { parent: g, size: 0.4 }); g.tl = L.label('', 0, 5.4, 0, { parent: g, size: 0.62 }); g.hg = g.children.filter(function (c) { return c.name === 'hg'; })[0]; g.w = []; for (var i = 0; i < 10; i++) { var h = L.ring(1, 0.02, new L.T.MeshBasicMaterial({ color: 0xff6a3c, transparent: true, opacity: 0.4, depthWrite: false }), 0, 1.5, 0, g); h.rotation.x = PI / 2; g.w.push(h); } return g; }
+    var a = can(-2.4, new L.T.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.95 }), 'Dull black'), b = can(2.4, new L.T.MeshStandardMaterial({ color: 0xf1f3f6, metalness: 1, roughness: 0.08 }), 'Shiny silver'), kA = 1 / 900, kB = 1 / 1900;
+    L.step = function (dt) { if (!S.on) return; var s = dt * 60; S.t += s; S.A -= (S.A - 20) * kA * s; S.B -= (S.B - 20) * kB * s; if (S.B - S.A >= 10) L.done('rad'); if (S.t > 3600) S.on = false; };
+    L.draw = function () { [[a, S.A, 1], [b, S.B, 0.25]].forEach(function (q) { q[0].tl.set(SK.fmt(q[1], 1) + ' °C'); var h = 0.4 + q[1] / 100 * 2.2; q[0].hg.scale.y = h; q[0].hg.position.y = 2.2 + h / 2; q[0].w.forEach(function (w, i) { var u = (L.time * 0.35 + (i % 5) / 5) % 1; w.position.y = i < 5 ? 1 : 2; w.scale.setScalar(1.05 + u * 1.3); w.material.opacity = 0.75 * q[2] * (1 - u) * (q[1] - 20) / 70; }); }); if (S.on && S.t - S.last > 20) { S.last = S.t; gr.add(S.t / 60, S.A); gr.addSeries(0, S.t / 60, S.B); gr.draw(); } };
+    L.row(SK.button('Fill with hot water', function () { S.A = S.B = 90; S.t = 0; S.last = -99; S.on = true; gr.clear(); }, 'go'));
+    L.help('Dull black surfaces are the best emitters (and absorbers) of infrared radiation. Shiny silver surfaces are the worst emitters and the best reflectors. Both cans also lose some heat by conduction and convection. 1 second here is 1 minute.');
+    L.readout(function () { return [['Time', SK.fmt(S.t / 60, 1) + ' min'], ['Black', SK.fmt(S.A, 1) + ' °C'], ['Silver', SK.fmt(S.B, 1) + ' °C'], ['Difference', SK.fmt(S.B - S.A, 1) + ' °C']]; });
+    gr = L.graph({ xLabel: 'time / min', yLabel: 'temperature / °C', xMax: 60, yMax: 100, autoY: false, color: '--c2', liveLabel: 'black', series: [{ label: 'silver', color: '--c1' }] });
+  }
+})();
+</script>
+</body>
+</html>

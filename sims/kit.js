@@ -368,6 +368,8 @@
   SK.close = function (answer, truth, tol) { return isFinite(answer) && Math.abs(answer - truth) <= Math.abs(truth) * (tol || 0.05) + 1e-9; };
   SK.parse = function (s) { return parseFloat(String(s).replace(',', '.').replace(/[^\d.eE+-]/g, '')); };
 
+  function dps(st) { return Math.max(0, -Math.floor(Math.log10(st) + 1e-9)); }   // decimals needed for a tick step
+
   // ---------- Graph: axes, live data, target line, gradient and area tools ----------
   // o: {xLabel, yLabel, xMax, yMin, yMax, color, title}
   function Graph(o) {
@@ -455,9 +457,9 @@
     // Grid and ticks
     var xs = SK.niceStep(this.xMax, f.w < 340 ? 4 : 8), ys = SK.niceStep(this.yMax - this.yMin, 5);
     ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = dim; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    for (var x = 0; x <= this.xMax + 1e-9; x += xs) { var px = this.toPx(x, 0)[0]; ctx.beginPath(); ctx.moveTo(px, b.t); ctx.lineTo(px, b.b); ctx.stroke(); ctx.fillText(SK.fmt(x, xs < 1 ? 1 : 0), px, b.b + 4); }
+    for (var x = 0; x <= this.xMax + 1e-9; x += xs) { var px = this.toPx(x, 0)[0]; ctx.beginPath(); ctx.moveTo(px, b.t); ctx.lineTo(px, b.b); ctx.stroke(); ctx.fillText(SK.fmt(x, dps(xs)), px, b.b + 4); }
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    for (var y = Math.ceil(this.yMin / ys) * ys; y <= this.yMax + 1e-9; y += ys) { var py = this.toPx(0, y)[1]; ctx.beginPath(); ctx.moveTo(b.l, py); ctx.lineTo(b.r, py); ctx.stroke(); ctx.fillText(SK.fmt(y, ys < 1 ? 1 : 0), b.l - 6, py); }
+    for (var y = Math.ceil(this.yMin / ys) * ys; y <= this.yMax + 1e-9; y += ys) { var py = this.toPx(0, y)[1]; ctx.beginPath(); ctx.moveTo(b.l, py); ctx.lineTo(b.r, py); ctx.stroke(); ctx.fillText(SK.fmt(y, dps(ys)), b.l - 6, py); }
     // Axes
     ctx.strokeStyle = dim; ctx.lineWidth = 1.5; ctx.beginPath();
     var zero = this.toPx(0, Math.max(this.yMin, Math.min(this.yMax, 0)))[1];

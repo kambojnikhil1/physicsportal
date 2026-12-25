@@ -3,12 +3,12 @@
     {
       "id": "9702-a2",
       "file": "9702-a2.json",
-      "version": 2,
+      "version": 3,
       "title": "A Level Physics (9702)",
       "icon": "🌌",
       "chapters": 14,
       "pages": 45,
-      "updated": "2026-12-17"
+      "updated": "2026-12-25"
     },
     {
       "id": "9702-as",
@@ -18,7 +18,7 @@
       "icon": "⚛",
       "chapters": 11,
       "pages": 47,
-      "updated": "2026-12-17"
+      "updated": "2026-12-25"
     },
     {
       "id": "igcse-sec3-revision",
@@ -34,7 +34,7 @@
       ],
       "chapters": 15,
       "pages": 15,
-      "updated": "2026-12-17"
+      "updated": "2026-12-25"
     },
     {
       "id": "igcse-sec4-revision",
@@ -50,7 +50,7 @@
       ],
       "chapters": 8,
       "pages": 8,
-      "updated": "2026-12-17"
+      "updated": "2026-12-25"
     }
   ]
 }

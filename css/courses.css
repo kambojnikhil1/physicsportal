@@ -345,18 +345,21 @@ body.learn-focus .learn-top .ltool:last-child { display: none; }
 /* ---------- Simulators tab ---------- */
 .sim-block { margin: 1.2rem 0 1.8rem; }
 .sim-block-title { font-size: 1.05rem; color: var(--muted); font-weight: 700; margin: 0 0 .7rem; }
-.sim-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
-.sim-card { display: flex; gap: .9rem; padding: 1rem; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; }
-.sim-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--glow); }
-.sim-card-icon { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; font-size: 30px; background: var(--accent-soft); }
-.sim-card-body { min-width: 0; flex: 1; }
-.sim-card-body h3 { margin: .1rem 0 .3rem; font-size: 1.05rem; }
-.sim-card-body p { margin: 0 0 .6rem; }
-.sim-card-ch { font-size: .75rem; font-weight: 700; color: var(--accent); }
-.sim-card-meta { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.sim-filters { display: grid; gap: .5rem; margin-bottom: 1.2rem; }
+.sim-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 1rem; }
+.sim-tile { position: relative; display: block; overflow: hidden; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); color: inherit; text-decoration: none; transition: transform .18s, border-color .18s, box-shadow .18s; }
+.sim-tile:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: var(--glow); text-decoration: none; }
+.sim-tile-pic { position: relative; aspect-ratio: 8 / 5; background: #14224a; overflow: hidden; }
+.sim-tile-pic img, .sim-tile-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.sim-tile-pic video { opacity: 0; transition: opacity .25s; }
+.sim-tile-pic video.on { opacity: 1; }
+.sim-tile-text { padding: .7rem .9rem .85rem; }
+.sim-tile-text h3 { margin: 0; font-size: 1.05rem; }
+.sim-tile-text p { margin: .15rem 0 0; color: var(--muted); font-size: .88rem; }
+.sim-tile-done { position: absolute; top: .6rem; right: .6rem; z-index: 1; padding: 2px 9px; border-radius: 99px; background: rgba(5, 46, 32, .85); color: #6ee7b7; font-size: .78rem; font-weight: 700; }
 .sim-page-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin-bottom: .6rem; }
 .sim-page-head h1 { margin: 0; }
-@media (prefers-reduced-motion: reduce) { .sim-card { transition: none; } .sim-card:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sim-tile { transition: none; } .sim-tile:hover { transform: none; } }
 .place-row { align-items: flex-start; padding: .55rem .7rem; border-radius: 10px; background: var(--raised, rgba(255,255,255,.04)); }
 .place-icon { font-size: 1.4rem; line-height: 1; }
 

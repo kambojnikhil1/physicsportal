@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacitor lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var CX = pick([220, 330, 470, 680]);   // mystery capacitance (μF)
+  Lab3D.run({
+    id: 'capacitor', title: '🔋 Capacitor lab',
+    missions: [
+      { id: 'ten', title: 'Ten-second circuit', text: 'Choose R and C so the time constant RC is 10 s (within 5%), then discharge the capacitor.', points: 10 },
+      { id: 'mystery', title: 'Mystery capacitor', text: 'Discharge the mystery capacitor through a known resistor. After one time constant, V has fallen to 37%. Find C.', points: 10, answer: { unit: 'μF', check: function (v) { return SK.close(v, CX, 0.07) || 'Not quite. C = time constant ÷ R. Time how long V takes to fall to 0.37 of its start.'; } } },
+      { id: 'energy', title: 'Energy stored', text: 'How much energy does a 1000 μF capacitor store at 12 V?', points: 10, answer: { unit: 'mJ', check: function (v) { return SK.close(v, 72, 0.02) || 'Not quite. E = ½CV². Give the answer in mJ.'; } } }
+    ],
+    setup: function (L) {
+      var S = L.S = { C: 470, R: 10, E: 12, q: 0, mode: 'off', t: 0, myst: false, ph: 0 }, gr;
+      L.view([2.5, 7, 14.5], [0, 1.4, 0.2], 36, 7); L.light(10); L.bench(); L.box(10, 0.24, 5, 'pine', 0, 0.12, 0, null, 0.08);
+      var sup = L.supply(-5.4, -3.4, { value: '12.0 V', turn: 0.2 }), Vm = L.meter('Voltmeter', 4.4, -3, { turn: -0.2 }), A = L.meter('Ammeter', 1.2, -3.4, { body: 'red', turn: -0.05, value: '0.00' });
+      // Parallel-plate view: two plates with charges
+      var pl = [-0.42, 0.42].map(function (x, i) { return L.box(0.1, 2.6, 2.2, 'alu', 1.9 + x, 1.7, 0, null, 0.02); }); L.box(0.7, 2.5, 2.1, new L.T.MeshPhysicalMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.14, depthWrite: false }), 1.9, 1.7, 0); L.rod(V(1.48, 0.2, 0), V(1.48, 0.5, 0), 0.05, 'steel'); L.rod(V(2.32, 0.2, 0), V(2.32, 0.5, 0), 0.05, 'steel'); var cl = L.label('', 1.9, 3.5, 0, { size: 0.44 });
+      var pos = L.swarm(30, 0.1, Lab3D.glow(0xff5566, 1)), neg = L.swarm(30, 0.1, Lab3D.glow(0x4d9dff, 1.2));
+      // Real capacitor can beside it
+      L.cyl(0.4, 1.3, 0x1d3f8f, 3.9, 0.9, 1.2); L.cyl(0.36, 0.04, 'alu', 3.9, 1.57, 1.2); L.box(0.16, 1.28, 0.03, 'white', 3.9, 0.9, 1.6);
+      var r = L.lathe([[0.001, -0.6], [0.22, -0.58], [0.25, -0.4], [0.19, -0.3], [0.19, 0.3], [0.25, 0.4], [0.22, 0.58], [0.001, 0.6]], 0x7fb8d8, -0.6, 0.55, 1.5); r.rotation.z = PI / 2; var rl = L.label('', -0.6, 1.15, 1.5, { size: 0.4 });
+      // Two-way switch
+      L.box(1.6, 0.16, 1.2, 'black', -2.9, 0.32, 0); var sw = L.group(-2.9, 0.42, 0.35); L.box(0.12, 0.08, 0.95, 'brass', 0, 0.08, -0.45, sw); L.ball(0.12, 'red', 0, 0.12, -0.95, sw); [-0.5, 0.5].forEach(function (x) { L.cyl(0.09, 0.14, 'brass', -2.9 + x, 0.46, -0.45); }); L.cyl(0.09, 0.14, 'brass', -2.9, 0.46, 0.35); L.label('charge   discharge', -2.9, 1.25, -0.5, { size: 0.32 });
+      var W = [[[-5.9, 0.5, -2.4], [-5, 0.3, -1], [-3.4, 0.46, -0.45]], [[-2.9, 0.46, 0.35], [-2.4, 0.3, 1.5], [-1.2, 0.55, 1.5]], [[0, 0.55, 1.5], [0.9, 0.3, 1.1], [1.48, 0.25, 0]], [[2.32, 0.25, 0], [2.6, 0.3, 1.9], [-1, 0.28, 2.2], [-4.4, 0.28, 1.6], [-4.9, 0.5, -2.4]], [[-2.4, 0.46, -0.45], [-1.6, 0.3, -1.4], [-1.4, 0.28, 0.6], [-1.6, 0.28, 2.2]]];
+      W.forEach(function (w, i) { L.wire(w, ['red', 'red', 'red', 'black', 'green'][i], 0.045); }); L.lead([1.48, 0.5, 0], [3.9, 0.35, -2.4], 'red'); L.lead([2.32, 0.5, 0], [4.9, 0.35, -2.5], 'black');
+      var cur = [W[1], W[2]].map(function (w) { return new L.T.CatmullRomCurve3(w.map(function (q) { return V(q[0], q[1] + 0.08, q[2]); })); }), dots = L.swarm(16, 0.075, Lab3D.glow(0xffe14d, 1.6));
+      function C() { return (S.myst ? CX : S.C) * 1e-6; } function tau() { return S.R * 1000 * C(); } function U() { return S.q / C(); }
+      function I() { return S.mode === 'charge' ? (S.E - U()) / (S.R * 1000) : S.mode === 'dis' ? -U() / (S.R * 1000) : 0; }
+      function go(m) { S.mode = m; S.t = 0; S.last = 0; if (gr) { gr.clear(); gr.resetScale(); gr.add(0, U()); } SK.sound.click(); if (m === 'dis' && U() > 1 && !S.myst && Math.abs(tau() - 10) <= 0.5) L.done('ten'); }
+      S.go = go;
+      L.step = function (dt) { if (S.mode === 'off' || L.tile) return; var target = S.mode === 'charge' ? S.E * C() : 0; S.q = target + (S.q - target) * Math.exp(-dt / tau()); S.t += dt; S.ph += I() * 1000 * dt * 0.8; };
+      L.draw = function () {
+        var f = Math.max(0, Math.min(1, U() / 24)), n = Math.round(Math.sqrt(f) * 30 * 1.0), i; for (i = 0; i < 30; i++) { var on = i < n, k = (i * 7) % 30, y = 0.75 + Math.floor(k / 5) * 0.38, z = -0.8 + (k % 5) * 0.4; pos.put(i, 1.6, y, z, on ? 1 : 0); neg.put(i, 2.2, y, z, on ? 1 : 0); } pos.done(); neg.done();
+        var a = S.mode === 'charge' ? 0.55 : S.mode === 'dis' ? -0.55 : 0; sw.rotation.y += (a - sw.rotation.y) * 0.2; for (i = 0; i < 16; i++) { var u = ((Math.floor(i / 2) / 8 + S.ph) % 1 + 1) % 1, p = cur[i % 2].getPoint(u); dots.put(i, p.x, p.y, p.z, Math.abs(I()) > 1e-6 ? 1 : 0); } dots.done();
+        Vm.set(SK.fmt(U(), 2) + ' V'); var ma = I() * 1000; A.set(Math.abs(ma) < 0.1 ? SK.fmt(ma * 1000, 1) + ' μA' : SK.fmt(ma, 2) + ' mA');
+        if (gr && S.mode !== 'off' && S.t - S.last > 0.06) { S.last = S.t; gr.add(S.t, U()); gr.draw(); }
+      };
+      function lab() { cl.set(S.myst ? '? μF' : S.C + ' μF'); rl.set(S.R + ' kΩ'); }
+      L.pick('Capacitor', [100, 220, 470, 1000, 2200].map(function (c) { return [c, c + ' μF']; }).concat([['x', 'Mystery']]), 470, function (v) { var u = U(); S.myst = v === 'x'; if (!S.myst) S.C = +v; S.q = 0; S.mode = 'off'; lab(); });
+      L.slider('Resistor', 1, 50, 1, S.R, 'kΩ', function (v) { S.R = v; lab(); }); L.slider('Supply', 2, 24, 1, S.E, 'V', function (v) { S.E = v; sup.set(v + '.0 V'); });
+      L.row(SK.button('⚡ Charge', function () { go('charge'); }, 'go'), SK.button('Discharge', function () { go('dis'); }, 'go'), SK.button('×5 speed', function (e) { L.speed = L.speed === 1 ? 5 : 1; e.target.classList.toggle('on', L.speed > 1); }));
+      L.help('Discharging: V = V₀e^(−t/RC). In each time constant RC the voltage falls to 37% of its value. A bigger R lets less current flow; a bigger C holds more charge (Q = CV). Hover over the graph to read values.');
+      L.readout(function () { return [['t', SK.fmt(S.t, 1) + ' s'], ['V', SK.fmt(U(), 2) + ' V'], ['Charge', S.myst ? '?' : SK.fmt(S.q * 1000, 2) + ' mC'], ['Energy', S.myst ? '?' : SK.fmt(0.5 * S.q * U() * 1000, 1) + ' mJ'], ['RC', S.myst ? '?' : SK.fmt(tau(), 1) + ' s']]; });
+      gr = L.graph({ xLabel: 'time / s', yLabel: 'voltage / V', xMax: 20, yMax: 12, autoX: true, title: 'Voltage against time' }); lab();
+    },
+    tile: function (L) { L.view([3.5, 5, 10], [0.4, 1.3, 0], 40, 5.5); L.keepDraw = true; return function (p) { var up = p < 0.5, u = up ? p * 2 : p * 2 - 1, f = up ? 1 - Math.exp(-4 * u) : Math.exp(-4 * u); L.S.mode = up ? 'charge' : 'dis'; L.S.q = f * 12 * 470e-6; L.S.ph = (up ? 1 - Math.exp(-4 * u) : Math.exp(-4 * u)) * 2; }; }
+  });
+})();
+</script>
+</body>
+</html>

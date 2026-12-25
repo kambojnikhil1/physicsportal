@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pendulum lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var GX = pick([1.6, 3.7, 8.9, 11.2]);   // Planet X
+  Lab3D.run({
+    id: 'pendulum', title: '🕰️ Pendulum lab',
+    missions: [
+      { id: 'mass', title: 'Does mass matter?', text: 'On Earth, record the period for two different bob masses at the same length. Compare them in the table.', points: 10 },
+      { id: 'seconds', title: 'Two-second pendulum', text: 'On Earth, find the length that gives a period of 2.00 s (within 0.02 s) and record it.', points: 10 },
+      { id: 'g', title: 'g on Planet X', text: 'Travel to Planet X. Record several lengths. The gradient of T² against length is 4π² ÷ g. Find g.', points: 10, answer: { unit: 'm/s²', check: function (v) { return SK.close(v, GX, 0.06) || 'Not quite. g = 4π² ÷ gradient = 39.5 ÷ gradient.'; } } }
+    ],
+    setup: function (L) {
+      var S = L.S = { len: 0.6, th: 0.2, w: 0, amp: 12, m: 50, place: 'earth', t: 0, n: 0, timing: false, res: null, last: 0 };
+      var g = function () { return { earth: 9.81, moon: 1.62, x: GX }[S.place]; };
+      L.view([6, 8, 23], [0.4, 6.6, 0], 38, 6); L.light(12); L.bench();
+      L.stand(-3, 0, 13.4, 13, 3.2);
+      L.box(0.3, 0.5, 0.5, 'pine', 0.05, 13, 0);
+      var piv = V(0.05, 12.75, 0), str = L.rod(piv, V(0, 1, 0), 0.018, 'string'), bob = L.ball(0.42, 'brass', 0, 0, 0);
+      L.ring(0.09, 0.025, 'brass', 0, 0.44, 0, bob);
+      var ru = L.ruler(10, -2.2, 2.75, -0.4); ru.rotation.z = PI / 2; ru.children[1].rotation.x = 0; ru.children[1].position.z = 0.04; ru.children[1].position.y = 0; ru.children[0].rotation.x = PI / 2;
+      // Stopwatch
+      var sw = L.group(3.6, 0, 1.2); sw.rotation.y = -0.15; L.box(1.9, 0.5, 1.6, 'plastic', 0, 0.25, 0, sw, 0.12); L.box(0.5, 0.2, 0.3, 'red', 0, 0.55, -0.62, sw, 0.05); var scr = L.screen(1.5, 0.75, 256, 128, 0, 0.51, 0.18, sw); scr.rotation.x = -PI / 2;
+      var old = ''; function show(t) { if (t === old) return; old = t; scr.paint(function (c, w, h) { c.fillStyle = '#c4d3b0'; c.fillRect(0, 0, w, h); c.fillStyle = '#121a0c'; c.font = '700 64px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 4); }); }
+      var big = L.label('0.0 s', 3.6, 1.7, 1.2, { size: 0.7 });
+      function release() { S.th = S.amp * PI / 180; S.w = 0; S.timing = false; S.res = null; S.n = 0; S.t = 0; }
+      L.step = function (dt) {
+        var old = S.th; S.w -= g() / S.len * Math.sin(S.th) * dt; S.th += S.w * dt;
+        if (S.timing) {
+          S.t += dt;
+          if (old < 0 && S.th >= 0) { S.n++; SK.sound.tone(660, 0.05, 'sine', 0.1); if (S.n > 10) { S.timing = false; S.n = 10; S.res = S.t + (Math.random() - 0.5) * 0.06; SK.sound.beep(true); } }
+        } else if (S.armed && old < 0 && S.th >= 0) { S.armed = false; S.timing = true; S.n = 1; S.t = 0; SK.sound.beep(); }
+      };
+      L.draw = function () {
+        var p = V(piv.x + Math.sin(S.th) * S.len * 10, piv.y - Math.cos(S.th) * S.len * 10, 0); bob.position.copy(p); bob.rotation.z = S.th; bob.scale.setScalar(0.62 + S.m / 260); L.span(str, piv, p);
+        var t = SK.fmt(S.res || S.t, S.res ? 2 : 1); show(t); big.set(t + ' s');
+      };
+      L.grab(bob, { plane: V(0, 0, 1), move: function (p) { S.th = Math.max(-0.35, Math.min(0.35, Math.atan2(p.x - piv.x, piv.y - p.y))); S.w = 0; S.timing = false; S.res = null; } });
+      L.slider('Length (to centre of bob)', 0.2, 1.2, 0.01, S.len, 'm', function (v) { S.len = v; release(); });
+      L.slider('Starting angle', 3, 20, 1, S.amp, '°', function (v) { S.amp = v; release(); });
+      L.pick('Bob mass', [[20, '20 g'], [50, '50 g'], [100, '100 g']], S.m, function (v) { S.m = +v; release(); });
+      L.pick('Where', [['earth', 'Earth'], ['moon', 'Moon'], ['x', 'Planet X']], S.place, function (v) { S.place = v; release(); rec.clear(); });
+      L.row(SK.button('⏱ Time 10 swings', function () { S.res = null; S.timing = false; S.armed = true; S.n = 0; S.t = 0; }, 'go'), SK.button('×4 speed', function (e) { L.speed = L.speed === 1 ? 4 : 1; e.target.classList.toggle('on', L.speed > 1); }));
+      L.help('Timing 10 swings and dividing by 10 makes the reaction-time error much smaller. The watch starts and stops as the bob passes the middle.');
+      L.readout(function () { return [['Swings', S.timing ? String(S.n - 1) : S.res ? '10' : '0'], ['Time for 10', S.res ? SK.fmt(S.res, 2) + ' s' : '—'], ['Period T', S.res ? SK.fmt(S.res / 10, 3) + ' s' : '—']]; });
+      var rec = L.recorder({ cols: ['Length / m', 'Mass / g', 'T / s', 'T² / s²'], dp: [2, 0, 3, 3], row: function () { if (!S.res) { SK.toast('Time 10 swings first.'); return null; } var T = S.res / 10; return [S.len, S.m, T, T * T]; }, graph: { xLabel: 'length / m', yLabel: 'T² / s²', xMax: 1.2, yMax: 5 }, gradUnit: 's²/m' });
+      rec.onchange = function (rows) {
+        if (S.place !== 'earth') return;
+        if (rows.some(function (r) { return Math.abs(r[2] - 2) <= 0.02; })) L.done('seconds');
+        if (rows.some(function (r) { return rows.some(function (q) { return Math.abs(q[0] - r[0]) < 0.001 && q[1] !== r[1]; }); })) L.done('mass');
+      };
+      release();
+    },
+    tile: function (L) { L.view([6, 5.2, 11.5], [0.2, 5, 0], 40); L.keepDraw = true; L.S.len = 0.8; return function (p) { L.S.th = 0.34 * Math.cos(p * 2 * PI); L.S.t = p * 1.8; }; }
+  });
+})();
+</script>
+</body>
+</html>

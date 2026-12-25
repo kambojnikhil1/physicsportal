@@ -152,6 +152,18 @@ function highlightNav(path) {
   best?.classList.add('active');
 }
 
+// The maths library (KaTeX) is large, so the homepage and simulators do not wait
+// for it. Pages that may show formulas wait until it is ready.
+let mathsReady = null;
+function maths() {
+  mathsReady ||= new Promise((res) => {
+    const s = h('script', { src: 'vendor/katex/katex.min.js' });
+    s.onload = s.onerror = () => res();  // without it, formulas show as plain text
+    document.head.append(s);
+  });
+  return mathsReady;
+}
+
 let renderToken = 0;
 // Logged out: the site root shows the public homepage. Any portal link
 // (#/login, or a bookmarked #/me/...) shows the login card instead.
@@ -159,7 +171,7 @@ let renderToken = 0;
 const PUBLIC = /^#\/(sims|practice|worksheet)(\/|\?|$)/;
 function showPublic(message) {
   const hash = location.hash;
-  if (!message && PUBLIC.test(hash)) { import('./views/public.js').then((m) => m.renderPublic(app, hash)).catch(errorToast); return; }
+  if (!message && PUBLIC.test(hash)) { Promise.all([import('./views/public.js'), /^#\/sims/.test(hash) ? null : maths()]).then(([m]) => m.renderPublic(app, hash)).catch(errorToast); return; }
   if (!message && hash.split('?')[0] === '#/signup') import('./views/signup.js').then((m) => m.renderSignup(app));
   else if (message || (hash.startsWith('#/') && hash !== '#/')) renderLogin(app, message);
   else renderLanding(app);
@@ -183,7 +195,7 @@ async function router() {
   const token = ++renderToken;
   clear(main).append(h('div', { class: 'loading' }, 'Loading…'));
   try {
-    const mod = await m.route.view();
+    const [mod] = await Promise.all([m.route.view(), maths()]);
     if (token !== renderToken) return;
     const container = h('div', { class: 'view' });
     clear(main).append(container);

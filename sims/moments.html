@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moments lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var G = 9.8, XM = pick([120, 160, 220, 240, 280]), RM = pick([90, 110, 130, 150]);   // mystery mass, ruler mass (g)
+  Lab3D.run({
+    id: 'moments', title: '⚖️ Moments lab',
+    tabs: [['balance', 'Balance the beam'], ['ruler', 'Weigh the ruler']],
+    active: { balance: 'balance', ruler: 'ruler' },
+    missions: [
+      { id: 'balance', title: 'Unequal but balanced', text: 'Hang two different masses, one on each side, and move them until the ruler stays level.', points: 10 },
+      { id: 'mystery', title: 'Mystery mass', text: 'Put the mystery mass on the right. Balance it with a known mass, then use the principle of moments to find it.', points: 10, answer: { unit: 'g', check: function (v) { return SK.close(v, XM, 0.04) || 'Not quite. When level: mass × distance is the same on both sides of the pivot.'; } } },
+      { id: 'ruler', title: 'Mass of the ruler', text: 'Tab “Weigh the ruler”: the pivot is not at the centre, so the ruler’s own weight (acting at 50 cm) turns it. Balance it with one mass and find the mass of the ruler.', points: 10, answer: { unit: 'g', check: function (v) { return SK.close(v, RM, 0.05) || 'Not quite. The ruler’s weight acts at its centre, the 50 cm mark.'; } } }
+    ],
+    setup: function (L, tab) {
+      var S = L.S = { a: 200, b: 100, xa: 30, xb: 80, piv: tab === 'ruler' ? 30 : 50, th: 0, w: 0, still: 0 };
+      if (tab === 'ruler') { S.a = 100; S.xa = 10; S.b = 0; }
+      L.view([0, 5.4, 13.5], [0, 3.1, 0], 34, 6.4); L.light(9);
+      L.bench();
+      // Pivot stand with a knife edge
+      L.box(2.4, 0.25, 1.8, 'iron', 0, 0.125, 0); L.cyl(0.13, 4, 'steel', 0, 2.1, -0.1); var w = L.cyl(0.36, 0.7, 'dark', 0, 4.1, -0.1, null); w.rotation.x = PI / 2; var pin = L.cyl(0.06, 1.3, 'brass', 0, 4.2, 0.2); pin.rotation.x = PI / 2;
+      var beam = L.group(0, 4.2, 0.35), r = L.ruler(10, 0, 0, 0, beam); r.children[1].rotation.x = 0; r.children[1].position.set(5, 0, 0.034); r.children[0].geometry.dispose(); r.children[0].geometry = new L.T.RoundedBoxGeometry(10, 0.42, 0.06, 2, 0.01);
+      r.position.x = -S.piv / 10;
+      var cg = L.ball(0.09, 'red', 5 - S.piv / 10, 0, 0.07, beam); cg.visible = tab === 'ruler';
+      function hanger(color) { var g = L.group(0, 0, 0.35); L.ring(0.26, 0.025, 'steel', 0, 0, 0, g).rotation.y = PI / 2; L.rod(V(0, -0.25, 0), V(0, -1.5, 0), 0.02, 'steel', g); g.pan = L.group(0, -1.5, 0, g); g.tag = L.label('', 0, -2.55, 0, { parent: g, size: 0.4, color: color }); return g; }
+      var A = hanger('#ffd9a0'), B = hanger('#a9d6ff');
+      function fill(h, m, myst) {
+        h.pan.children.slice().forEach(function (c) { h.pan.remove(c); }); L.cyl(0.42, 0.05, 'steel', 0, -0.72, 0, h.pan); L.rod(V(0, 0, 0), V(0, -0.72, 0), 0.02, 'steel', h.pan);
+        if (myst) L.box(0.7, 0.55, 0.6, 'green', 0, -0.4, 0, h.pan, 0.1);
+        else for (var i = 0, n = Math.round(m / 50); i < n; i++) L.mass(0.4, 0.095, 0, -0.69 + i * 0.1, 0, h.pan);
+      }
+      function mb() { return S.b === 'x' ? XM : +S.b; }
+      function refresh() { fill(A, S.a); if (S.b !== 0) fill(B, mb(), S.b === 'x'); B.visible = S.b !== 0; A.tag.set(S.a + ' g'); B.tag.set(S.b === 'x' ? '? g' : S.b + ' g'); S.still = 0; }
+      function side(x) { return (x - S.piv) / 100; }
+      function net() { var t = S.a / 1000 * G * side(S.xa) + mb() / 1000 * G * side(S.xb); if (tab === 'ruler') t += RM / 1000 * G * side(50); return t; }   // clockwise +
+      L.step = function (dt) {
+        var t = net(), I = 0.03; S.w += (-t * Math.cos(S.th) - 0.16 * Math.sin(S.th) - 0.07 * S.w) / I * dt; S.th += S.w * dt;
+        if (Math.abs(S.th) > 0.3) { S.th = 0.3 * Math.sign(S.th); S.w *= -0.2; }
+        S.still = Math.abs(t) < 0.003 && Math.abs(S.th) < 0.03 && Math.abs(S.w) < 0.05 ? S.still + dt : 0;
+        if (S.still > 1 && tab === 'balance' && S.b !== 0 && S.b !== 'x' && +S.a !== +S.b && side(S.xa) * side(S.xb) < 0) L.done('balance');
+      };
+      L.draw = function () {
+        beam.rotation.z = S.th;
+        [[A, S.xa], [B, S.xb]].forEach(function (q) { var d = (q[1] - S.piv) / 10; q[0].position.set(d * Math.cos(S.th), 4.2 + d * Math.sin(S.th), 0.35); q[0].rotation.z = Math.sin(L.time * 3) * Math.min(0.06, Math.abs(S.w) * 0.1); });
+      };
+      function at(p) { return Math.max(2, Math.min(98, Math.round(p.x * 10 + S.piv))); }
+      var sa = L.slider('Left mass position', 2, 98, 1, S.xa, 'cm', function (v) { S.xa = v; });
+      L.grab(A, { move: function (p) { S.xa = at(p); sa.set(S.xa); } });
+      L.pick('Left mass', [50, 100, 150, 200, 250, 300].map(function (m) { return [m, m + ' g']; }), S.a, function (v) { S.a = +v; refresh(); });
+      if (tab === 'balance') {
+        var sb = L.slider('Right mass position', 2, 98, 1, S.xb, 'cm', function (v) { S.xb = v; });
+        L.grab(B, { move: function (p) { S.xb = at(p); sb.set(S.xb); } });
+        L.pick('Right mass', [50, 100, 150, 200, 250, 300].map(function (m) { return [m, m + ' g']; }).concat([['x', 'Mystery mass']]), S.b, function (v) { S.b = v === 'x' ? 'x' : +v; refresh(); });
+        L.help('Moment = force × perpendicular distance from the pivot. When the ruler is level, total clockwise moment = total anticlockwise moment. Drag a mass along the ruler.');
+      } else L.help('The pivot is at the 30 cm mark. The red dot is the centre of gravity of the uniform ruler. Drag the mass until the ruler is level.');
+      L.readout(function () {
+        var c = 0, a = 0; [[S.a, S.xa, 1], [mb(), S.xb, S.b !== 'x']].forEach(function (q) { var m = q[0] / 1000 * G * side(q[1]) * 100; if (m > 0) c += m; else a -= m; });
+        var hid = S.b === 'x';
+        var out = [['Pivot at', S.piv + ' cm'], ['Left mass at', S.xa + ' cm']]; if (S.b !== 0) out.push(['Right mass at', S.xb + ' cm']);
+        out.push(['Anticlockwise', SK.fmt(a, 1) + ' N cm']); if (tab === 'balance') out.push(['Clockwise', hid ? '? N cm' : SK.fmt(c, 1) + ' N cm']);
+        out.push(['', S.still > 0.5 ? '✓ Balanced' : 'Not balanced']); return out;
+      });
+      refresh();
+    },
+    tile: function (L) { L.view([4.2, 5, 9.5], [0, 3, 0], 36); L.keepDraw = true; return function (p) { L.S.w = 0; L.S.th = 0.17 * Math.sin(p * 2 * PI); L.time = p * 2 * PI / 3; L.S.w = 0.5 * Math.cos(p * 2 * PI); }; }
+  });
+})();
+</script>
+</body>
+</html>

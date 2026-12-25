@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electromagnetic induction lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var GB = pick([0.05, 0.08, 0.1]), GN = pick([50, 80, 100]), GA = 0.01;   // generator: B (T), turns, area (m²)
+  Lab3D.run({
+    id: 'em-induction', title: '🧲 Induction lab',
+    tabs: [['coil', 'Magnet and coil'], ['gen', 'a.c. generator']],
+    active: { coil: 'both', gen: 'peak' },
+    missions: [
+      { id: 'both', title: 'Both ways', text: 'Make the needle kick clearly to the left and to the right.', points: 10 },
+      { id: 'big', title: 'Biggest kick', text: 'Make the induced e.m.f. reach 1.5 V. Three things can help: speed, turns and magnet strength.', points: 10 },
+      { id: 'peak', title: 'Peak e.m.f.', text: 'a.c. generator: B = ' + GB + ' T, ' + GN + ' turns, area 0.010 m². What is the peak e.m.f. at 5.0 turns per second? (peak = BANω)', points: 10, answer: { unit: 'V', check: function (v) { return SK.close(v, GB * GN * GA * 2 * PI * 5, 0.03) || 'Not quite. ω = 2πf, with f = 5.0 Hz.'; } } }
+    ],
+    setup: function (L, tab) { (tab === 'coil' ? coil : gen)(L); },
+    tile: function (L) { L.view([3.5, 5, 9.5], [0.2, 1.5, 0], 42, 5); L.keepDraw = true; return function (p) { var a = p * 2 * PI; L.S.x = 3.1 + 2.1 * Math.cos(a); L.S.emf = 1.2 * Math.sin(a) * Math.exp(-Math.pow((L.S.x - 2.2) / 1.6, 2)); L.S.needle = L.S.emf / 1.5; }; }
+  });
+  function coil(L) {
+    var S = L.S = { x: 5, v: 0, n: 300, B: 1, flip: 1, sp: 1, go: 0, emf: 0, needle: 0, peak: 0, left: false, right: false };
+    L.view([3, 6.5, 14.5], [0.4, 1.9, 0], 36, 6.6); L.light(10); L.bench();
+    var g = L.group(-1.2, 2, 0), wind = L.group(0, 0, 0, g); var tube = L.cyl(0.98, 3, 'cream', 0, 0, 0, g, 0.98, true); tube.rotation.z = PI / 2; tube.material = tube.material.clone(); tube.material.side = 2;
+    [-1.5, 1.5].forEach(function (x) { var r = L.ring(1.12, 0.16, 'black', x, 0, 0, g); r.rotation.y = PI / 2; }); L.box(3.4, 0.9, 1.2, 'wood', -1.2, 0.45, 0);
+    function wound() { wind.children.slice().forEach(function (c) { wind.remove(c); c.geometry.dispose(); }); var t = Math.round(12 + S.n / 25); L.coil(1.05, 2.7, t, Math.min(0.08, 1.2 / t), 'copper', wind); }
+    var G = L.galvo(-1.2, 3.1, { unit: 'V', turn: 0 }); G.position.set(3.2, 0, 2.6); G.rotation.y = -0.25; G.scale.setScalar(1.05);
+    L.lead([-2.6, 1.1, 0.9], [2.35, 0.25, 3.3], 'red'); L.lead([0.2, 1.1, 0.9], [4, 0.25, 3], 'black');
+    var m = L.magnet(3.4, 0.8, 5, 2, 0), vA = L.arrow(0xffd23f, 0.07);
+    var hand = L.group(0, 0, 0, m); var rail = L.box(9, 0.1, 0.5, 'alu', 4.6, 0.2, 0); rail.position.y = 1.2; [1.4, 8.6].forEach(function (x) { L.cyl(0.08, 1.2, 'steel', x, 0.6, 0); });
+    // Field lines: seen on the magnet's two sides
+    function flux(x) { return S.n * S.B * S.flip * 1.25e-3 * (1 / Math.pow(1 + Math.pow((x - 1.7 + 1.2) / 1.7, 2), 1.5) - 1 / Math.pow(1 + Math.pow((x + 1.7 + 1.2) / 1.7, 2), 1.5)); }
+    var lx = S.x;
+    L.step = function (dt) {
+      if (S.go) { var tgt = S.go > 0 ? -1.2 + 1.7 + 0.2 : 5.6, d = tgt - S.x, mv = Math.sign(d) * S.sp * 6 * dt; if (Math.abs(d) <= Math.abs(mv)) { S.x = tgt; S.go = 0; } else S.x += mv; }
+      var e = (flux(S.x) - flux(lx)) / dt; S.v = (S.x - lx) / dt; lx = S.x; S.emf += (e - S.emf) * 0.25; S.needle += (S.emf / 2 - S.needle) * 0.09; if (Math.abs(S.emf) > Math.abs(S.peak)) S.peak = S.emf;
+      if (S.needle > 0.12) S.right = true; if (S.needle < -0.12) S.left = true; if (S.left && S.right) L.done('both'); if (Math.abs(S.emf) >= 1.5) L.done('big');
+    };
+    L.draw = function () { m.position.x = S.x; m.rotation.y = S.flip > 0 ? PI : 0; G.set(S.needle); vA.set(V(S.x, 3, 0), V(Math.max(-2.5, Math.min(2.5, S.v * 0.12)), 0, 0)); };
+    L.grab(m, { plane: V(0, 0, 1), move: function (p) { S.go = 0; S.x = Math.max(-1.2, Math.min(7, p.x)); } });
+    L.row(SK.button('← Push in', function () { S.peak = 0; S.go = 1; }, 'go'), SK.button('Pull out →', function () { S.peak = 0; S.go = -1; }, 'go'));
+    L.slider('Speed of push', 0.2, 3, 0.1, S.sp, '×', function (v) { S.sp = v; });
+    L.slider('Turns on coil', 100, 600, 50, S.n, '', function (v) { S.n = v; wound(); });
+    L.pick('Magnet', [[1, 'Ordinary'], [2, 'Strong']], 1, function (v) { S.B = +v; });
+    L.row(SK.button('🔄 Turn the magnet round', function () { S.flip *= -1; }));
+    L.help('An e.m.f. is induced only while the magnetic field through the coil is changing. Hold the magnet still inside the coil and the needle goes back to zero. The induced current always opposes the change (Lenz’s law). You can also drag the magnet.');
+    L.readout(function () { return [['e.m.f. now', SK.fmt(S.emf, 2) + ' V'], ['Biggest', SK.fmt(Math.abs(S.peak), 2) + ' V'], ['Turns', String(S.n)]]; }); wound();
+  }
+  function gen(L) {
+    var S = L.S = { f: 0.5, th: 0, field: GB, n: GN };
+    L.view([5, 6, 14], [0, 2.4, 0], 38, 6.5); L.light(10); L.bench();
+    L.box(1.6, 3, 3, 'red', -3.1, 2.3, 0, null, 0.08); L.box(1.6, 3, 3, 'blue', 3.1, 2.3, 0, null, 0.08); L.box(7.8, 0.7, 3, 'iron', 0, 0.35, 0, null, 0.08);
+    L.label('N', -3.1, 2.4, 1.7, { size: 1, plain: true }); L.label('S', 3.1, 2.4, 1.7, { size: 1, plain: true });
+    var rot = L.group(0, 2.5, 0); [0, 0.07, 0.14].forEach(function (d) { var w = 1.7 - d, z = 1.35 - d; L.wire([[-0.12, 0, 2.2], [-0.12, 0, z + 0.1], [-w, 0, z], [-w, 0, -z], [w, 0, -z], [w, 0, z], [0.12, 0, z + 0.1], [0.12, 0, 2.9]], 'copper', 0.045, rot); });
+    // straight sides drawn as rods so the corners look square
+    [[-1.7, 1], [1.7, -1]].forEach(function (q) { L.rod(V(q[0], 0, -1.35), V(q[0], 0, 1.35), 0.07, 'copper', rot); });
+    var ax = L.cyl(0.06, 7, 'steel', 0, 0, 0.8, rot); ax.rotation.x = PI / 2; [2.2, 2.9].forEach(function (z) { var r = L.cyl(0.36, 0.26, 'brass', 0, 0, z, rot); r.rotation.x = PI / 2; });
+    [2.2, 2.9].forEach(function (z, i) { L.box(0.3, 0.3, 0.24, 'black', 0.5, 2.5, z); L.lead([0.6, 2.4, z], [3.2, 0.3, 3.9], i ? 'black' : 'red'); });
+    var crank = L.group(0, 0, 4.2, rot); L.box(0.14, 1.1, 0.1, 'steel', 0, 0.5, 0, crank); var hd = L.cyl(0.12, 0.7, 'wood', 0, 1, 0.35, crank); hd.rotation.x = PI / 2; L.box(0.4, 2.3, 0.3, 'iron', 0, 1.1, -2.2);
+    var lamp = L.lamp(3.9, 3.9), va = [L.arrow(0x34d399, 0.06), L.arrow(0x34d399, 0.06)];
+    var bl = L.group(0, 0, 0); for (var y = 0; y < 3; y++) for (var z = -1; z < 2; z++) { var a = L.arrow(0x8fd3ff, 0.025, bl); a.set(V(-2.2, 1.6 + y * 0.9, z), V(4.4, 0, 0)); a.children[0].material.transparent = true; a.children[0].material.opacity = 0.4; }
+    function emf() { return GB * GN * GA * 2 * PI * S.f * Math.sin(S.th); }
+    var gr, last = 0, t0 = 0;
+    L.step = function (dt) { S.th += 2 * PI * S.f * dt; };
+    L.draw = function () {
+      rot.rotation.z = S.th + PI / 2; lamp.set(Math.pow(Math.abs(emf()) / 3, 1.2)); var a = S.th + PI / 2, e = emf();
+      va.forEach(function (v, i) { var s = i ? -1 : 1, p = V(Math.cos(a) * 1.7 * s, 2.5 + Math.sin(a) * 1.7 * s, 0); v.set(p, V(0, 0, Math.sign(e) * s * Math.min(1.3, Math.abs(e) * 0.8 + 0.15))); });
+      if (gr && L.time - last > 0.016) { last = L.time; if (L.time - t0 > 2) { t0 = L.time; gr.clear(); } gr.add(L.time - t0, e); gr.draw(); }
+    };
+    L.slider('Turns per second', 0.2, 6, 0.1, S.f, 'Hz', function (v) { S.f = v; });
+    L.row(SK.button('Slow motion', function (e) { L.speed = L.speed === 1 ? 0.15 : 1; e.target.classList.toggle('on', L.speed < 1); }));
+    L.help('Light-blue arrows: magnetic field from N to S. Green arrows: induced current. The e.m.f. is greatest when the coil is flat (its sides cut the field lines fastest) and zero when it is upright. Slip rings keep each end joined to the same brush, so the output is a.c. Turn faster: both the peak and the frequency go up.');
+    L.readout(function () { return [['e.m.f. now', SK.fmt(emf(), 2) + ' V'], ['Frequency', SK.fmt(S.f, 1) + ' Hz'], ['B', GB + ' T'], ['Turns', String(GN)]]; });
+    gr = L.graph({ xLabel: 'time / s', yLabel: 'e.m.f. / V', xMax: 2, yMin: -4, yMax: 4, title: 'Output e.m.f. against time' });
+  }
+})();
+</script>
+</body>
+</html>

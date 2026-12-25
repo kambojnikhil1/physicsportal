@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magnetic fields lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var IX = pick([3, 4.5, 6, 7.5]);   // mystery current (A)
+  Lab3D.run({
+    id: 'magnetic-fields', title: '🧭 Magnetic fields lab',
+    tabs: [['bar', 'Bar magnets'], ['wire', 'Straight wire'], ['sol', 'Solenoid']],
+    active: { bar: 'neutral', wire: 'current', sol: 'sol' },
+    missions: [
+      { id: 'neutral', title: 'Neutral point', text: 'Use two magnets with like poles facing. Drag the probe to a place where the fields cancel (below 0.05 mT).', points: 10 },
+      { id: 'current', title: 'Mystery current', text: 'Straight wire: record B at several distances. B = μ₀I ÷ 2πr. Use the gradient of B against 1/r to find the current.', points: 10, answer: { unit: 'A', check: function (v) { return SK.close(v, IX, 0.05) || 'Not quite. For B in μT and 1/r in cm⁻¹, gradient = 20 × I.'; } } },
+      { id: 'sol', title: 'Make 2.0 mT', text: 'Set the solenoid so the field in the middle is 2.0 mT (within 0.05 mT).', points: 10 }
+    ],
+    setup: function (L, tab) { base(L); ({ bar: bar, wire: wire, sol: sol })[tab](L); },
+    tile: function (L) { L.view([1.5, 9, 8.5], [0, 0.3, 0.4], 42, 5.2); L.keepDraw = true; L.S.probe = false; return function (p) { L.S.ang = p * 2 * PI; L.S.upd(true); }; }
+  });
+  var needles;
+  function base(L) {
+    needles = []; L.bench(); L.light(10);
+    L.compass = function (x, z) {
+      var g = L.group(x, 0.02, z); L.cyl(0.4, 0.14, 'brass', 0, 0.07, 0, g); L.cyl(0.35, 0.02, 'white', 0, 0.145, 0, g); var n = L.group(0, 0.19, 0, g);
+      [['red', 0], ['steel', PI]].forEach(function (q) { var c = L.mesh(new L.T.ConeGeometry(0.075, 0.3, 4), q[0], 0, 0, 0, n); c.scale.z = 0.35; c.rotation.set(-PI / 2, 0, -PI / 2, 'YXZ'); c.rotation.set(0, 0, q[1] ? PI / 2 : -PI / 2); c.position.x = q[1] ? -0.15 : 0.15; });
+      var o = { g: g, n: n, x: x, z: z, a: 0, t: 0 }; needles.push(o); return o;
+    };
+    L.turn = function (fast) { needles.forEach(function (o) { var d = Math.atan2(Math.sin(o.t - o.a), Math.cos(o.t - o.a)); o.a += d * (fast ? 1 : 0.14); o.n.rotation.y = o.a; }); };
+    L.aim = function (o, B) { o.t = Math.atan2(-B.z, B.x); };
+  }
+  function probe(L, x, z, lim, onMove) {
+    var g = L.group(x, 0, z); L.box(0.28, 0.1, 2.4, 'green', 0, 0.42, 1.2, g, 0.03); L.box(0.2, 0.06, 0.2, 'black', 0, 0.42, 0, g); L.box(0.5, 0.4, 1.1, 'plastic', 0, 0.4, 2.8, g, 0.1); L.ring(0.32, 0.03, Lab3D.glow(0xffd23f, 1), 0, 0.42, 0, g).rotation.x = PI / 2;
+    L.grab(g, { plane: V(0, 1, 0), move: function (p) { g.position.x = Math.max(-lim[0], Math.min(lim[0], p.x)); g.position.z = Math.max(-lim[1], Math.min(lim[1], p.z)); if (onMove) onMove(); } }); return g;
+  }
+  function bar(L) {
+    var S = L.S = { mode: 'one', ang: 0 }; L.view([0, 12.5, 11], [0, 0, 0.6], 38, 7);
+    var m1 = L.magnet(3, 0.7, 0, 0.36, 0), m2 = L.magnet(3, 0.7, 3.4, 0.36, 0), pr = probe(L, 0, 2.2, [6, 3.6]), i, j;
+    for (i = -6; i <= 6; i++) for (j = -3; j <= 3; j++) L.compass(i * 1.05, j * 1.05);
+    function pole(p, x, z, q, B) { var dx = p.x - x, dz = p.z - z, r2 = dx * dx + dz * dz + 0.05, k = q / (r2 * Math.sqrt(r2)); B.x += dx * k; B.z += dz * k; }
+    function field(p) { var B = { x: 0, z: 0 }; [m1, m2].forEach(function (m) { if (!m.visible) return; var a = m.rotation.y, c = Math.cos(a) * 1.35, s = -Math.sin(a) * 1.35; pole(p, m.position.x + c, m.position.z + s, 4, B); pole(p, m.position.x - c, m.position.z - s, -4, B); }); return B; }
+    S.upd = function (fast) {
+      if (L.tile) { m2.visible = pr.visible = false; m1.rotation.y = S.ang; }
+      needles.forEach(function (o) { var hide = [m1, m2].some(function (m) { if (!m.visible) return false; var dx = o.x - m.position.x, dz = o.z - m.position.z, a = m.rotation.y, u = dx * Math.cos(a) - dz * Math.sin(a), w = dx * Math.sin(a) + dz * Math.cos(a); return L.tile ? Math.hypot(dx, dz) < 1.9 : Math.abs(u) < 1.95 && Math.abs(w) < 0.8; }); o.g.visible = !hide; L.aim(o, field(o)); }); if (fast) L.turn(true);
+    };
+    function mode(v) { S.mode = v; m2.visible = v !== 'one'; m1.position.set(v === 'one' ? 0 : -3, 0.36, 0); m2.position.set(3, 0.36, 0); m1.rotation.y = 0; m2.rotation.y = v === 'like' ? PI : 0; S.upd(); }
+    [m1, m2].forEach(function (m) { L.grab(m, { plane: V(0, 1, 0), move: function (p) { m.position.x = Math.max(-5, Math.min(5, p.x)); m.position.z = Math.max(-2.5, Math.min(2.5, p.z)); S.upd(); } }); });
+    function read() { var B = field({ x: pr.position.x, z: pr.position.z }); return Math.hypot(B.x, B.z); }
+    L.draw = function () { L.turn(); if (S.mode === 'like' && read() < 0.05 && Math.abs(pr.position.x) < 5 && Math.hypot(pr.position.x, pr.position.z) < 5) { S.hold = (S.hold || 0) + 1; if (S.hold > 30) L.done('neutral'); } else S.hold = 0; };
+    L.pick('Set-up', [['one', 'One magnet'], ['unlike', 'Unlike poles facing'], ['like', 'Like poles facing']], 'one', mode);
+    L.row(SK.button('Turn magnet 1 by 45°', function () { m1.rotation.y += PI / 4; S.upd(); }));
+    L.help('Each compass’s red end shows the direction of the field: out of N and into S. The field is strongest where the lines are closest, near the poles. Drag the magnets or the yellow-ringed probe.');
+    L.readout(function () { return [['Field at the probe', SK.fmt(read(), 2) + ' mT']]; }); mode('one');
+  }
+  function wire(L) {
+    var S = L.S = { I: 5, dir: 1, myst: false }; L.view([4, 9, 11], [0, 1, 0.5], 38, 5.6);
+    L.box(9, 0.12, 8, 'cream', 0, 0.02, 0); L.rod(V(0, -0.3, 0), V(0, 6, 0), 0.09, 'copper'); var a = L.arrow(0x34d399, 0.09), pr = probe(L, 2, 0, [4, 3.4]), rings = L.group(0, 0.25, 0);
+    [1, 1.7, 2.7, 4].forEach(function (r) { var c = L.ring(r, 0.018, Lab3D.glow(0x5cc8ff, 0.8), 0, 0, 0, rings); c.rotation.x = PI / 2; }); [1.35, 2.2, 3.3].forEach(function (r, k) { var n = [6, 10, 14][k]; for (var i = 0; i < n; i++) L.compass(Math.cos(i / n * 2 * PI) * r, Math.sin(i / n * 2 * PI) * r); });
+    function I() { return (S.myst ? IX : S.I); } function r() { return Math.max(0.3, Math.hypot(pr.position.x, pr.position.z)); }   // units; the picture is 1 unit = 1 cm here
+    function B() { return 20 * I() / r() * 1; }   // μT with r in cm: μ₀I/2πr = 0.2 I / r(m) μT = 20 I / r(cm)
+    S.upd = function () { needles.forEach(function (o) { L.aim(o, I() === 0 ? { x: 0, z: -1 } : { x: o.z * S.dir, z: -o.x * S.dir }); }); };   // up current: B = ŷ × r̂
+    L.draw = function () { L.turn(); a.set(V(0.35, S.dir > 0 ? 3 : 5, 0), V(0, I() ? S.dir * 2 : 0, 0)); rings.visible = I() > 0; };
+    var si = L.slider('Current', 0, 10, 0.5, S.I, 'A', function (v) { S.I = v; S.upd(); }); L.check('Use the mystery current', false, function (v) { S.myst = v; si.disable(v); S.upd(); rec.clear(); });
+    var sd = L.slider('Probe distance r', 0.5, 4, 0.1, 2, 'cm', function (v) { pr.position.set(v, 0, 0); });
+    L.row(SK.button('🔄 Reverse the current', function () { S.dir *= -1; S.upd(); }));
+    L.help('Right-hand grip rule: thumb along the current, fingers curl the way the field goes round the wire. The circles are drawn further apart as the field gets weaker. In this tab 1 square of the bench scene is about 1 cm.');
+    L.readout(function () { return [['Current', S.myst ? '? A' : SK.fmt(S.I, 1) + ' A'], ['Distance r', SK.fmt(r(), 1) + ' cm'], ['B', SK.fmt(B(), 1) + ' μT']]; });
+    var rec = L.recorder({ cols: ['r / cm', '1/r / cm⁻¹', 'B / μT'], gx: 1, gy: 2, dp: [1, 2, 1], fit: 'origin', row: function () { return [r(), 1 / r(), B()]; }, graph: { xLabel: '1/r / cm⁻¹', yLabel: 'B / μT', xMax: 2, yMax: 100 }, gradUnit: 'μT cm' }); S.upd();
+  }
+  function sol(L) {
+    var S = L.S = { I: 1, n: 200, dir: 1, core: false }; L.view([0, 10.5, 10], [0, 0.3, 0.4], 38, 6.6); var C = L.group(0, 0.85, 0), core = L.cyl(0.42, 6.4, 'iron', 0, 0.85, 0), pr = null, W = 6, R = 0.8, a = L.arrow(0xffd23f, 0.1); core.rotation.z = PI / 2;
+    function wind() { C.children.slice().forEach(function (c) { C.remove(c); c.geometry.dispose(); }); L.coil(R, W, Math.round(S.n / 12), 0.065, 'copper', C); }
+    for (var i = -6; i <= 6; i++) for (var j = -3; j <= 3; j++) if (Math.abs(i * 1.05) > 3.4 || Math.abs(j) > 1) L.compass(i * 1.05, j * 1.15);
+    var sup = L.supply(-5.6, -4.4, { turn: 0.2 }); L.lead([-5.7, 0.5, -3.3], [-3, 0.3, -0.4], 'red'); L.lead([-4.8, 0.5, -3.4], [3, 0.3, -0.4], 'black');
+    function B() { return 4 * PI * 1e-7 * S.n / 0.3 * S.I * 1000 * (S.core ? 200 : 1); }   // mT, solenoid 30 cm long
+    S.upd = function () { needles.forEach(function (o) { var b = { x: 0, z: 0 }; [[3, 1], [-3, -1]].forEach(function (q) { var dx = o.x - q[0], r2 = dx * dx + o.z * o.z, k = q[1] / (r2 * Math.sqrt(r2)); b.x += dx * k; b.z += o.z * k; }); if (!S.I) b = { x: 0, z: -1 }; else { b.x *= S.dir; b.z *= S.dir; } L.aim(o, b); }); sup.set(SK.fmt(S.I, 1) + ' A'); };
+    var ln = L.label('N', 3.6, 1.9, 0, { size: 0.7, color: '#ff9aa5' }), ls = L.label('S', -3.6, 1.9, 0, { size: 0.7, color: '#9ac4ff' });
+    L.step = function (dt) { if (!S.core && Math.abs(B() - 2) <= 0.05) { S.h = (S.h || 0) + dt; if (S.h > 1) L.done('sol'); } else S.h = 0; };
+    L.draw = function () { L.turn(); core.visible = S.core; a.set(V(-1.4 * S.dir, 0.85, 0), V(S.I ? 2.8 * S.dir : 0, 0, 0)); ln.visible = ls.visible = S.I > 0; ln.position.x = 3.6 * S.dir; ls.position.x = -3.6 * S.dir; };
+    L.slider('Current', 0, 5, 0.1, S.I, 'A', function (v) { S.I = v; S.upd(); }); L.slider('Number of turns', 100, 600, 20, S.n, '', function (v) { S.n = v; wind(); }); L.check('Soft-iron core', false, function (v) { S.core = v; }); L.row(SK.button('🔄 Reverse the current', function () { S.dir *= -1; S.upd(); }));
+    L.help('The solenoid is 30 cm long. Outside, its field looks like that of a bar magnet; inside it is strong and uniform. B = μ₀nI, where n is the number of turns per metre. An iron core makes it far stronger (about 200 times here).');
+    L.readout(function () { return [['Current', SK.fmt(S.I, 1) + ' A'], ['Turns per metre', SK.fmt(S.n / 0.3, 0)], ['B in the middle', SK.fmt(B(), S.core ? 0 : 2) + ' mT']]; }); wind(); S.upd();
+  }
+})();
+</script>
+</body>
+</html>

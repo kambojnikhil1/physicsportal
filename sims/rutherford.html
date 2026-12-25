@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha scattering lab</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var EA = pick([4, 5, 6]), DMIN = 2 * 79 * 1.44 / EA;   // MeV; closest approach in fm
+  Lab3D.run({
+    id: 'rutherford', title: '⚛️ Alpha scattering lab',
+    tabs: [['foil', 'Gold foil'], ['atom', 'Inside the atom']],
+    active: { foil: 'back', atom: 'turn' },
+    missions: [
+      { id: 'back', title: 'It came back!', text: 'Gold foil: record the count rate at 4 or more angles, including one larger than 90°.', points: 10 },
+      { id: 'turn', title: 'Bounce one back', text: 'Inside the atom: aim an alpha particle so it turns through more than 120°.', points: 10 },
+      { id: 'close', title: 'Closest approach', text: 'A ' + EA + '.0 MeV alpha particle heads straight for a gold nucleus (Z = 79). How close does it get? Equate its kinetic energy to the electric potential energy.', points: 10, answer: { unit: '×10⁻¹⁵ m', check: function (v) { return SK.close(v, DMIN, 0.05) || 'Not quite. d = (2e)(79e) ÷ (4πε₀E), with E in joules (1 MeV = 1.6 × 10⁻¹³ J).'; } } }
+    ],
+    setup: function (L, tab) { (tab === 'foil' ? foil : atom)(L); },
+    tileTab: 'atom',
+    tile: function (L) { L.view([2, 3.4, 12], [0, 0, 0], 40, 5.6); var S = L.S; S.shots = []; [-2.4, -1.5, -0.8, -0.35, 0.18, 0.6, 1.1, 1.9, 2.8].forEach(function (b) { S.fire(b, true); }); L.keepDraw = true; return function (p) { S.tileP = p; }; }
+  });
+  function foil(L) {
+    var S = L.S = { a: 30, n: 0, t: 0, flash: 0, q: 0 }; L.view([2.5, 10.5, 12], [0, 1.2, 0], 38, 6); L.light(10); L.bench(); L.cyl(4.6, 0.3, 'dark', 0, 0.15, 0); L.cyl(4.7, 2.6, 'glass', 0, 1.6, 0, null, 4.7, true);
+    var pr = L.screen(9, 9, 900, 900, 0, 0.31, 0); pr.material.transparent = true; pr.rotation.x = -PI / 2; pr.paint(function (c) { c.clearRect(0, 0, 900, 900); c.translate(450, 450); c.strokeStyle = c.fillStyle = '#e8eefc'; c.font = '700 24px Inter, sans-serif'; c.textAlign = 'center'; for (var a = 0; a < 360; a += 5) { var t = a * PI / 180, d = a > 180 ? 360 - a : a; c.lineWidth = a % 30 ? 2 : 4; c.beginPath(); c.moveTo(Math.cos(t) * 400, Math.sin(t) * 400); c.lineTo(Math.cos(t) * (a % 30 ? 414 : 424), Math.sin(t) * (a % 30 ? 414 : 424)); c.stroke(); if (a % 30 === 0) c.fillText(d + '°', Math.cos(t) * 366, Math.sin(t) * 366 + 8); } c.setTransform(1, 0, 0, 1, 0, 0); });
+    var src = L.group(-3.5, 1.5, 0); L.box(1.3, 1.3, 1.3, 'iron', -0.2, 0, 0, src, 0.1); L.label('alpha source in lead', -0.3, 1.25, 0, { parent: src, size: 0.36 }); L.cyl(0.1, 0.1, 'black', 0.47, 0, 0, src).rotation.z = PI / 2; var fo = L.box(0.03, 1.5, 1.5, 'gold', 0, 1.5, 0, null, 0.005); L.ring(0.95, 0.07, 'steel', 0, 1.5, 0).rotation.y = PI / 2; L.rod(V(0, 0.3, 0), V(0, 0.6, 0), 0.07, 'steel'); L.label('gold foil', 0, 2.8, 0, { size: 0.36 });
+    var arm = L.group(0, 0, 0); L.box(3.4, 0.1, 0.2, 'alu', 1.9, 0.4, 0, arm); var det = L.group(3.4, 1.5, 0, arm); L.cyl(0.45, 0.9, 'plastic', 0.35, 0, 0, det).rotation.z = PI / 2; var sc = L.cyl(0.42, 0.06, Lab3D.glow(0x5cff9a, 0.2), -0.13, 0, 0, det); sc.rotation.z = PI / 2; L.box(0.12, 1.1, 0.12, 'steel', 0.3, -0.6, 0, det); L.label('detector', 0.3, 0.9, 0, { parent: det, size: 0.36 });
+    var N = 70, P = L.swarm(N, 0.055, Lab3D.glow(0xffb020, 2)), ps = []; function ang() { var r = Math.random(); if (r < 0.86) return (Math.random() - 0.5) * 0.12; if (r < 0.985) return (Math.random() - 0.5) * 0.9; return (Math.random() - 0.5) * 2 * PI; }
+    for (var i = 0; i < N; i++) ps.push({ u: i / N, a: ang(), y: (Math.random() - 0.5) * 0.12 });
+    function rate(d) { var s = Math.sin(Math.max(d, 5) * PI / 360); return d < 5 ? 90000 : Math.min(90000, 3.0 / Math.pow(s, 4)); }   // counts per minute, 1/sin⁴(θ/2)
+    L.step = function (dt) { S.flash = Math.max(0, S.flash - dt * 8); S.q += dt * Math.min(25, rate(Math.abs(S.a)) / 60); if (S.q > 1 && Math.random() < 0.3) { S.q = 0; S.flash = 1; SK.sound.tone(1800, 0.02, 'square', 0.03); } ps.forEach(function (p) { p.u += dt * 0.55; if (p.u > 1) { p.u -= 1; p.a = ang(); } }); };
+    L.draw = function () { arm.rotation.y = -S.a * PI / 180; sc.material.emissiveIntensity = 0.2 + S.flash * 3; ps.forEach(function (p, i) { var x, z = 0; if (p.u < 0.45) x = -3 + p.u / 0.45 * 3; else { var r = (p.u - 0.45) / 0.55 * 4.1; x = Math.cos(p.a) * r; z = Math.sin(p.a) * r; } P.put(i, x, 1.5 + p.y, z, 1); }); P.done(); };
+    L.slider('Detector angle', 0, 165, 5, S.a, '°', function (v) { S.a = v; });
+    L.help('Most alpha particles go straight through, so the atom is mostly empty space. A few turn through big angles and about 1 in 8000 come back: the positive charge and nearly all the mass must be in a tiny nucleus. The table shows the count in one minute.');
+    L.readout(function () { return [['Detector at', S.a + '°'], ['Count rate', Math.round(rate(S.a)).toLocaleString('en-GB') + ' per minute']]; });
+    var rec = L.recorder({ cols: ['Angle / °', 'Counts per minute'], dp: [0, 0], fit: false, row: function () { var m = rate(S.a); return [S.a, Math.max(0, Math.round(m + (Math.random() - 0.5) * 2 * Math.sqrt(m)))]; }, graph: { xLabel: 'angle / °', yLabel: 'counts per minute', xMax: 180, yMax: 1000, autoY: false } });
+    rec.onchange = function (r) { if (r.length >= 4 && r.some(function (q) { return q[0] > 90; })) L.done('back'); };
+  }
+  function atom(L) {
+    // 1 unit = 20 fm
+    var S = L.S = { b: 20, E: EA, Z: 79, shots: [], tileP: null }; L.view([1.8, 4, 13.5], [0, 0, 0], 40, 6.6); L.light(10); L.stage.style.background = 'radial-gradient(circle at 50% 50%,#1c2c5e,#070c1e 75%)';
+    var nu = L.group(0, 0, 0); function build() { nu.children.slice().forEach(function (c) { nu.remove(c); }); var A = { 79: 197, 47: 108, 13: 27 }[S.Z], n = Math.min(90, A), R = 1.2 * Math.pow(A, 1 / 3) / 20; for (var i = 0; i < n; i++) { var y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; L.ball(R * 0.3, Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1 < S.Z / A ? 'red' : 0x8b96a8, Math.cos(a) * r * R, y * R, Math.sin(a) * r * R, nu); } } build(); L.halo(0xff6a5a, 2.4, 0, 0, 0); var nl = L.label('gold nucleus', 0, 1.2, 0, { size: 0.42 }); nl.visible = !L.tile; var aim = L.line(0xffffff, 2, { opacity: 0.35 });
+    S.fire = function (b, tile) { // b in units; integrates Coulomb repulsion (2D, x to the right)
+      var k = 2 * S.Z * 1.44 / 20, m = 1, E = S.E, x = -9, y = b, v = Math.sqrt(2 * Math.max(0.2, E - k / Math.hypot(x, y))), vx = v, vy = 0, pts = [V(x, y, 0)], dt = 0.004, min = 99, i; for (i = 0; i < 9000; i++) { var r2 = x * x + y * y, r = Math.sqrt(r2), f = k / r2 / r; vx += f * x * dt; vy += f * y * dt; x += vx * dt; y += vy * dt; min = Math.min(min, r); if (i % 5 === 0) pts.push(V(x, y, 0)); if (Math.abs(x) > 9.2 || Math.abs(y) > 7) break; }
+      var ln = L.line(0xffc04d, 2000, { opacity: tile ? 0.4 : 0.8 }), al = L.group(0, 0, 0); [[0.09, 0, 'red'], [-0.09, 0, 'red'], [0, 0.09, 0x8b96a8], [0, -0.09, 0x8b96a8]].forEach(function (q) { L.ball(0.11, q[2], q[0], q[1], 0, al); }); L.halo(0xffb020, 0.9, 0, 0, 0, al); if (tile) ln.set(pts);
+      var s = { p: pts, ln: ln, al: al, i: 0, off: tile ? S.shots.length * 0.37 % 1 : 0, ang: Math.abs(Math.atan2(vy, vx)) * 180 / PI, min: min * 20 }; S.shots.push(s); if (S.shots.length > 9 && !tile) { var o = S.shots.shift(); L.root.remove(o.ln); L.root.remove(o.al); } return s;
+    };
+    L.step = function () { S.shots.forEach(function (s) { if (s.i < s.p.length - 1) { s.i = Math.min(s.p.length - 1, s.i + 2.2); if (s.i >= s.p.length - 1 && !L.tile) { S.res = s; if (s.ang > 120) L.done('turn'); } } }); };
+    L.draw = function () { nu.rotation.y = L.time * 0.2; S.shots.forEach(function (s) { var i = S.tileP !== null ? ((S.tileP + s.off) % 1) * (s.p.length - 1) : s.i; s.al.position.copy(s.p[Math.floor(i)]); if (S.tileP === null) { s.ln.set(s.p.slice(0, Math.floor(i) + 1)); s.al.visible = i < s.p.length - 1; } }); aim.visible = !L.tile; aim.set([V(-9, S.b / 20, 0), V(6, S.b / 20, 0)]); };
+    L.slider('Aim: distance off centre', -80, 80, 1, S.b, 'fm', function (v) { S.b = v; }); L.slider('Alpha energy', 3, 9, 0.5, S.E, 'MeV', function (v) { S.E = v; }); L.pick('Nucleus', [[79, 'Gold (Z = 79)'], [47, 'Silver (Z = 47)'], [13, 'Aluminium (Z = 13)']], 79, function (v) { S.Z = +v; nl.set({ 79: 'gold', 47: 'silver', 13: 'aluminium' }[v] + ' nucleus'); build(); });
+    L.row(SK.button('Fire an alpha particle', function () { S.fire(S.b / 20); SK.sound.tone(700, 0.15, 'sine', 0.12, 1500); }, 'go'), SK.button('Clear', function () { S.shots.forEach(function (s) { L.root.remove(s.ln); L.root.remove(s.al); }); S.shots = []; S.res = null; }));
+    L.help('The positive nucleus repels the positive alpha particle: the force follows an inverse-square law. Only a very close hit gives a big angle. 1 fm = 10⁻¹⁵ m; the whole gold atom would be about 270 000 fm across, over 1000 times wider than this view.');
+    L.readout(function () { var r = S.res; return [['Turned through', r ? SK.fmt(r.ang, 0) + '°' : '—'], ['Closest distance', r ? SK.fmt(r.min, 0) + ' fm' : '—'], ['Energy', SK.fmt(S.E, 1) + ' MeV']]; });
+  }
+})();
+</script>
+</body>
+</html>

@@ -56,6 +56,10 @@ The homepage links to pages anyone can use without signing up (migration `0020_g
 
 Setup: run `supabase/migrations/0021_insights.sql`; see [docs/SETUP.md](docs/SETUP.md).
 
+## Add questions
+
+See [docs/ADDING-QUESTIONS.md](docs/ADDING-QUESTIONS.md).
+
 ## Import from Canvas
 
 Courses → **Import from Canvas**. Run `tools/canvas-export.js` in the browser console on your Canvas site

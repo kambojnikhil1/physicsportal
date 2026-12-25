@@ -1,4 +1,5 @@
 import { sb, q, rpc, imageUrl } from '../../supa.js';
+import { optimizeFile } from '../../course/images.js';
 import {
   h, clear, card, pageHead, modal, field, select, formData, toast, errorToast, confirmBox,
   levelLabel, levelOptions, DIFFICULTY, badge, debounce, add } from '../../ui.js';
@@ -149,8 +150,12 @@ export function questionBrowser(look, opts = {}) {
 
   async function selectAllMatching() {
     try {
-      const ids = await q(applyFilters(sb.from('questions').select('id')).range(0, 4999));
-      ids.forEach((r) => chosen.add(r.id));
+      // The server returns at most 1000 rows at a time.
+      for (let from = 0; ; from += 1000) {
+        const ids = await q(applyFilters(sb.from('questions').select('id')).order('id').range(from, from + 999));
+        ids.forEach((r) => chosen.add(r.id));
+        if (ids.length < 1000) break;
+      }
       run();
     } catch (e) { errorToast(e); }
   }
@@ -306,9 +311,10 @@ export function questionEditor(qn, look, onSaved, presetPaper = null) {
   };
   const imgSrc = (path) => imageUrl(path);
   const upload = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', multiple: true, onchange: async (e) => {
-    for (const file of e.target.files) {
+    for (const original of e.target.files) {
+      const file = await optimizeFile(original);  // smaller picture, text and lines kept sharp
       const path = `custom/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-      const { error } = await sb.storage.from('question-images').upload(path, file, { upsert: false, contentType: file.type });
+      const { error } = await sb.storage.from('question-images').upload(path, file, { upsert: false, contentType: file.type, cacheControl: '31536000' });
       if (error) { errorToast(error); continue; }
       const dims = await new Promise((res) => { const im = new Image(); im.onload = () => res({ width: im.naturalWidth, height: im.naturalHeight }); im.onerror = () => res({}); im.src = URL.createObjectURL(file); });
       images.push({ path, placeholder: '{{figure}}', ...dims });
