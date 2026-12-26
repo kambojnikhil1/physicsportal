@@ -5,272 +5,344 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Waves lab</title>
 <link rel="stylesheet" href="kit.css">
-<style>
-  .wa-stage { height: 330px; }
-  :root.fs .wa-stage { height: 50vh; min-height: 330px; }
-  .wa-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
-  .wa-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .wa-pick { display: flex; gap: 6px; align-items: center; }
-  .wa-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
-  .wa-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
-</style>
 </head>
 <body>
 <div id="app"></div>
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="kit3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var SK = window.SimKit, el = SK.el;
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  var L = 2.0, NS = 120, DX = L / NS;                       // string: 2 m long, 120 segments
-  var TENSION = { low: 0.8, high: 1.6, x: pick([1.0, 1.2, 1.4]) };   // wave speed on the string (m/s)
-  var MYST_F = pick([262, 330, 392, 440, 523, 587, 659]);  // mystery note (Hz)
-  var MISSIONS = [
-    { id: 'speed', title: 'Mystery string', text: 'Choose the mystery tension. Use the ruler to measure the wavelength and read the frequency. Wave speed v = f × λ.', points: 10,
-      answer: { unit: 'm/s', check: function (v) { return SK.close(v, TENSION.x, 0.07) || 'Not quite. Measure one whole wavelength (crest to crest) in metres, then v = f λ.'; } } },
-    { id: 'standing', title: 'Standing wave', text: 'Fix the far end and find a frequency that makes a big standing wave, with still points (nodes) and big loops.', points: 10 },
-    { id: 'diffract', title: 'Spread it out', text: 'In the ripple tank, send waves through a gap. Make the gap about the same size as the wavelength, so the waves spread out the most.', points: 10 },
-    { id: 'pitch', title: 'Match the note', text: 'Play the mystery note, then move the frequency slider until your sound has the same pitch.', points: 10 }
-  ];
-
-  var S = { tab: 'string', f: 1.0, A: 5, tension: 'low', end: 'fixed', damp: 0.1, mode: 'osc', t: 0, sinceChange: 0, watch: 0, watchOn: false,
-    rmode: 'gap', lam: 2, gap: 3, sep: 4, rt: 0, held: 0,
-    sf: 440, samp: 0.6, play: false, phase: 0 };
-  var y = new Float64Array(NS + 1), y0 = new Float64Array(NS + 1), yn = new Float64Array(NS + 1);
-
-  var app = document.getElementById('app');
-  var stage = el('canvas', { class: 'sk-stage wa-stage', role: 'img', 'aria-label': 'Waves' });
-  var meters = el('div', { class: 'wa-meters', 'aria-live': 'off' });
-  var help = el('p', { class: 'sk-help' });
-  var controls = el('div');
-  var missions;
-
-  // ---------- String: the wave equation, step by step ----------
-  function stepString(dt) {
-    var c = TENSION[S.tension], r2 = Math.pow(c * dt / DX, 2), d = S.damp * 0.6 * dt;
-    S.t += dt; S.sinceChange += dt; if (S.watchOn) S.watch += dt;
-    var drive;
-    if (S.mode === 'osc') drive = S.A / 100 * Math.sin(2 * Math.PI * S.f * S.t);
-    else drive = S.pulseT !== undefined && S.t - S.pulseT < 0.25 ? S.A / 100 * Math.sin(Math.PI * (S.t - S.pulseT) / 0.25) : 0;
-    yn[0] = drive;
-    for (var i = 1; i < NS; i++) yn[i] = (2 * y[i] - y0[i] * (1 - d) + r2 * (y[i + 1] - 2 * y[i] + y[i - 1])) / (1 + d);
-    if (S.end === 'fixed') yn[NS] = 0;
-    else if (S.end === 'loose') yn[NS] = yn[NS - 1];
-    else { var k = (c * dt - DX) / (c * dt + DX); yn[NS] = y[NS - 1] + k * (yn[NS - 1] - y[NS]); }   // no end: the wave leaves
-    for (i = 0; i <= NS; i++) { y0[i] = y[i]; y[i] = yn[i]; }
-    // Standing wave check: fixed end, driving near a natural frequency n v / 2L (n ≥ 2), for long enough
-    if (missions && S.mode === 'osc' && S.end === 'fixed' && S.damp <= 0.3 && S.sinceChange > 8) {
-      var n = Math.round(S.f * 2 * L / c);
-      if (n >= 2 && Math.abs(S.f - n * c / (2 * L)) < 0.04 * S.f) missions.complete('standing', 100, stage);
-    }
-  }
-  // ---------- Ripple tank: waves added up from their sources ----------
-  var GW = 180, GH = 108, CM = 6;                  // grid cells, cells per cm (tank 30 cm × 18 cm)
-  var off = document.createElement('canvas'); off.width = GW; off.height = GH;
-  var octx = off.getContext('2d'), img = octx.createImageData(GW, GH);
-  function rippleField() {
-    var k = 2 * Math.PI / S.lam, w = 2 * Math.PI * 6 / S.lam, t = S.rt, data = img.data;
-    var bx = 10, src = [];
-    if (S.rmode === 'one') src = [[4, 9]];
-    if (S.rmode === 'two') src = [[4, 9 - S.sep / 2], [4, 9 + S.sep / 2]];
-    var gapPts = [];
-    if (S.rmode === 'gap') { var m = Math.max(3, Math.round(S.gap * 3)); for (var q = 0; q < m; q++) gapPts.push(9 - S.gap / 2 + (q + 0.5) * S.gap / m); }
-    var th1 = 35 * Math.PI / 180, lam2 = S.lam * 0.6, k2 = 2 * Math.PI / lam2, th2 = Math.asin(Math.sin(th1) * 0.6), x0 = 15;
-    for (var j = 0; j < GH; j++) for (var i = 0; i < GW; i++) {
-      var x = i / CM, yy = j / CM, v = 0;
-      if (S.rmode === 'gap') {
-        if (x < bx) v = Math.cos(k * x - w * t);
-        else if (x < bx + 0.4) v = Math.abs(yy - 9) < S.gap / 2 ? Math.cos(k * x - w * t) : 0;
-        else { for (var g = 0; g < gapPts.length; g++) { var r = Math.hypot(x - bx, yy - gapPts[g]); v += Math.cos(k * (r + bx) - w * t) / Math.sqrt(r + 0.6); } v *= 1.6 / gapPts.length * Math.sqrt(Math.min(gapPts.length, 6)); }
-      } else if (S.rmode === 'refr') {
-        if (x < x0) v = Math.cos(k * (x * Math.cos(th1) + yy * Math.sin(th1)) - w * t);
-        else v = Math.cos(k * x0 * Math.cos(th1) + k2 * ((x - x0) * Math.cos(th2)) + k * yy * Math.sin(th1) - w * t);
-      } else {
-        for (var s = 0; s < src.length; s++) { var r2 = Math.hypot(x - src[s][0], yy - src[s][1]); v += Math.cos(k * r2 - w * t) / Math.sqrt(r2 * 0.5 + 0.6); }
-      }
-      var o = (j * GW + i) * 4, b = Math.max(-1.6, Math.min(1.6, v)) / 1.6;
-      data[o] = 20 + 60 * (b + 1); data[o + 1] = 70 + 80 * (b + 1); data[o + 2] = 130 + 62 * (b + 1); data[o + 3] = 255;
-      if (S.rmode === 'gap' && x >= bx && x < bx + 0.5 && Math.abs(yy - 9) >= S.gap / 2) { data[o] = 148; data[o + 1] = 163; data[o + 2] = 184; }
-      if (S.rmode === 'refr' && x >= x0) { data[o] = data[o] * 0.8; data[o + 1] = data[o + 1] * 0.9; }
-    }
-    octx.putImageData(img, 0, 0);
-  }
-
-  var loop = SK.loop(function (dt) {
-    if (S.tab === 'string') stepString(dt);
-    else if (S.tab === 'ripple') {
-      S.rt += dt;
-      if (S.rmode === 'gap' && S.gap <= S.lam * 1.2) { S.held += dt; if (S.held > 3 && missions) missions.complete('diffract', 100, stage); } else S.held = 0;
-    } else S.phase += dt;
-  }, draw, { dt: 1 / 240 });
-
-  // ---------- Controls ----------
-  var tabs = SK.tabs([{ value: 'string', label: 'Wave on a string' }, { value: 'ripple', label: 'Ripple tank' }, { value: 'sound', label: 'Sound' }], 'string', function (t) { setTab(t); });
-  function sel(id, label, opts, value, onChange) {
-    var s = el('select', { id: id });
-    opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: o[0] === value ? '' : null }, o[1])); });
-    s.addEventListener('change', function () { onChange(s.value); });
-    return el('span', { class: 'wa-pick' }, el('label', { for: id }, label), s);
-  }
-  function changed() { S.sinceChange = 0; }
-  var sF = SK.slider({ label: 'Frequency', min: 0.2, max: 3, step: 0.05, value: S.f, decimals: 2, unit: 'Hz', onInput: function (v) { S.f = v; changed(); } });
-  var sA = SK.slider({ label: 'Amplitude', min: 1, max: 10, step: 0.5, value: S.A, decimals: 1, unit: 'cm', onInput: function (v) { S.A = v; changed(); } });
-  var sD = SK.slider({ label: 'Damping', min: 0, max: 1, step: 0.05, value: S.damp, decimals: 2, format: function (v) { return +v === 0 ? 'none' : (+v).toFixed(2); }, onInput: function (v) { S.damp = v; changed(); } });
-  var sSp = SK.slider({ label: 'Slow motion', min: 0.25, max: 1, step: 0.25, value: 1, decimals: 2, format: function (v) { return +v === 1 ? 'normal' : '×' + v; }, onInput: function (v) { loop.speed = v; } });
-  var watchBtn = SK.button('⏱ Start timer', function () { S.watchOn = !S.watchOn; watchBtn.textContent = S.watchOn ? '⏱ Stop timer' : '⏱ Start timer'; }, '');
-  var sLam = SK.slider({ label: 'Wavelength', min: 1, max: 4, step: 0.25, value: S.lam, decimals: 2, unit: 'cm', onInput: function (v) { S.lam = v; } });
-  var sGap = SK.slider({ label: 'Gap width', min: 1, max: 12, step: 0.5, value: S.gap, decimals: 1, unit: 'cm', onInput: function (v) { S.gap = v; } });
-  var sSep = SK.slider({ label: 'Source separation', min: 2, max: 10, step: 0.5, value: S.sep, decimals: 1, unit: 'cm', onInput: function (v) { S.sep = v; } });
-  var sSF = SK.slider({ label: 'Frequency', min: 100, max: 1000, step: 1, value: S.sf, decimals: 0, unit: 'Hz', onInput: function (v) { S.sf = v; if (S.play) SK.sound.hum(v, S.samp); } });
-  var sSA = SK.slider({ label: 'Loudness (amplitude)', min: 0.1, max: 1, step: 0.05, value: S.samp, decimals: 2, format: function (v) { return Math.round(v * 100) + '%'; }, onInput: function (v) { S.samp = v; if (S.play) SK.sound.hum(S.sf, v); } });
-  var playBtn = SK.button('🔈 Play my sound', function () {
-    S.play = !S.play; playBtn.textContent = S.play ? '🔇 Stop my sound' : '🔈 Play my sound'; playBtn.classList.toggle('on', S.play);
-    if (S.play) { if (!SK.sound.on) SK.toast('Turn the sound on first (🔊 at the top)'); SK.sound.hum(S.sf, S.samp); } else SK.sound.hum(null);
-  }, '');
-
-  function setTab(t) {
-    if (S.play) { S.play = false; SK.sound.hum(null); playBtn.textContent = '🔈 Play my sound'; playBtn.classList.remove('on'); }
-    S.tab = t; tabs.set(t); var rows = [];
-    if (t === 'string') {
-      help.textContent = 'The oscillator on the left shakes the end of the string up and down. The wave carries energy along the string, but each bit of string only moves up and down (a transverse wave). Use the ruler (in cm) and the timer.';
-      rows.push(el('div', { class: 'sk-row' }, sF, sA));
-      rows.push(el('div', { class: 'sk-row' },
-        sel('wa-mode', 'Source', [['osc', 'Oscillate'], ['pulse', 'Single pulse']], S.mode, function (v) { S.mode = v; changed(); }),
-        sel('wa-tension', 'Tension', [['low', 'Low'], ['high', 'High'], ['x', 'Mystery']], S.tension, function (v) { S.tension = v; resetString(); }),
-        sel('wa-end', 'Far end', [['fixed', 'Fixed'], ['loose', 'Loose'], ['none', 'No end']], S.end, function (v) { S.end = v; changed(); }), sD));
-      rows.push(el('div', { class: 'sk-row' }, SK.button('〰 Send a pulse', function () { S.mode = 'pulse'; document.getElementById('wa-mode').value = 'pulse'; S.pulseT = S.t; }, ''),
-        watchBtn, SK.button('↺ Reset timer', function () { S.watch = 0; }, ''), SK.button('↺ Flatten string', resetString, ''), sSp));
-      if (missions) missions.setActive('speed');
-    } else if (t === 'ripple') {
-      help.textContent = 'A ripple tank seen from above: bright lines are crests. Waves spread out (diffract) as they pass through a gap, most when the gap is about one wavelength wide. Waves slow down in shallow water, so the wavelength gets shorter and the waves change direction (refraction).';
-      var modeSel = sel('wa-rmode', 'Show', [['gap', 'Waves through a gap'], ['one', 'One dipper'], ['two', 'Two dippers (interference)'], ['refr', 'Into shallow water (refraction)']], S.rmode, function (v) { S.rmode = v; setTab('ripple'); });
-      rows.push(el('div', { class: 'sk-row' }, modeSel, sLam));
-      if (S.rmode === 'gap') rows.push(el('div', { class: 'sk-row' }, sGap));
-      if (S.rmode === 'two') rows.push(el('div', { class: 'sk-row' }, sSep));
-      if (missions) missions.setActive('diffract');
-    } else {
-      help.textContent = 'The loudspeaker cone pushes and pulls on the air, making compressions (particles close together) and rarefactions (far apart) that travel out at about 340 m/s: a longitudinal wave. Higher frequency → higher pitch and shorter wavelength. Bigger amplitude → louder.';
-      rows.push(el('div', { class: 'sk-row' }, sSF, sSA));
-      rows.push(el('div', { class: 'sk-row' }, playBtn,
-        SK.button('🎵 Play the mystery note', function () { if (!SK.sound.on) SK.toast('Turn the sound on first (🔊 at the top)'); var was = S.play; if (was) SK.sound.hum(null); SK.sound.tone(MYST_F, 1.2, 'sine', 0.25); if (was) setTimeout(function () { if (S.play) SK.sound.hum(S.sf, S.samp); }, 1300); }, ''),
-        SK.button('✔ Check my match', function () {
-          var e = (S.sf - MYST_F) / MYST_F;
-          if (Math.abs(e) <= 0.025) { if (missions) missions.complete('pitch', 100, stage); }
-          else { SK.sound.buzz(); SK.toast(e < 0 ? 'Not yet: the mystery note is higher' : 'Not yet: the mystery note is lower'); }
-        }, '')));
-      if (missions) missions.setActive('pitch');
-    }
-    controls.replaceChildren.apply(controls, rows);
-    loop.start();
-  }
-  function resetString() { y.fill(0); y0.fill(0); yn.fill(0); S.t = 0; changed(); }
-
-  // ---------- Drawing ----------
-  function draw() {
-    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
-    ctx.clearRect(0, 0, w, h);
-    if (S.tab === 'string') drawString(ctx, w, h, ink, dim);
-    else if (S.tab === 'ripple') drawRipple(ctx, w, h, ink, dim);
-    else drawSound(ctx, w, h, ink, dim);
-    meterDraw();
-  }
-  function drawString(ctx, w, h, ink, dim) {
-    var l = 60, r = w - 40, mid = h * 0.45, sx = (r - l) / L, sy = Math.min(9, (h * 0.45 - 20) / 12);   // px per cm
-    // Reference line, ruler
-    ctx.strokeStyle = SK.color('--line'); ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(l, mid); ctx.lineTo(r, mid); ctx.stroke(); ctx.setLineDash([]);
-    var ry = h - 46;
-    ctx.fillStyle = 'rgba(250,204,21,.16)'; ctx.fillRect(l, ry, r - l, 26);
-    ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    for (var cm = 0; cm <= 200; cm += 2) { var x = l + cm / 100 * sx, len = cm % 20 === 0 ? 12 : cm % 10 === 0 ? 8 : 4; ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x, ry + len); ctx.stroke(); if (cm % 20 === 0) ctx.fillText(String(cm), x, ry + 13); }
-    ctx.textAlign = 'right'; ctx.fillText('cm', l - 6, ry + 4);
-    // Vertical scale (cm)
-    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    for (var v = -10; v <= 10; v += 5) { var yy = mid - v * sy; ctx.fillRect(l - 14, yy, 6, 1); ctx.fillText(String(v), l - 18, yy); }
-    // Oscillator and the far end
-    ctx.fillStyle = '#475569'; ctx.fillRect(4, mid - 40, 40, 80); ctx.fillStyle = '#94a3b8'; ctx.fillRect(40, mid - y[0] * 100 * sy - 5, l - 40, 10);
-    if (S.end === 'fixed') { ctx.fillStyle = dim; ctx.fillRect(r, mid - 50, 10, 100); }
-    else if (S.end === 'loose') { ctx.strokeStyle = dim; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(r + 6, mid - 60); ctx.lineTo(r + 6, mid + 60); ctx.stroke(); ctx.strokeStyle = SK.color('--c3'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r + 6, mid - y[NS] * 100 * sy, 7, 0, 7); ctx.stroke(); }
-    else { ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('…', r + 4, mid); }
-    // The string, as beads
-    ctx.strokeStyle = SK.color('--c1'); ctx.lineWidth = 2; ctx.beginPath();
-    for (var i = 0; i <= NS; i++) { var px = l + i * DX * sx, py = mid - y[i] * 100 * sy; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
-    ctx.stroke();
-    for (i = 0; i <= NS; i += 4) { ctx.fillStyle = i % 20 === 0 ? SK.color('--c2') : SK.color('--c1'); ctx.beginPath(); ctx.arc(l + i * DX * sx, mid - y[i] * 100 * sy, i % 20 === 0 ? 4.5 : 3, 0, 7); ctx.fill(); }
-  }
-  function drawRipple(ctx, w, h, ink, dim) {
-    rippleField();
-    var sc = Math.min((w - 20) / GW, (h - 30) / GH), dw = GW * sc, dh = GH * sc, ox = (w - dw) / 2, oy = 6;
-    ctx.imageSmoothingEnabled = true; ctx.drawImage(off, ox, oy, dw, dh);
-    ctx.strokeStyle = dim; ctx.lineWidth = 2; ctx.strokeRect(ox, oy, dw, dh);
-    // 1 cm scale bar
-    var cmPx = CM * sc; ctx.fillStyle = ink; ctx.fillRect(ox + 8, oy + dh + 8, cmPx * 5, 3);
-    ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('5 cm', ox + 12 + cmPx * 5, oy + dh + 3);
-    if (S.rmode === 'refr') { ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('deep', ox + 7 * cmPx, oy + 6); ctx.fillText('shallow', ox + 22 * cmPx, oy + 6); }
-    if (S.rmode === 'one' || S.rmode === 'two') { ctx.fillStyle = '#fbbf24'; (S.rmode === 'one' ? [9] : [9 - S.sep / 2, 9 + S.sep / 2]).forEach(function (yy) { ctx.beginPath(); ctx.arc(ox + 4 * cmPx, oy + yy * cmPx, 4, 0, 7); ctx.fill(); }); }
-  }
-  function drawSound(ctx, w, h, ink, dim) {
-    var top = 20, bh = h * 0.55, mid = top + bh / 2, l = 70, r = w - 20, metres = 2.0, sx = (r - l) / metres;
-    var lam = 340 / S.sf, k = 2 * Math.PI / lam, vis = 1.2 + S.sf / 400;   // slowed-down animation
-    var ph = S.phase * vis * 2 * Math.PI;
-    // Speaker
-    var cone = Math.sin(ph) * 6 * S.samp;
-    ctx.fillStyle = '#334155'; ctx.fillRect(8, mid - 30, 28, 60);
-    ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.moveTo(36, mid - 22); ctx.lineTo(52 + cone, mid - 44); ctx.lineTo(52 + cone, mid + 44); ctx.lineTo(36, mid + 22); ctx.closePath(); ctx.fill();
-    // Air particles: displaced along the direction of travel
-    ctx.fillStyle = SK.color('--c1');
-    for (var j = 0; j < 9; j++) for (var i = 0; i < 70; i++) {
-      var x0 = (i + (j % 2) * 0.5) / 70 * metres, d = Math.sin(k * x0 - ph) * 0.1 * S.samp;
-      ctx.beginPath(); ctx.arc(l + (x0 - d) * sx, top + 8 + j * (bh - 16) / 8, 2.2, 0, 7); ctx.fill();
-    }
-    // Wavelength marker
-    if (lam < metres) {
-      var c0 = ((ph / k) % lam + lam) % lam, xA = l + c0 * sx, xB = xA + lam * sx;
-      if (xB > r) { xA -= lam * sx; xB -= lam * sx; }
-      if (xA >= l) { ctx.strokeStyle = SK.color('--c3'); ctx.fillStyle = SK.color('--c3'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xA, top + bh + 6); ctx.lineTo(xB, top + bh + 6); ctx.stroke(); ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('λ = ' + SK.fmt(lam, 2) + ' m', (xA + xB) / 2, top + bh + 9); }
-    }
-    // Oscilloscope trace (what a microphone records)
-    var oy = top + bh + 30, oh = h - oy - 8;
-    ctx.fillStyle = '#052e16'; ctx.fillRect(l, oy, r - l, oh);
-    ctx.strokeStyle = 'rgba(74,222,128,.25)'; ctx.lineWidth = 1; for (var g = 1; g < 10; g++) { ctx.beginPath(); ctx.moveTo(l + g * (r - l) / 10, oy); ctx.lineTo(l + g * (r - l) / 10, oy + oh); ctx.stroke(); }
-    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.beginPath();
-    var cycles = S.sf / 100;   // time base: 10 ms across the screen
-    for (var q = 0; q <= 300; q++) { var xx = l + q / 300 * (r - l), yy = oy + oh / 2 - Math.sin(q / 300 * cycles * 2 * Math.PI + ph * 0.3) * (oh / 2 - 6) * S.samp; q ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
-    ctx.stroke();
-    ctx.fillStyle = dim; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('1 ms / div', l - 4, oy + oh / 2);
-  }
-  function meterDraw() {
-    var parts = [];
-    if (S.tab === 'string') {
-      parts.push(el('span', null, 'frequency ', el('span', { class: 'wa-big' }, SK.fmt(S.f, 2) + ' Hz')));
-      parts.push(el('span', null, 'timer ', el('span', { class: 'wa-big' }, SK.fmt(S.watch, 2) + ' s')));
-      if (S.tension !== 'x') parts.push(el('span', null, 'wave speed ', el('b', null, TENSION[S.tension] + ' m/s')));
-      else parts.push(el('span', { class: 'wa-tag' }, 'Mystery tension: speed unknown'));
-    } else if (S.tab === 'ripple') {
-      parts.push(el('span', null, 'wavelength ', el('span', { class: 'wa-big' }, SK.fmt(S.lam, 2) + ' cm')));
-      if (S.rmode === 'gap') { parts.push(el('span', null, 'gap ', el('span', { class: 'wa-big' }, SK.fmt(S.gap, 1) + ' cm'))); parts.push(el('span', { class: 'wa-tag' }, S.gap <= S.lam * 1.2 ? 'Gap ≈ wavelength: lots of spreading' : S.gap > 3 * S.lam ? 'Wide gap: little spreading' : 'Some spreading')); }
-      if (S.rmode === 'refr') parts.push(el('span', { class: 'wa-tag' }, 'Shallow water: slower, shorter wavelength, bends towards the normal'));
-      if (S.rmode === 'two') parts.push(el('span', { class: 'wa-tag' }, 'Calm lines: crest meets trough and they cancel'));
-    } else {
-      parts.push(el('span', null, 'frequency ', el('span', { class: 'wa-big' }, S.sf + ' Hz')));
-      parts.push(el('span', null, 'wavelength ', el('span', { class: 'wa-big' }, SK.fmt(340 / S.sf, 2) + ' m')));
-      parts.push(el('span', null, 'speed of sound in air ', el('b', null, '340 m/s')));
-    }
-    meters.replaceChildren.apply(meters, parts);
-  }
-
-  SK.host.connect('waves').then(function () {
-    missions = SK.missions(MISSIONS);
-    app.append.apply(app, SK.layout({
-      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🌊 Waves lab'), tabs, SK.sound.button()),
-      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, help], foot: [missions.el] }));
-    var t = SK.host.preset.tab;
-    setTab(t === 'ripple' || t === 'sound' ? t : 'string');
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
-    document.addEventListener('sk-theme', draw);
-    document.addEventListener('visibilitychange', function () { if (document.hidden && S.play) SK.sound.hum(null); });
+  var T = window.THREE, el = SK.el;
+  var TENSION = { low: 0.8, high: 1.6, x: pick([1.0, 1.2, 1.4]) };          // wave speed on the string (m/s)
+  var NOTE = pick([262, 330, 392, 440, 523, 587, 659]);                    // mystery note (Hz)
+  var MEDIA = [['water', '💧 Water'], ['sound', '🔊 Sound'], ['light', '💡 Light'], ['string', '〰 String']];
+  var medium = 'water', topic = 'interf';
+  Lab3D.run({
+    id: 'waves', title: '🌊 Waves lab',
+    tabs: [['travel', 'How waves travel'], ['behave', 'What waves do']],
+    preset: function (p) { if (['water', 'sound', 'light', 'string'].indexOf(p.tab) >= 0) { medium = p.tab; p.tab = 'travel'; } else if (p.tab === 'ripple') { topic = 'diff'; p.tab = 'behave'; } },
+    missions: [
+      { id: 'speed', title: 'Mystery string', text: 'How waves travel → String: choose the mystery tension. Measure one wavelength with the two markers and read the frequency. Wave speed v = f × λ.', points: 10,
+        answer: { unit: 'm/s', check: function (v) { return SK.close(v, TENSION.x, 0.07) || 'Not quite. Measure one whole wavelength (crest to crest) in metres, then v = f λ.'; } } },
+      { id: 'standing', title: 'Standing wave', text: 'What waves do → String → Standing wave: find a frequency that makes still points (nodes) and big loops.', points: 10 },
+      { id: 'diffract', title: 'Spread it out', text: 'What waves do → Diffraction: make the gap about the same size as the wavelength, so the waves spread out the most.', points: 10 },
+      { id: 'pitch', title: 'Match the note', text: 'How waves travel → Sound: play the mystery note, then change the frequency until your sound has the same pitch.', points: 10 }
+    ],
+    setup: function (L, tab) { L.close = function () { SK.sound.hum(null); }; L.light(10); if (tab === 'behave') behave(L); else travel(L); },
+    tileTab: 'behave',
+    tile: function (L) { L.view([-3.5, 6.6, 9.4], [0.4, 0.2, 0.3], 42); return function (p) { L.S.ph = p * 2 * PI * 4; L.S.front = 99; }; }
   });
+
+  // ---------- Shared pieces ----------
+  function media(L) { L.seg('Wave', MEDIA, medium, function (v) { medium = v; L.open(L.tab); }); }
+  function rgb(l) { var r = 0, g = 0, b = 0; if (l < 440) { r = (440 - l) / 60 * 0.8; b = 1; } else if (l < 490) { g = (l - 440) / 50; b = 1; } else if (l < 510) { g = 1; b = (510 - l) / 20; } else if (l < 580) { r = (l - 510) / 70; g = 1; } else if (l < 645) { r = 1; g = (645 - l) / 65; } else r = 1; return new T.Color(r, g, b); }
+  function speaker(L, x, y, z, k, parent) {
+    var g = L.group(x, y, z, parent); g.scale.setScalar(k || 1); L.box(1.1, 2, 1.7, 'dark', -0.6, 0, 0, g, 0.08); var r = L.ring(0.68, 0.07, 'steel', 0, 0, 0, g); r.rotation.y = PI / 2;
+    var c = L.lathe([[0.001, -0.28], [0.22, -0.25], [0.62, 0], [0.68, 0.02]], new T.MeshStandardMaterial({ color: 0x4b5568, roughness: 0.8, side: T.DoubleSide }), 0, 0, 0, g); c.rotation.z = -PI / 2; var d = L.ball(0.22, 'steel', -0.2, 0, 0, g); d.scale.x = 0.6;
+    g.cone = function (v) { c.position.x = v; d.position.x = -0.2 + v; }; return g;
+  }
+  // Two graphs under the scene: displacement against distance (now) and against time (one place)
+  function traces(L, o) {
+    var a = el('canvas', { class: 'sk-stage', role: 'img', 'aria-label': 'Displacement against distance' }), b = el('canvas', { class: 'sk-stage', role: 'img', 'aria-label': 'Displacement against time' }), at = 0;
+    a.style.cssText = b.style.cssText = 'height:170px;width:100%'; var box = el('div', { class: 'sk-graphs' }, el('div', { class: 'sk-card' }, a), el('div', { class: 'sk-card' }, b)); L.under(box);
+    function plot(c, title, xl, f, span, gap, name, mark) {
+      var q = SK.fit(c), g = q.ctx, w = q.w, h = q.h, l = 34, r = w - 12, m = h / 2 + 6, H = h / 2 - 34, ink = SK.color('--ink'), dim = SK.color('--dim'); g.clearRect(0, 0, w, h);
+      g.font = '700 12px Inter, system-ui, sans-serif'; g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(title, 8, 6); g.strokeStyle = dim; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l, 26); g.lineTo(l, h - 14); g.moveTo(l, m); g.lineTo(r, m); g.stroke();
+      g.fillStyle = dim; g.font = '600 11px Inter, system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText(xl, r, h - 2);
+      g.strokeStyle = SK.color(name === 'λ' ? '--c1' : '--c2'); g.lineWidth = 2.5; g.beginPath(); for (var i = 0; i <= 200; i++) { var y = m - Math.max(-1.15, Math.min(1.15, f(i / 200 * span))) * H; i ? g.lineTo(l + i / 200 * (r - l), y) : g.moveTo(l, y); } g.stroke();
+      if (gap && gap < span) { var x1 = l + (r - l) * 0.08, x2 = x1 + gap / span * (r - l); g.strokeStyle = g.fillStyle = SK.color('--c3'); g.lineWidth = 2; g.beginPath(); g.moveTo(x1, h - 20); g.lineTo(x2, h - 20); g.moveTo(x1, h - 25); g.lineTo(x1, h - 15); g.moveTo(x2, h - 25); g.lineTo(x2, h - 15); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.font = '700 12px Inter, system-ui, sans-serif'; g.fillText(name, (x1 + x2) / 2, h - 22); }
+      if (mark !== undefined) { g.fillStyle = '#ef4444'; g.beginPath(); g.arc(l + mark / span * (r - l), m - Math.max(-1.15, Math.min(1.15, f(mark))) * H, 5, 0, 7); g.fill(); }
+    }
+    return function () { var n = performance.now(); if (n - at < 40) return; at = n; plot(a, o.y + ' against distance (now)', 'distance →', o.x, o.span, o.lam(), 'λ', o.probe && o.probe()); plot(b, o.y + ' against time (at the red marker)', 'time →', o.t, o.win(), o.T(), 'T'); };
+  }
+  // Two upright markers to drag along: reads the distance between them
+  function markers(L, S, y, z, per, unit, dp, h) {
+    S.mk = [-2, 1]; var g = S.mk.map(function (x, i) { var q = L.group(x, y, z); L.cyl(0.035, h || 2.4, Lab3D.glow(0xffc531, 0.7), 0, 0, 0, q); L.ball(0.17, 'yellow', 0, (h || 2.4) / 2, 0, q); L.label(i ? 'B' : 'A', 0, (h || 2.4) / 2 + 0.36, 0, { parent: q, size: 0.38 }); L.grab(q, { plane: V(0, 0, 1), move: function (p) { q.position.x = S.mk[i] = Math.max(-7, Math.min(7, p.x)); } }); return q; });
+    var bar = L.note(L.rod(V(0, 0, 0), V(1, 0, 0), 0.02, Lab3D.glow(0xffc531, 0.7))), tag = L.label('', 0, 0, 0, { size: 0.4 });
+    return function () { var a = V(S.mk[0], y + (h || 2.4) / 2 - 0.25, z), b = V(S.mk[1], a.y, z), d = Math.abs(b.x - a.x) * per; L.span(bar, a, b); tag.position.set((a.x + b.x) / 2, a.y + 0.32, z); S.gap = SK.fmt(d, dp) + ' ' + unit; tag.set(S.gap); };
+  }
+  function watch(L, S) { S.w = 0; var b = SK.button('⏱ Start timer', function () { S.won = !S.won; b.textContent = S.won ? '⏱ Stop timer' : '⏱ Start timer'; }); L.row(b, SK.button('↺ Reset timer', function () { S.w = 0; })); return function (dt) { if (S.won) S.w += dt; }; }
+
+  // ---------- Tab 1: how waves travel ----------
+  function travel(L) {
+    if (L.missions) L.missions.setActive(medium === 'sound' ? 'pitch' : 'speed');
+    media(L); if (medium === 'string') return string(L, 'free');
+    var W = 14, X0 = -7, vv = 3, N = 700, hist = new Float32Array(N), head = 0, m = medium, S = L.S = { A: 1, pulse: false, pt: -9, ph: 0, xp: 1.5 };
+    var C = { water: { f: 1.2, lo: 0.5, hi: 2.5, st: 0.05, u: 'Hz' }, sound: { f: 340, lo: 100, hi: 1000, st: 1, u: 'Hz' }, light: { f: 540, lo: 400, hi: 780, st: 5, u: 'THz' } }[m];
+    var STUFF = { water: [['deep', 'Deep water', 30]], sound: [['air', 'Air: 340 m/s', 340], ['water', 'Water: 1500 m/s', 1500], ['steel', 'Steel: 5000 m/s', 5000], ['vac', 'Vacuum (no particles)', 0]], light: [['vac', 'Vacuum or air: 3.0 × 10⁸ m/s', 1], ['water', 'Water: 2.25 × 10⁸ m/s', 1.33], ['glass', 'Glass: 2.0 × 10⁸ m/s', 1.5]] }[m];
+    S.f = C.f; S.in = STUFF[0][0]; function stuff() { return STUFF.filter(function (q) { return q[0] === S.in; })[0][2]; }
+    // Wavelength in units on the bench. Water: 1 unit = 10 cm. Sound: 20 cm. Light: 250 nm.
+    function lam() { return m === 'water' ? 30 / S.f / 10 : m === 'sound' ? (stuff() || 340) / S.f / 0.2 : 3e5 / S.f / stuff() / 250; }
+    function fv() { return vv / lam(); }                    // how often it shakes on this screen
+    function past(s) { var i = s * 120; if (i >= N - 2) return 0; var a = Math.floor(i), u = i - a; return hist[(head - a + 2 * N) % N] * (1 - u) + hist[(head - a - 1 + 2 * N) % N] * u; }
+    function y(x, more) { var d = x - X0; return d < 0 || (m === 'sound' && S.in === 'vac') ? 0 : past(d / vv + (more || 0)); }
+    L.step = function (dt) { S.ph += 2 * PI * fv() * dt; var v = S.pulse ? (L.time - S.pt < 0.8 / Math.max(fv(), 0.5) ? Math.sin((L.time - S.pt) * Math.max(fv(), 0.5) / 0.8 * PI) : 0) : Math.sin(S.ph); head = (head + 1) % N; hist[head] = v * S.A; if (tick) tick(dt); };
+    var tick, draw = m === 'water' ? pool() : m === 'sound' ? air() : beam();
+    var mk = markers(L, S, m === 'water' ? 1.7 : 1.9, m === 'water' ? 1.75 : 2, m === 'water' ? 10 : m === 'sound' ? 0.2 : 250, m === 'water' ? 'cm' : m === 'sound' ? 'm' : 'nm', m === 'water' ? 1 : m === 'sound' ? 2 : 0, m === 'water' ? 2.6 : 3);
+    var tr = traces(L, { y: m === 'light' ? 'Electric field' : 'Displacement', span: W, x: function (d) { return y(X0 + d) / 1.1; }, lam: lam, probe: function () { return S.xp - X0; }, t: function (s) { return y(S.xp, 3.2 / vv * 1.6 - s) / 1.1; }, win: function () { return 3.2 / vv * 1.6; }, T: function () { return 1 / fv(); } });
+    L.draw = function (t, dt) { draw(t, dt); mk(); tr(); };
+    // Controls
+    L.slider('Frequency', C.lo, C.hi, C.st, S.f, C.u, function (v) { S.f = v; hum(); }, m === 'water' ? 2 : 0);
+    var amp = L.slider(m === 'light' ? 'Brightness (amplitude)' : m === 'sound' ? 'Loudness (amplitude)' : 'Amplitude', 0.2, 1.6, 0.1, 1, '', function (v) { S.A = v; hum(); }); void amp;
+    if (STUFF.length > 1) L.pick('Travels through', STUFF.map(function (q) { return [q[0], q[1]]; }), S.in, function (v) { S.in = v; hist.fill(0); hum(); if (v === 'vac' && m === 'sound') SK.toast('No particles to pass on the vibration: sound cannot travel through a vacuum'); });
+    L.row(SK.button('∿ Keep shaking', function () { S.pulse = false; }), SK.button('⌒ Send one pulse', function () { S.pulse = true; S.pt = L.time; }));
+    function hum() { if (!S.play) return; if (m === 'sound' && S.in === 'vac') SK.sound.hum(null); else SK.sound.hum(S.f, S.A / 1.6); }
+    if (m === 'sound') {
+      var pb = SK.button('🔈 Hear my sound', function () { S.play = !S.play; pb.textContent = S.play ? '🔇 Stop my sound' : '🔈 Hear my sound'; if (S.play) { if (!SK.sound.on) SK.toast('Turn the sound on first (🔊 at the top)'); hum(); } else SK.sound.hum(null); });
+      L.row(pb, SK.button('🎵 Mystery note', function () { var was = S.play; if (was) SK.sound.hum(null); SK.sound.tone(NOTE, 1.2, 'sine', 0.25); if (was) setTimeout(hum, 1300); }), SK.button('✔ Check my match', function () { var e = S.f / NOTE - 1; if (Math.abs(e) <= 0.025) L.done('pitch'); else { SK.sound.buzz(); SK.toast(e < 0 ? 'Not yet: the mystery note is higher' : 'Not yet: the mystery note is lower'); } }));
+    }
+    if (m === 'water') tick = watch(L, S);
+    L.help({ water: 'The paddle shakes the water up and down and the wave carries energy along the tank. Watch the duck: it bobs but does not travel with the wave. The small beads show that water near the surface moves in circles. Drag markers A and B to measure a wavelength.', sound: 'The cone pushes and pulls the air. Particles only move back and forth (watch the red ones), along the direction of travel: a longitudinal wave. C = compression (close together), R = rarefaction (spread out). The real motion is far too fast and small to see, so it is slowed down and made bigger.', light: 'Light is a transverse wave: the electric field (coloured) and the magnetic field (white) shake at right angles to the direction of travel. Nothing has to move, so light can cross a vacuum. Higher frequency means shorter wavelength, and a different colour. Hugely slowed down.' }[m]);
+    L.readout(function () {
+      var r = m === 'water' ? [['f', SK.fmt(S.f, 2) + ' Hz'], ['T', SK.fmt(1 / S.f, 2) + ' s'], ['λ', SK.fmt(30 / S.f, 1) + ' cm'], ['v = fλ', '30 cm/s'], ['Timer', SK.fmt(S.w, 2) + ' s']] : m === 'sound' ? [['f', S.f + ' Hz'], ['λ', stuff() ? SK.fmt(stuff() / S.f, 2) + ' m' : 'no wave'], ['v = fλ', stuff() ? stuff() + ' m/s' : 'no sound']] : [['f', S.f + ' THz'], ['λ', Math.round(3e5 / S.f / stuff()) + ' nm'], ['v = fλ', SK.fmt(3 / stuff(), 2) + ' × 10⁸ m/s']];
+      r.push(['A to B', S.gap]); return r;
+    });
+    L.S.y = y;
+
+    function pool() {
+      L.view([-1.5, 5.2, 12.5], [0, 0.9, 0], 36, 8.2); L.views([['3D', [-1.5, 5.2, 12.5], [0, 0.9, 0]], ['Side', [0, 1.4, 14], [0, 1.2, 0]], ['Along', [-13, 3.2, 1.5], [0, 1, 0], 3], ['Duck', [1.5, 2.6, 5], [1.5, 1.4, 0], 2]]); L.bench(34, 14);
+      var D = 3, B = 1.5, n = 240, g = new T.BufferGeometry(), a = new Float32Array((n + 1) * 4 * 3), nn = new Float32Array((n + 1) * 4 * 3), ix = [];
+      for (var i = 0; i < n; i++) { var q = i * 4; ix.push(q, q + 1, q + 4, q + 1, q + 5, q + 4, q + 2, q + 3, q + 6, q + 3, q + 7, q + 6); }
+      g.setAttribute('position', new T.BufferAttribute(a, 3)); g.setAttribute('normal', new T.BufferAttribute(nn, 3)); g.setIndex(ix);
+      var wm = new T.MeshPhysicalMaterial({ color: 0x1f86d6, transparent: true, opacity: 0.62, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.7, side: T.DoubleSide, depthWrite: false }); var sea = L.mesh(g, wm, 0, 0, 0); sea.frustumCulled = false; sea.renderOrder = 2;
+      [[W, 2.6, 0.06, 0, 1.3, D / 2], [W, 2.6, 0.06, 0, 1.3, -D / 2], [0.06, 2.6, D, W / 2, 1.3, 0], [0.06, 2.6, D, -W / 2, 1.3, 0]].forEach(function (b) { var o = L.box(b[0], b[1], b[2], 'glass', b[3], b[4], b[5], null, 0.01); o.renderOrder = 4; }); L.box(W + 0.2, 0.1, D + 0.2, 'alu', 0, 0.05, 0);
+      var back = L.box(W, 2.4, 0.03, new T.MeshStandardMaterial({ color: 0xcfe6fb, roughness: 0.9 }), 0, 1.25, -D / 2 - 0.08); back.castShadow = false;
+      var pad = L.box(0.14, 1, D - 0.3, 'red', X0 + 0.15, B, 0); L.box(0.9, 0.7, 1.2, 'dark', X0 - 0.1, 3.6, 0); var rod = L.rod(V(X0 + 0.15, B, 0), V(X0 + 0.15, 3.4, 0), 0.07, 'steel');
+      var duck = L.group(0, 0, 0), yl = new T.MeshStandardMaterial({ color: 0xffcf1f, roughness: 0.35 }); var bd = L.ball(0.36, yl, 0, 0.16, 0, duck); bd.scale.set(1.25, 0.8, 0.95); L.ball(0.22, yl, 0.26, 0.56, 0, duck); var bk = L.mesh(new T.ConeGeometry(0.09, 0.2, 14), new T.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5 }), 0.5, 0.54, 0, duck); bk.rotation.z = -PI / 2; [0.12, -0.12].forEach(function (z) { L.ball(0.035, 'black', 0.42, 0.63, z, duck); }); var tl = L.mesh(new T.ConeGeometry(0.13, 0.28, 12), yl, -0.44, 0.32, 0, duck); tl.rotation.z = 0.9;
+      L.grab(duck, { plane: V(0, 0, 1), move: function (p) { S.xp = Math.max(-6, Math.min(6.2, p.x)); } }); var up = L.note(L.arrow(0xff4d4d, 0.05)), go = L.note(L.arrow(0xffffff, 0.07)), gl = L.label('energy travels this way →', 3.6, 3.5, 0, { size: 0.4 });
+      var bs = L.swarm(64, 0.055, Lab3D.glow(0xeaf6ff, 0.6)); void gl;
+      return function (t) {
+        for (var i = 0; i <= n; i++) {
+          var x = X0 + i / n * W, h = B + y(x) * 0.2, s = (y(x + 0.03) - y(x - 0.03)) * 0.2 / 0.06, k = Math.hypot(1, s), j = i * 12;
+          a[j] = a[j + 3] = a[j + 6] = a[j + 9] = x; a[j + 1] = a[j + 4] = a[j + 7] = h; a[j + 10] = 0.12; a[j + 2] = -D / 2 + 0.03; a[j + 5] = a[j + 8] = a[j + 11] = D / 2 - 0.04;
+          nn[j] = nn[j + 3] = -s / k; nn[j + 1] = nn[j + 4] = 1 / k; nn[j + 2] = nn[j + 5] = 0; nn[j + 6] = nn[j + 7] = nn[j + 9] = nn[j + 10] = 0; nn[j + 8] = nn[j + 11] = 1;
+        }
+        g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; pad.position.y = B + 0.15 + hist[head] * 0.2; L.span(rod, V(X0 + 0.15, pad.position.y, 0), V(X0 + 0.15, 3.4, 0));
+        var dy = y(S.xp) * 0.2, sl = (y(S.xp + 0.25) - y(S.xp - 0.25)) * 0.2 / 0.5; duck.position.set(S.xp, B + dy, 0.4); duck.rotation.z = Math.atan(sl) * 0.8; up.set(V(S.xp, B + 1.1, 0.4), V(0, (y(S.xp, -0.02) - y(S.xp, 0.02)) * 4, 0)); go.set(V(2, 3.1, 0), V(3.2, 0, 0));
+        for (var c = 0; c < 16; c++) for (var r = 0; r < 4; r++) { var bx = X0 + 0.7 + c * 0.84, dep = 0.12 + r * 0.32, e = Math.exp(-2 * PI / lam() * dep) * 0.2; bs.put(c * 4 + r, bx - y(bx, 0.25 / fv()) * e, B - dep + y(bx) * e, D / 2 - 0.12); } bs.done();
+      };
+    }
+    function air() {
+      L.view([-1, 4.4, 13], [0, 1.5, 0], 36, 8.4); L.views([['3D', [-1, 4.4, 13], [0, 1.5, 0]], ['Side', [0, 1.7, 14], [0, 1.6, 0]], ['Speaker', [-3.4, 3, 6], [-6, 1.6, 0], 2]]); L.bench(34, 14);
+      var sp = speaker(L, X0 - 0.4, 1.6, 0, 1.15); L.box(1.2, 0.35, 2, 'iron', X0 - 1.1, 0.17, 0);
+      var n = 1500, P = [], r = Math.random, o = L.swarm(n, 0.055, Lab3D.glow(0x7cc4ff, 0.5)), red = L.swarm(9, 0.13, Lab3D.glow(0xff3b30, 0.9)), i; for (i = 0; i < n; i++) P.push([X0 + 0.1 + r() * W, 0.35 + r() * 2.5, -1.3 + r() * 2.6]);
+      var box = L.box(W, 2.7, 2.8, 'glass', 0, 1.6, 0, null, 0.02); box.material = box.material.clone(); box.material.opacity = 0.08; var cs = []; for (i = 0; i < 12; i++) cs.push(L.label('C', 0, 3.4, 0, { size: 0.42, color: '#ffd23f' }), L.label('R', 0, 3.4, 0, { size: 0.42 }));
+      var ear = L.group(7.7, 1.6, 0); L.box(0.24, 0.9, 0.5, 'dark', 0, 0, 0, ear, 0.1); var gm = L.ball(0.3, 'steel', -0.2, 0.55, 0, ear); void gm; L.cyl(0.06, 1.6, 'steel', 0, -0.9, 0, ear); L.label('microphone', 0, 1.2, 0, { parent: ear, size: 0.36 }); var bfr = L.note(L.arrow(0xff5a4a, 0.05));
+      return function () {
+        sp.cone(hist[head] * 0.16); var on = S.in !== 'vac', k = 2 * PI / lam(), A = Math.min(0.32, 0.62 / k);
+        for (i = 0; i < n; i++) o.put(i, P[i][0] + y(P[i][0]) * A, P[i][1], P[i][2], on ? 1 : 0); o.done();
+        for (i = 0; i < 9; i++) { var x = S.xp + (i % 3 - 1) * 3.6; red.put(i, x + y(x) * A, 0.9 + Math.floor(i / 3) * 0.7, 1.35, on ? 1 : 0); } red.done(); bfr.visible = on; if (on) bfr.set(V(S.xp, 3.05, 1.35), V((y(S.xp, -0.02) - y(S.xp, 0.02)) * 5, 0, 0));
+        // Compression where displacement falls fastest with distance
+        var c = 0, d = 0, la = ''; cs.forEach(function (q) { q.visible = false; }); if (on) for (x = X0 + 0.4; x < 6.9; x += 0.08) { var s0 = y(x + 0.06) - y(x - 0.06), s1 = y(x - 0.02) - y(x - 0.14), s2 = y(x + 0.14) - y(x + 0.02), th = 0.05 * k * S.A; if (s0 < -th && s0 <= s1 && s0 < s2 && la !== 'C' && c < 12) { la = 'C'; q = cs[c++ * 2]; q.visible = true; q.position.x = x; } else if (s0 > th && s0 >= s1 && s0 > s2 && la !== 'R' && d < 12) { la = 'R'; var q = cs[d++ * 2 + 1]; q.visible = true; q.position.x = x; } }
+      };
+    }
+    function beam() {
+      L.view([-3, 4.6, 12.5], [0, 1.7, 0], 36, 8.2); L.views([['3D', [-3, 4.6, 12.5], [0, 1.7, 0]], ['Side', [0, 1.8, 14], [0, 1.8, 0]], ['Head-on', [12.5, 2.6, 3], [2, 1.8, 0], 3]]); L.sun.intensity = 0.9; L.scene.environmentIntensity = 0.35; L.bench(34, 14);
+      var bx = L.group(X0 - 0.7, 1.8, 0); var b = L.cyl(0.55, 1.6, 'dark', -0.4, 0, 0, bx); b.rotation.z = PI / 2; var c = L.cyl(0.6, 0.2, 'steel', 0.4, 0, 0, bx); c.rotation.z = PI / 2; L.cyl(0.1, 1.4, 'steel', -0.4, -1.1, 0, bx); L.box(1, 0.2, 1, 'iron', -0.4, -1.7, 0, bx);
+      var n = 113, em = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), bm = new T.MeshBasicMaterial({ color: 0xc9d6ee, transparent: true, opacity: 0.55, toneMapped: false }), cy = new T.CylinderGeometry(0.03, 0.03, 1, 8), E = new T.InstancedMesh(cy, em, n), M = new T.InstancedMesh(cy, bm, n), mx = new T.Matrix4(), qE = new T.Quaternion(), qB = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0, 0, 1)); L.root.add(E, M); E.frustumCulled = M.frustumCulled = false;
+      var hE = L.hose(n - 1, 0.055, em), hB = L.hose(n - 1, 0.03, bm); L.rod(V(X0, 1.8, 0), V(7.3, 1.8, 0), 0.015, 'white'); var hl = L.halo(0xffffff, 2, X0 - 0.2, 1.8, 0), h2 = L.halo(0xffffff, 2, 7.2, 1.8, 0), scr = L.box(0.14, 3, 3, 'white', 7.5, 1.8, 0); void scr;
+      var sl = L.box(W, 3, 3, new T.MeshPhysicalMaterial({ color: 0x8cd0ff, transparent: true, opacity: 0.12, roughness: 0.05, depthWrite: false }), 0, 1.8, 0, null, 0.05); L.label('electric field', -4.6, 3.75, 0, { size: 0.38 }); L.label('magnetic field', -4.4, 1.9, 2, { size: 0.38 }); var go = L.note(L.arrow(0xffffff, 0.06)), pr = L.ball(0.14, Lab3D.glow(0xff3b30, 0.9), 0, 0, 0);
+      return function () {
+        var col = rgb(Math.max(385, 3e5 / S.f)); em.color.copy(col); hl.material.color.copy(col); h2.material.color.copy(col); hl.material.opacity = 0.35 + 0.4 * S.A / 1.6; h2.material.opacity = Math.abs(y(7)) > 0 ? S.A / 1.6 : 0; sl.visible = S.in !== 'vac'; sl.material.opacity = S.in === 'glass' ? 0.2 : 0.12;
+        for (var i = 0; i < n; i++) { var x = X0 + i / (n - 1) * W, v = y(x) * 0.95; mx.compose(V(x, 1.8 + v / 2, 0), qE, V(1, Math.abs(v) + 1e-4, 1)); E.setMatrixAt(i, mx); mx.compose(V(x, 1.8, v / 2), qB, V(0.7, Math.abs(v) + 1e-4, 0.7)); M.setMatrixAt(i, mx); } E.instanceMatrix.needsUpdate = M.instanceMatrix.needsUpdate = true;
+        hE.set(function (i) { var x = X0 + i / (n - 1) * W; return [x, 1.8 + y(x) * 0.95, 0]; }); hB.set(function (i) { var x = X0 + i / (n - 1) * W; return [x, 1.8, y(x) * 0.95]; }); go.set(V(3, 3.6, 0), V(3, 0, 0)); pr.position.set(S.xp, 1.8 + y(S.xp) * 0.95, 0);
+      };
+    }
+  }
+
+  // ---------- The string (both tabs): the wave equation, step by step ----------
+  // kind: free (tab 1), refl, two, stand, heavy
+  function string(L, kind) {
+    var N = 160, LEN = 2, DX = LEN / N, U = 7, X0 = -7, Y0 = 2, y = new Float64Array(N + 1), y0 = new Float64Array(N + 1), yn = new Float64Array(N + 1), osc = kind === 'free' || kind === 'stand';
+    var S = L.S = { f: kind === 'stand' ? 0.5 : 1, A: 5, tension: kind === 'stand' ? 'low' : 'low', end: kind === 'heavy' ? 'none' : 'fixed', damp: kind === 'stand' ? 0.05 : 0.1, osc: osc, t: 0, since: 0, pt: -9, side: 1, slow: 1, hist: [] };
+    L.view([-1.2, 4.6, 13], [0, 1.7, 0], 36, 8.4); L.views([['3D', [-1.2, 4.6, 13], [0, 1.7, 0]], ['Side', [0, 2, 14], [0, 1.9, 0]], ['Along', [-12, 4, 3], [0, 1.8, 0], 3]]); L.bench(34, 14);
+    var vib = L.group(X0 - 0.7, 0, 0); L.box(1.3, 1.1, 1.6, 'cream', 0, 0.55, 0, vib, 0.08); L.box(0.9, 0.16, 0.05, 'dark', 0, 0.75, 0.81, vib); var arm = L.rod(V(X0 - 0.35, 1, 0), V(X0 - 0.35, Y0, 0), 0.06, 'steel'), tip = L.ball(0.12, 'red', X0 - 0.35, Y0, 0); L.label('vibrator', -0.1, 1.5, 0.9, { parent: vib, size: 0.34 });
+    if (kind === 'two') { L.box(1.3, 1.1, 1.6, 'cream', 7.7, 0.55, 0, null, 0.08); L.cyl(0.06, 1, 'steel', 7.05, 1.5, 0); }
+    var post = L.group(7.05, 0, 0); L.box(1, 0.2, 1.2, 'iron', 0.2, 0.1, 0, post); L.cyl(0.08, 3.6, 'steel', 0, 1.8, 0, post); var clamp = L.box(0.4, 0.4, 0.4, 'iron', 0, Y0, 0, post, 0.05), ring = L.ring(0.16, 0.04, 'brass', 7.05, Y0, 0); ring.rotation.x = PI / 2; post.visible = kind !== 'two';
+    var rope = L.hose(N, 0.05, new T.MeshStandardMaterial({ color: 0xffa726, roughness: 0.6 })), thick = kind === 'heavy' ? L.hose(N / 2, 0.12, new T.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.6 })) : null, bd = L.swarm(N / 10 + 1, 0.1, Lab3D.glow(0x38bdf8, 0.5)), pr = L.ball(0.15, Lab3D.glow(0xff3b30, 0.8), 0, 0, 0); S.pi = 60; L.grab(pr, { plane: V(0, 0, 1), move: function (p) { S.pi = Math.max(1, Math.min(N - 1, Math.round((p.x - X0) / U / DX))); S.hist = []; } });
+    L.rod(V(X0, Y0, -0.02), V(7, Y0, -0.02), 0.008, 'white');
+    // Metre rules along the bench
+    var ru = L.screen(14, 0.75, 2048, 110, 0, 0.09, 1.9); ru.rotation.x = -0.9; ru.position.y = 0.34; ru.paint(function (c, w, h) { c.fillStyle = '#efd29a'; c.fillRect(0, 0, w, h); c.fillStyle = '#241505'; c.textAlign = 'center'; c.font = '700 36px Inter, sans-serif'; for (var i = 0; i <= 100; i++) { var x = i / 100 * (w - 4) + 1; c.fillRect(x, 0, 2, i % 5 ? 20 : 40); if (i % 5 === 0 && i && i < 100) c.fillText(String(i * 2), x, 88); } c.textAlign = 'right'; c.fillText('cm', w - 6, 88); }); L.box(14, 0.05, 0.75, 'pine', 0, 0.3, 1.86).rotation.x = PI / 2 - 0.9;
+    var nodes = []; for (var i = 0; i < 12; i++) nodes.push(L.label('node', 0, Y0 - 0.45, 0, { size: 0.32, color: '#ffd23f' })); var mk = markers(L, S, 2, 0.35, 100 / U, 'cm', 0, 3.2);
+    var v = function () { return TENSION[S.tension]; }; function vAt(i) { return kind === 'heavy' && i > N / 2 ? v() * 0.5 : v(); }
+    var tk, acc = 0;
+    function sub(dt) {
+      var c = v(), d = S.damp * 0.6 * dt, dr = 0; S.t += dt; S.since += dt; var p = (S.t - S.pt) / 0.28, bump = p > 0 && p < 1 ? S.A / 100 * Math.pow(Math.sin(PI * p), 2) : 0;
+      if (S.osc) dr = S.A / 100 * Math.sin(2 * PI * S.f * S.t) * (kind === 'stand' ? 0.35 : 1); else dr = bump; yn[0] = dr;
+      for (var i = 1; i < N; i++) { var r = vAt(i) * dt / DX; yn[i] = (2 * y[i] - y0[i] * (1 - d) + r * r * (y[i + 1] - 2 * y[i] + y[i - 1])) / (1 + d); }
+      if (kind === 'two') { var k0 = (c * dt - DX) / (c * dt + DX); if (p > 1) yn[0] = y[1] + k0 * (yn[1] - y[0]); if (p < 1) yn[N] = bump * S.side; else yn[N] = y[N - 1] + k0 * (yn[N - 1] - y[N]); }
+      else if (S.end === 'fixed') yn[N] = 0; else if (S.end === 'loose') yn[N] = yn[N - 1]; else { c = vAt(N); var k = (c * dt - DX) / (c * dt + DX); yn[N] = y[N - 1] + k * (yn[N - 1] - y[N]); }
+      y0.set(y); y.set(yn);
+      if (S.osc && S.end === 'fixed' && S.damp <= 0.3 && S.since > 8) { var n = Math.round(S.f * 2 * LEN / v()); if (n >= 2 && Math.abs(S.f - n * v() / (2 * LEN)) < 0.04 * S.f) L.done('standing'); }
+    }
+    L.step = function (dt) { for (var i = 0; i < 2; i++) sub(dt / 2); if (tk) tk(dt); acc += dt; if (acc > 0.02) { acc = 0; S.hist.push(y[S.pi]); if (S.hist.length > 200) S.hist.shift(); } };
+    var sc = 14, big = 0, env = new Float32Array(N + 1);
+    function px(i) { return [X0 + i * DX * U, Y0 + y[i] * sc * (kind === 'stand' ? 0.8 : 1), 0]; }
+    var tr = traces(L, { y: 'Displacement', span: LEN, x: function (d) { var i = Math.min(N, Math.round(d / DX)); return y[i] * 100 / big; }, lam: function () { return S.osc ? v() / S.f : 0; }, probe: function () { return S.pi * DX; }, t: function (s) { var q = S.hist[Math.round(s / 4 * 199)]; return (q || 0) * 100 / big; }, win: function () { return 4; }, T: function () { return S.osc ? 1 / S.f : 0; } });
+    L.draw = function () {
+      var m = 0; big = Math.max(S.A, big * 0.995); for (var i = 0; i <= N; i++) { m = Math.max(m, Math.abs(y[i])); env[i] = Math.max(env[i] * 0.985, Math.abs(y[i])); } big = Math.max(big, m * 100); sc = Math.min(14, 1.5 / Math.max(m, 0.05)) * 0.1 + sc * 0.9;
+      rope.set(function (i) { return px(kind === 'heavy' ? Math.min(i, N / 2) : i); }); if (thick) thick.set(function (i) { return px(N / 2 + i); }); for (i = 0; i <= N; i += 10) { var p = px(i); bd.put(i / 10, p[0], p[1], p[2], 1); } bd.done(); var q = px(S.pi); pr.position.set(q[0], q[1], 0);
+      var h = px(0)[1]; tip.position.y = h; L.span(arm, V(X0 - 0.35, 1, 0), V(X0 - 0.35, h, 0)); ring.position.y = px(N)[1]; ring.visible = S.end === 'loose' && kind !== 'two'; clamp.visible = S.end === 'fixed'; post.visible = kind !== 'two' && S.end !== 'none'; mk();
+      var n = Math.round(S.f * 2 * LEN / v()), on = kind === 'stand' && S.since > 6 && Math.abs(S.f - n * v() / (2 * LEN)) < 0.05 * S.f; nodes.forEach(function (t, i) { t.visible = on && i <= n && n > 1; t.position.x = X0 + 14 * i / Math.max(1, n); }); S.on = on ? n : 0; tr();
+    };
+    function flat() { y.fill(0); y0.fill(0); yn.fill(0); S.t = 0; S.pt = -9; S.since = 0; S.hist = []; env.fill(0); }
+    function ch() { S.since = 0; }
+    if (osc) L.slider('Frequency', 0.2, 3, 0.05, S.f, 'Hz', function (x) { S.f = x; ch(); }, 2);
+    L.slider('Amplitude', 1, 10, 0.5, S.A, 'cm', function (x) { S.A = x; big = 0; });
+    L.pick('Tension', kind === 'free' ? [['low', 'Low'], ['high', 'High'], ['x', 'Mystery']] : [['low', 'Low'], ['high', 'High']], S.tension, function (x) { S.tension = x; flat(); });
+    if (kind === 'free' || kind === 'refl') L.seg('Far end', kind === 'free' ? [['fixed', 'Fixed'], ['loose', 'Loose ring'], ['none', 'No end']] : [['fixed', 'Fixed'], ['loose', 'Loose ring']], S.end, function (x) { S.end = x; flat(); });
+    if (kind === 'free') { L.slider('Damping', 0, 1, 0.05, S.damp, '', function (x) { S.damp = x; ch(); }, 2); L.row(SK.button('∿ Keep shaking', function () { S.osc = true; flat(); }), SK.button('⌒ Send one pulse', function () { if (S.osc) flat(); S.osc = false; S.pt = S.t; })); tk = watch(L, S); }
+    if (kind === 'refl' || kind === 'heavy') L.row(SK.button('⌒ Send a pulse', function () { flat(); S.pt = 0; }, 'go'));
+    if (kind === 'two') { L.seg('Right-hand pulse', [[1, 'Same side'], [-1, 'Opposite side']], 1, function (x) { S.side = x; flat(); S.pt = 0; }); L.row(SK.button('⌒ ⌒ Send both pulses', function () { flat(); S.pt = 0; }, 'go')); }
+    if (kind === 'stand') L.row.apply(null, [2, 3, 4, 5].map(function (n) { return SK.button(n + ' loops?', function () { SK.toast('Each loop is half a wavelength: the string is ' + n + ' × ½λ long. Work out λ, then f = v ÷ λ.'); }); }));
+    L.row(SK.button('↺ Flatten the string', flat)); if (!osc) S.pt = 0;
+    L.help({ free: 'The vibrator shakes the end of the string up and down. Each bead only moves up and down while the wave moves along: a transverse wave. Drag markers A and B one crest to the next to measure the wavelength. Drag the red bead to choose the point for the time graph.', refl: 'From a fixed end the pulse comes back upside down. From a loose ring it comes back the same way up. The speed stays the same.', two: 'When two pulses meet, their displacements add up (superposition). Then each one carries on as if nothing had happened. Press ⏸ or 🐢 at the moment they meet.', stand: 'The wave and its reflection add up. At certain frequencies some points never move (nodes) and others move the most (antinodes), half-way between them. Neighbouring nodes are half a wavelength apart.', heavy: 'The purple half is heavier, so waves travel slower in it. Part of the pulse passes on (slower and shorter) and part is reflected upside down. The frequency never changes at a boundary, just like refraction.' }[kind]);
+    L.readout(function () { var r = []; if (S.osc) r.push(['f', SK.fmt(S.f, 2) + ' Hz'], ['T', SK.fmt(1 / S.f, 2) + ' s']); r.push(['v', S.tension === 'x' ? '? m/s' : v() + ' m/s']); if (kind === 'heavy') r.push(['v in heavy half', v() / 2 + ' m/s']); if (kind === 'stand') r.push(['Pattern', S.on > 1 ? S.on + ' loops' : 'no clear pattern yet']); r.push(['A to B', S.gap]); if (kind === 'free') r.push(['Timer', SK.fmt(S.w, 2) + ' s']); return r; });
+    L.S.y = y;
+  }
+
+  // ---------- Tab 2: what waves do ----------
+  function behave(L) {
+    media(L); var m = medium;
+    var TOP = m === 'string' ? [['refl', 'Reflection'], ['two', 'Interference'], ['stand', 'Standing wave'], ['heavy', 'Change of speed']] : [['interf', 'Interference'], ['diff', 'Diffraction'], ['refl', 'Reflection'], ['refr', 'Refraction']];
+    if (!TOP.some(function (q) { return q[0] === topic; })) topic = m === 'string' ? (topic === 'interf' ? 'two' : topic === 'refr' ? 'heavy' : 'stand') : (topic === 'two' ? 'interf' : topic === 'heavy' ? 'refr' : 'diff');
+    L.seg('What happens?', TOP, topic, function (v) { topic = v; L.open(L.tab); }); if (L.missions) L.missions.setActive(m === 'string' ? 'standing' : 'diffract');
+    if (m === 'string') return string(L, topic);
+    field(L, m, topic);
+  }
+  // The field on a 30 × 18 grid is worked out once as cos and sin parts for each point,
+  // then the graphics card draws every moment: height = re cos ωt + im sin ωt.
+  function field(L, m, top) {
+    var GX = 220, GY = 132, W = 30, D = 18, K = 0.5, n = (GX + 1) * (GY + 1), wv = new Float32Array(n * 4), gr = new Float32Array(n * 4);
+    var UN = { water: [1, 'cm', 1], sound: [0.25, 'm', 2], light: [0.25, 'µm', 2] }[m];     // size of one grid unit
+    var S = L.S = { lam: 2, A: 1, sep: 5, gap: 3, slit: 'one', src: 'two', dphi: 0, ang: 35, wall: 'flat', beam: true, into: 'slow', ph: 0, front: 0, fade: 0, px: 22, py: 6, held: 0 };
+    var RAT = { water: 0.6, sound: 0.79, light: 1 / 1.5 }[m], ratio = function () { return S.into === 'slow' ? RAT : 1 / RAT; };
+    var V0 = { water: 30, sound: 340, light: 3e8 }[m];                                      // cm/s, m/s, m/s
+    function fr(l) { return m === 'water' ? SK.fmt(V0 / l, 1) + ' Hz' : m === 'sound' ? Math.round(V0 / (l * 0.25)) + ' Hz' : Math.round(3e8 / (l * 0.25e-6) / 1e12) + ' THz'; }
+    var WX = function (x, z, y) { return V((x - 15) * K, y || 0, (z - 9) * K); };
+    L.view([-3.6, 8.4, 11], [0.5, 0, 0.4], 36, 8.3); L.views([['3D', [-3.6, 8.4, 11], [0.5, 0, 0.4]], ['Top', [0.3, 14.5, 0.02], [0.3, 0, 0]], ['Low', [-6, 2.6, 9], [0.5, 0.2, 0], 7]]);
+    if (m === 'light') { L.sun.intensity = 0.7; L.scene.environmentIntensity = 0.3; }
+    L.bench(34, 18); L.box(15.6, 0.3, 9.6, m === 'light' ? 'black' : 'dark', 0, 0.06, 0, null, 0.1); if (m === 'water') [[15.3, 0.7, 0.12, 0, 4.6], [15.3, 0.7, 0.12, 0, -4.6], [0.12, 0.7, 9.3, 7.62, 0], [0.12, 0.7, 9.3, -7.62, 0]].forEach(function (b) { L.box(b[0], b[1], b[2], 'glass', b[3], 0.5, b[4], null, 0.01); });
+    var geo = new T.PlaneGeometry(W * K, D * K, GX, GY); geo.rotateX(-PI / 2); geo.setAttribute('wv', new T.BufferAttribute(wv, 4)); geo.setAttribute('gr', new T.BufferAttribute(gr, 4));
+    var uni = { c: { value: 1 }, s: { value: 0 }, front: { value: 0 }, amp: { value: 1 }, H: { value: m === 'water' ? 0.2 : m === 'light' ? 0.05 : 0.02 }, col: { value: new T.Color(0x2f9bff) }, mode: { value: m === 'water' ? 0 : m === 'light' ? 1 : 2 }, sl: { value: 0 } };
+    var VS = 'attribute vec4 wv; attribute vec4 gr; uniform float c, s, front, amp, H; varying float h; varying vec3 nn; varying vec3 vp; varying vec2 px; varying float on;', EDGE = 'on = wv.w * smoothstep(0.0, 1.6, front - wv.z) * amp;';
+    var sea = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: uni, transparent: m === 'water',
+      vertexShader: VS + 'void main(){' + EDGE + 'h = (wv.x * c + wv.y * s) * on; vec2 g = (gr.xz * c + gr.yw * s) * on * H * 2.0; nn = normalize(vec3(-g.x, 1.0, -g.y)); vec3 p = position; p.y += h * H; px = position.xz; vec4 w = modelMatrix * vec4(p, 1.0); vp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 col; uniform int mode; uniform float sl; varying float h; varying vec3 nn; varying vec3 vp; varying vec2 px; varying float on; void main(){ vec3 N = normalize(nn), E = normalize(cameraPosition - vp), Lg = normalize(vec3(-0.45, 0.8, 0.35)); vec3 o; float a = 1.0;'
+        + 'if (mode == 0) { float d = max(dot(N, Lg), 0.0), f = pow(1.0 - max(dot(N, E), 0.0), 3.0); vec3 deep = mix(vec3(0.008, 0.075, 0.2), vec3(0.02, 0.2, 0.3), sl), hi = vec3(0.10, 0.50, 0.78); o = mix(deep, hi, clamp(0.36 + 0.42 * h, 0.0, 1.0)) * (0.35 + 0.95 * d * d); vec3 R = reflect(-E, N); o += mix(vec3(0.05, 0.1, 0.2), vec3(0.55, 0.72, 0.95), smoothstep(0.0, 0.9, R.y)) * (0.05 + 0.5 * f); o += vec3(1.0, 0.96, 0.85) * pow(max(dot(R, Lg), 0.0), 90.0) * 1.1; a = 0.96; }'
+        + 'else if (mode == 1) { float k = clamp(0.5 + 0.5 * h, 0.0, 1.6); float v = clamp(on, 0.0, 1.0); o = col * k * k * v * 1.1 + vec3(1.0) * pow(max(h, 0.0), 6.0) * 0.12 * v + vec3(0.004, 0.006, 0.016) + vec3(0.03, 0.05, 0.09) * sl; }'
+        + 'else { float k = clamp(0.5 + 0.5 * h, 0.0, 1.0); o = mix(vec3(0.015, 0.03, 0.09), vec3(0.16, 0.42, 0.85), k) ; o = mix(vec3(0.045, 0.12, 0.27), o, clamp(on, 0.0, 1.0)); }'
+        + 'gl_FragColor = vec4(o, a); gl_FragColor = linearToOutputTexel(gl_FragColor); }' })); sea.position.y = 0.42; L.root.add(sea);
+    // Sound: air particles pushed to and fro by the pressure waves
+    var dots = null, dn = 9000; if (m === 'sound') { var dg = new T.BufferGeometry(), dp = new Float32Array(dn * 3), dw = new Float32Array(dn * 4), dr = new Float32Array(dn * 4), di = []; for (var i = 0; i < dn; i++) { var u = Math.floor(Math.random() * (GX + 1)), w = Math.floor(Math.random() * (GY + 1)); di.push(w * (GX + 1) + u); dp[i * 3] = (u / GX * W - 15) * K; dp[i * 3 + 1] = 0.05 + Math.random() * 0.12; dp[i * 3 + 2] = (w / GY * D - 9) * K; } dg.setAttribute('position', new T.BufferAttribute(dp, 3)); dg.setAttribute('wv', new T.BufferAttribute(dw, 4)); dg.setAttribute('gr', new T.BufferAttribute(dr, 4)); uni.q = { value: 0.1 }; uni.pr = { value: Math.min(2, window.devicePixelRatio || 1) };
+      dots = new T.Points(dg, new T.ShaderMaterial({ uniforms: uni, transparent: true, vertexShader: VS + 'uniform float q, pr; void main(){' + EDGE + 'vec2 g = (gr.xz * c + gr.yw * s) * on * q; vec3 p = position; p.x += g.x; p.z += g.y; h = 0.0; vec4 v = modelViewMatrix * vec4(p, 1.0); gl_PointSize = pr * 34.0 / -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: 'void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard; gl_FragColor = vec4(vec3(0.75, 0.9, 1.0) * (1.2 - 2.2 * r), 0.95); }' })); dots.position.y = 0.42; dots.frustumCulled = false; L.root.add(dots); }
+
+    // ---------- The physics: complex amplitude at (x, z) ----------
+    var amp = [0, 0], dist = 0, mask = 1;
+    function add(a, p) { amp[0] += a * Math.cos(p); amp[1] += a * Math.sin(p); }
+    function prep() {
+      var k = 2 * PI / S.lam, L1 = [], i, q;
+      if (top === 'interf' && S.src === 'two') { var s = [[4, 9 - S.sep / 2, 0], [4, 9 + S.sep / 2, S.dphi]]; return function (x, z) { dist = 1e9; s.forEach(function (o) { var r = Math.hypot(x - o[0], z - o[1]); add(1.5 / Math.sqrt(r + 1.2), k * r + o[2]); dist = Math.min(dist, r); }); }; }
+      if (top === 'interf' || top === 'diff') {
+        var B = 10, gaps = top === 'interf' ? [[9 - S.sep / 2, S.gap / 2], [9 + S.sep / 2, S.gap / 2]] : [[9, S.gap / 2]], solid = top === 'diff' && S.slit === 'block', step = S.lam / 6;
+        gaps.forEach(function (g) { var c = Math.max(3, Math.ceil(2 * g[1] / step)); for (i = 0; i < c; i++) L1.push([g[0] - g[1] + (i + 0.5) * 2 * g[1] / c, 2 * g[1] / c]); });
+        return function (x, z) {
+          dist = x; var open = gaps.some(function (g) { return Math.abs(z - g[0]) < g[1]; }); if (solid) open = !open;
+          if (x < B + 0.01) { add(1, k * x); return; } if (x < B + 0.35) { if (open) add(1, k * x); else mask = 0; return; }
+          var a = [0, 0], d = x - B, md = 1e9; for (i = 0; i < L1.length; i++) { var dz = z - L1[i][0], r = Math.hypot(d, dz), c = Math.sqrt(k / (2 * PI * r)) * d / r * L1[i][1], p = k * (r + B) - PI / 4; a[0] += c * Math.cos(p); a[1] += c * Math.sin(p); if (r < md) md = r; }
+          if (solid) { amp[0] = Math.cos(k * x) - a[0]; amp[1] = Math.sin(k * x) - a[1]; } else { amp[0] = a[0]; amp[1] = a[1]; dist = B + md; }
+        };
+      }
+      var th = S.ang * PI / 180, Zc = 9, bw = S.beam ? 2.6 : 99, env = function (z) { var u = (z - Zc) / (bw / Math.cos(th)); return Math.exp(-Math.pow(u, 4)); };
+      if (top === 'refl' && S.wall === 'curve') {
+        var F = 6, X = 25, edge = function (z) { return X - (z - 9) * (z - 9) / (4 * F); }; for (q = 1.2; q <= 16.8; q += S.lam / 5) L1.push([edge(q), q, Math.hypot(1, (q - 9) / (2 * F)) * S.lam / 5]);
+        return function (x, z) { dist = 0; var e = edge(z); if (z > 1 && z < 17 && x > e) { mask = 0; return; } if (z <= 1 || z >= 17) { add(1, k * x); if (x > 20) return; } else add(1, k * x); for (i = 0; i < L1.length; i++) { var o = L1[i], dx = o[0] - x, r = Math.max(0.35, Math.hypot(dx, z - o[1])); if (dx < 0) continue; add(-Math.sqrt(k / (2 * PI * r)) * dx / r * o[2], k * (r + o[0]) - PI / 4); } };
+      }
+      var wall = top === 'refl', XB = wall ? 22 : 15, k2 = k / ratio(), kz = k * Math.sin(th), kx = k * Math.cos(th), t2 = k2 * k2 - kz * kz, tir = t2 < 0, kx2 = Math.sqrt(Math.abs(t2)), R = [wall ? (m === 'light' ? -1 : 1) : 0, 0], Tr = [0, 0];
+      if (!wall) { if (tir) { var de = kx * kx + kx2 * kx2; R = [(kx * kx - kx2 * kx2) / de, -2 * kx * kx2 / de]; } else R = [(kx - kx2) / (kx + kx2), 0]; Tr = [1 + R[0], R[1]]; } S.tir = !wall && tir; S.t2 = tir || wall ? null : Math.atan2(kz, kx2) * 180 / PI;
+      var tan1 = Math.tan(th), tan2 = tir ? 0 : kz / kx2, ra = Math.hypot(R[0], R[1]), rp = Math.atan2(R[1], R[0]), ta = Math.hypot(Tr[0], Tr[1]), tp = Math.atan2(Tr[1], Tr[0]);
+      return function (x, z) { dist = 0; var d = x - XB, zz = (z - Zc) * kz; if (d <= 0) { add(env(z - d * tan1), kx * d + zz); add(ra * env(z + d * tan1), -kx * d + zz + rp); } else if (wall) mask = 0; else if (tir) add(ta * env(z) * Math.exp(-kx2 * d), zz + tp); else add(ta * env(z - d * tan2), kx2 * d + zz + tp); };
+    }
+    function at(f, x, z) { amp[0] = amp[1] = 0; mask = 1; dist = 0; f(x, z); return amp; }
+    var law, lastBuild = 0, dirty = true;
+    function build() {
+      law = prep(); var i, j, q = 0, e = W / GX, st = (GX + 1) * 4; S.max = 1;
+      for (j = 0; j <= GY; j++) for (i = 0; i <= GX; i++) { at(law, i * e, j / GY * D); wv[q] = amp[0]; wv[q + 1] = amp[1]; wv[q + 2] = dist; wv[q + 3] = mask; q += 4; }
+      for (j = 0, q = 0; j <= GY; j++) for (i = 0; i <= GX; i++, q += 4) { var a = i ? q - 4 : q, b = i < GX ? q + 4 : q, c = j ? q - st : q, d = j < GY ? q + st : q, ex = (b - a) / 4 * e, ez = (d - c) / st * e || e; gr[q] = (wv[b] - wv[a]) / ex; gr[q + 1] = (wv[b + 1] - wv[a + 1]) / ex; gr[q + 2] = (wv[d] - wv[c]) / ez; gr[q + 3] = (wv[d + 1] - wv[c + 1]) / ez; }
+      geo.attributes.wv.needsUpdate = geo.attributes.gr.needsUpdate = true;
+      if (dots) { for (i = 0; i < dn; i++) for (j = 0; j < 4; j++) { dw[i * 4 + j] = wv[di[i] * 4 + j]; dr[i * 4 + j] = gr[di[i] * 4 + j]; } dg.attributes.wv.needsUpdate = dg.attributes.gr.needsUpdate = true; uni.q.value = 0.055 * S.lam * S.lam / 4 * 1.6 / Math.sqrt(S.lam); }
+      layout(); wallPaint(); dirty = false; lastBuild = performance.now();
+    }
+    S.at = function (x, z) { var a = at(law, x, z); return Math.hypot(a[0], a[1]) * mask; };
+
+    // ---------- Apparatus that depends on the topic ----------
+    var kit = L.group(0, 0, 0), srcs = [], rays = [], tags = {}; function tag(id, t, x, z, y, o) { var s = tags[id] || (tags[id] = L.label(t, 0, 0, 0, o || { size: 0.4 })); s.set(t); s.visible = true; s.position.copy(WX(x, z, y || 1)); return s; }
+    for (i = 0; i < 4; i++) rays.push(L.note(L.arrow([0xffd23f, 0x5eead4, 0xff7ab8, 0xffffff][i], 0.05))); var nl = L.note(L.rod(V(0, 0, 0), V(1, 0, 0), 0.018, Lab3D.glow(0xffffff, 0.8))), arcs = [0, 1].map(function (q) { return L.note(L.line(q ? 0x5eead4 : 0xffd23f, 30)); });
+    function wallBox(x, z0, z1, h) { if (z1 - z0 < 0.05) return; var c = WX(x + 0.18, (z0 + z1) / 2, 0.42 + (h || 0.8) / 2 - 0.15); L.box(0.18, h || 0.8, (z1 - z0) * K, m === 'water' ? 'alu' : m === 'sound' ? 'pine' : 'plastic', c.x, c.y, c.z, kit, 0.02); }
+    function lamp(x, z) { var g = L.group(0, 0, 0, kit); g.position.copy(WX(x, z, 0.75)); if (m === 'water') { L.ball(0.17, 'red', 0, -0.2, 0, g); L.cyl(0.035, 1.5, 'steel', 0, 0.55, 0, g); g.up = 1; } else if (m === 'sound') { var s = speaker(L, 0, 0, 0, 0.42, g); g.cone = s.cone; } else { var b = L.cyl(0.16, 0.7, 'steel', -0.4, 0, 0, g); b.rotation.z = PI / 2; L.halo(uni.col.value, 1.1, 0, 0, 0, g); } srcs.push(g); return g; }
+    function layout() {
+      while (kit.children.length) { var o = kit.children[0]; kit.remove(o); o.traverse(function (q) { if (q.geometry) q.geometry.dispose(); }); } srcs = []; rays.forEach(function (r) { r.visible = false; }); nl.visible = false; arcs.forEach(function (a) { a.visible = false; }); Object.keys(tags).forEach(function (t) { tags[t].visible = false; }); uni.sl.value = 0;
+      if (m === 'light') uni.col.value.copy(rgb(S.lam * 250));
+      var i; if (top === 'interf' && S.src === 'two') { lamp(4, 9 - S.sep / 2); lamp(4, 9 + S.sep / 2); L.box(0.2, 0.12, S.sep * K + 0.8, 'dark', WX(4, 0).x, m === 'water' ? 2.05 : -5, 0, kit); }
+      else if (top === 'interf' || top === 'diff') {
+        var g = S.gap / 2; if (top === 'diff') { if (S.slit === 'block') wallBox(10, 9 - g, 9 + g); else { wallBox(10, 0, 9 - g); wallBox(10, 9 + g, 18); } tag('gap', (S.slit === 'block' ? 'obstacle ' : 'gap ') + size(S.gap), 10, 9, 1.9); } else { var a = 9 - S.sep / 2, b = 9 + S.sep / 2; wallBox(10, 0, a - g); wallBox(10, a + g, b - g); wallBox(10, b + g, 18); }
+        plane(0);
+      } else if (top === 'refl' && S.wall === 'curve') { var P = [], F = 6; for (var z = 1; z <= 17; z += 0.5) { var c = WX(25 - (z - 9) * (z - 9) / (4 * F) + 0.15, z, 0.65); P.push(c); } for (i = 0; i < P.length - 1; i++) { var s = L.box(0.14, 0.9, 0.3, m === 'light' ? 'steel' : 'alu', (P[i].x + P[i + 1].x) / 2, 0.65, (P[i].z + P[i + 1].z) / 2, kit, 0.01); s.rotation.y = Math.atan2(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z); } tag('focus', 'focus', 19, 9, 1.2, { size: 0.4, color: '#ffd23f' }); plane(0); }
+      else {
+        var XB = top === 'refl' ? 22 : 15, th = S.ang * PI / 180, r = 7; if (top === 'refl') wallBox(22, 0, 18, 1); else { uni.sl.value = 0; var sb = L.box(7.5, m === 'light' ? 0.9 : 0.05, 9, new T.MeshPhysicalMaterial({ color: m === 'light' ? 0xbfe3ff : m === 'sound' ? 0xffc48a : 0x9be8ff, transparent: true, opacity: m === 'light' ? 0.16 : 0.2, roughness: 0.05, depthWrite: false }), 3.75, m === 'light' ? 0.7 : 0.62, 0, kit, 0.02); sb.renderOrder = 3; var nm = { water: ['deep water', 'shallow water'], sound: ['air', 'carbon dioxide'], light: ['air', 'glass'] }[m]; if (S.into === 'fast') nm = nm.slice().reverse(); tag('m1', nm[0] + ' (' + (S.into === 'slow' ? 'faster' : 'slower') + ')', 7, 1, 1.2); tag('m2', nm[1] + ' (' + (S.into === 'slow' ? 'slower' : 'faster') + ')', 23, 1, 1.2); }
+        var c0 = WX(XB, 9, 1), dir = V(Math.cos(th), 0, Math.sin(th)).multiplyScalar(r * K); rays[0].set(c0.clone().sub(dir), dir); if (top === 'refl' || S.tir) { rays[1].set(c0, V(-dir.x, 0, dir.z)); rays[1].visible = true; } if (S.t2 !== null && S.t2 !== undefined && top === 'refr') { var a2 = S.t2 * PI / 180; rays[2].set(c0, V(Math.cos(a2), 0, Math.sin(a2)).multiplyScalar(r * K)); }
+        nl.visible = true; L.span(nl, WX(XB - 6, 9, 1), WX(XB + (top === 'refl' ? 0 : 6), 9, 1)); tag('n', 'normal', XB - 6.6, 9, 1.05, { size: 0.32 });
+        function arc(l, a0, a1) { var p = []; for (var i = 0; i <= 24; i++) { var a = a0 + (a1 - a0) * i / 24; p.push(V(c0.x + Math.cos(a) * 1.5, 1, c0.z + Math.sin(a) * 1.5)); } l.set(p); l.visible = true; }
+        arc(arcs[0], PI, PI + th); tag('i', 'i = ' + S.ang + '°', XB - 4.4 * Math.cos(th / 2), 9 - 4.4 * Math.sin(th / 2) - 0.4, 1.1, { size: 0.36, color: '#ffd23f' }); if (top === 'refl' || S.tir) { arc(arcs[1], PI, PI - th); tag('r', 'r = ' + S.ang + '°', XB - 4.4 * Math.cos(th / 2), 9 + 4.4 * Math.sin(th / 2) + 0.4, 1.1, { size: 0.36, color: '#5eead4' }); } else if (top === 'refr') { arc(arcs[1], 0, S.t2 * PI / 180); tag('r', 'r = ' + SK.fmt(S.t2, 0) + '°', XB + 4.8, 9 + 4.8 * Math.sin(S.t2 * PI / 360) + 0.5, 1.1, { size: 0.36, color: '#ff7ab8' }); }
+      }
+      function plane(x) { if (m === 'water') { var b = L.box(0.16, 0.5, 8.8, 'red', WX(x, 0).x + 0.05, 0.6, 0, kit); b.up = 1; srcs.push(b); } else for (var q = 0; q < 5; q++) lamp(x, 2 + q * 3.5); }
+    }
+    function size(v) { var q = v * UN[0]; return SK.fmt(q, UN[2]) + ' ' + UN[1]; }
+    // The screen at the far end shows how strong the waves are across it
+    var scr = null; if (top === 'interf' || top === 'diff') { L.box(0.1, 2.3, 9.2, 'dark', 7.95, 1.4, 0); scr = L.screen(9, 2.1, 450, 105, 7.88, 1.42, 0); scr.rotation.y = -PI / 2; }
+    function wallPaint() { if (!scr) return; var I = [], q, mx = 0.5; for (q = 0; q <= 150; q++) { var a = S.at(29.8, q / 150 * 18); I.push(a * a); mx = Math.max(mx, a * a); } scr.paint(function (c, w, h) { c.fillStyle = '#060912'; c.fillRect(0, 0, w, h); var col = m === 'light' ? uni.col.value : new T.Color(m === 'water' ? 0x4ab8ff : 0xffb547); for (var x = 0; x < w; x++) { var v = Math.pow(I[Math.round(x / w * 150)] / mx, 0.7); c.fillStyle = 'rgb(' + [col.r, col.g, col.b].map(function (t) { return Math.round(255 * Math.min(1, t * v + v * v * 0.15)); }).join() + ')'; c.fillRect(x, 0, 1, h * 0.42); } c.strokeStyle = '#ffffff'; c.lineWidth = 2.5; c.beginPath(); I.forEach(function (v, i) { c.lineTo(i / 150 * w, h - 5 - v / mx * h * 0.48); }); c.stroke(); }); }
+    // A detector to drag over the waves
+    var det = L.group(0, 0, 0); L.cyl(0.04, 1.3, 'steel', 0, 0.65, 0, det); var db = L.ball(0.19, Lab3D.glow(0xff3b30, 0.8), 0, 0, 0, det), dt_ = L.label('', 0, 1.65, 0, { parent: det, size: 0.38 }); L.grab(det, { plane: V(0, 1, 0), move: function (p) { S.px = Math.max(0.5, Math.min(29.5, p.x / K + 15)); S.py = Math.max(0.5, Math.min(17.5, p.z / K + 9)); } });
+    var pl = [0, 1].map(function (q) { return L.note(L.rod(V(0, 0, 0), V(1, 0, 0), 0.025, Lab3D.glow(q ? 0x5eead4 : 0xffd23f, 0.8))); });
+    function val(off) { var a = at(law, S.px, S.py), p = S.ph + off; return (a[0] * Math.cos(p) + a[1] * Math.sin(p)) * mask * S.A; }
+    var row = []; var tr = traces(L, { y: m === 'sound' ? 'Pressure' : m === 'light' ? 'Field' : 'Height', span: W, x: function (d) { if (d === 0) row = []; var a = at(law, d, S.py); return (a[0] * Math.cos(S.ph) + a[1] * Math.sin(S.ph)) * mask * S.A / 2; }, lam: function () { return S.lam; }, probe: function () { return S.px; }, t: function (s) { return val((s - 3) * 2 * PI) / 2; }, win: function () { return 3; }, T: function () { return 1; } }); void row;
+    L.step = function (dt) { S.ph += 2 * PI * (2.4 / S.lam) * dt; S.front += 7 * dt; S.fade = Math.min(1, S.fade + dt * 1.6); if (top === 'diff' && S.slit === 'one' && S.gap <= S.lam * 1.2) { S.held += dt; if (S.held > 3) L.done('diffract'); } else S.held = 0; };
+    L.draw = function () {
+      if (dirty && performance.now() - lastBuild > 60) build(); uni.c.value = Math.cos(S.ph); uni.s.value = Math.sin(S.ph); uni.front.value = S.front; uni.amp.value = S.A * (top === 'refl' || top === 'refr' ? S.fade : 1);
+      srcs.forEach(function (g, i) { var v = Math.cos(S.ph - (i && top === 'interf' && S.src === 'two' ? S.dphi : 0)) * S.A; if (g.up) g.position.y = (g.isMesh ? 0.62 : 0.78) + v * 0.14; if (g.cone) g.cone(v * 0.12); });
+      var h = val(0); det.position.copy(WX(S.px, S.py, 0.42)); db.position.y = m === 'water' ? h * 0.2 : 0.1; var A = S.at(S.px, S.py) * S.A; dt_.set(A < 0.3 * S.A ? 'very weak' : 'amplitude ' + SK.fmt(A, 1));
+      var two = top === 'interf'; pl.forEach(function (r, i) { r.visible = two; if (two) L.span(r, WX(S.src === 'two' ? 4 : 10, 9 + (i ? 1 : -1) * S.sep / 2, 0.75), WX(S.px, S.py, 0.75)); }); tr();
+    };
+    // ---------- Controls ----------
+    function ch() { dirty = true; } function again() { S.front = 0; S.fade = 0; ch(); }
+    var fs = L.slider('Frequency', 0.25, 1, 0.01, 1 / S.lam, '', function (v) { S.lam = Math.max(m === 'light' ? 1.52 : 1, Math.min(m === 'light' ? 2.8 : 4, 1 / v)); out(); ch(); }), fo = fs.querySelector('output'); function out() { fo.textContent = fr(S.lam); } if (m === 'light') { fs.input.min = 1 / 2.8; fs.input.max = 1 / 1.52; fs.input.step = 0.005; } fs.set(1 / S.lam); out();
+    L.slider(m === 'light' ? 'Brightness' : m === 'sound' ? 'Loudness' : 'Amplitude', 0.2, 1.5, 0.1, 1, '', function (v) { S.A = v; });
+    if (top === 'interf') { L.seg('Waves from', [['two', m === 'water' ? 'Two dippers' : m === 'sound' ? 'Two speakers' : 'Two sources'], ['slits', 'Two slits']], 'two', function (v) { S.src = v; if (v === 'slits') S.gap = 1.2; gs.style.display = v === 'slits' ? '' : 'none'; ps.style.display = v === 'slits' ? 'none' : ''; again(); }); L.slider(m === 'light' ? 'Separation' : 'Separation', 2, 11, 0.5, S.sep, '', function (v) { S.sep = v; ch(); }).querySelector('output').classList.add('u'); unitise('Separation'); var gs = L.slider('Slit width', 0.5, 4, 0.1, 1.2, '', function (v) { S.gap = v; ch(); }), ps = L.seg('The two sources are', [[0, 'In step'], [PI, 'Opposite (antiphase)']], 0, function (v) { S.dphi = v; ch(); }).parentNode; gs.style.display = 'none'; }
+    if (top === 'diff') { L.seg('Barrier', [['one', 'A gap'], ['block', 'An obstacle']], 'one', function (v) { S.slit = v; again(); }); L.slider('Gap width', 1, 12, 0.5, S.gap, '', function (v) { S.gap = v; ch(); }); unitise('Gap width'); }
+    if (top === 'refl') { L.seg('Barrier', [['flat', 'Flat'], ['curve', 'Curved']], 'flat', function (v) { S.wall = v; an.style.display = v === 'flat' ? '' : 'none'; again(); }); var an = L.slider('Angle of incidence', 0, 70, 1, S.ang, '°', function (v) { S.ang = v; ch(); }); }
+    if (top === 'refr') { L.seg('Direction', [['slow', { water: 'Deep → shallow', sound: 'Air → CO₂', light: 'Air → glass' }[m]], ['fast', { water: 'Shallow → deep', sound: 'CO₂ → air', light: 'Glass → air' }[m]]], 'slow', function (v) { S.into = v; again(); }); L.slider('Angle of incidence', 0, 75, 1, S.ang, '°', function (v) { S.ang = v; ch(); }); }
+    if (top === 'refl' || top === 'refr') L.seg('Show', [[true, 'A beam'], [false, 'Wide wavefronts']], true, function (v) { S.beam = v; ch(); });
+    function unitise(name) { Array.prototype.forEach.call(document.querySelectorAll('.sk-slider'), function (w) { if (w.querySelector('label').textContent !== name) return; var i = w.querySelector('input'), o = w.querySelector('output'), f = function () { o.textContent = size(+i.value); }; i.addEventListener('input', f); f(); }); }
+    L.row(SK.button('▶ Start again', again)); L.help({
+      interf: 'Where crest meets crest the waves add up (constructive); where crest meets trough they cancel (destructive). Drag the red detector: the two lines show its distance from each source. A path difference of a whole number of wavelengths gives a strong signal. The panel at the end shows the pattern on a screen.',
+      diff: 'Waves spread out as they pass through a gap or round an edge. The spreading is greatest when the gap is about one wavelength wide. The wavelength, frequency and speed do not change. Compare gap widths and frequencies.',
+      refl: 'Waves bounce off a barrier with angle of reflection = angle of incidence, both measured from the normal. A curved barrier brings straight waves together at a focus: this is how a satellite dish works.',
+      refr: 'Waves change speed at a boundary. The frequency stays the same, so the wavelength changes, and waves that arrive at an angle change direction. Slower: they bend towards the normal. Going into a faster material at a large angle, they are totally reflected.' }[top]);
+    L.readout(function () {
+      var r = [['f', fr(S.lam)], ['λ', m === 'light' ? Math.round(S.lam * 250) + ' nm' : SK.fmt(S.lam * UN[0], 2) + ' ' + UN[1]]], x0 = S.src === 'two' ? 4 : 10;
+      if (top === 'interf') { var d = Math.abs(Math.hypot(S.px - x0, S.py - 9 + S.sep / 2) - Math.hypot(S.px - x0, S.py - 9 - S.sep / 2)) / S.lam, e = Math.abs(d + (S.src === 'two' && S.dphi ? 0.5 : 0) - Math.round(d + (S.src === 'two' && S.dphi ? 0.5 : 0))); r.push(['Path difference', SK.fmt(d, 2) + ' λ'], ['At the detector', e < 0.13 ? 'they add up' : e > 0.37 ? 'they cancel' : 'in between']); }
+      if (top === 'diff') r.push(['Gap ÷ λ', SK.fmt(S.gap / S.lam, 1)], ['Spreading', S.gap <= S.lam * 1.2 ? 'a lot' : S.gap > 3 * S.lam ? 'a little' : 'some']);
+      if (top === 'refl' && S.wall === 'flat') r.push(['Angle of incidence', S.ang + '°'], ['Angle of reflection', S.ang + '°']);
+      if (top === 'refr') r.push(['λ after', SK.fmt(S.lam * UN[0] * ratio() * (m === 'light' ? 1000 : 1), m === 'light' ? 0 : 2) + (m === 'light' ? ' nm' : ' ' + UN[1])], ['Angle of refraction', S.tir ? 'none: total reflection' : SK.fmt(S.t2, 0) + '°']);
+      return r;
+    });
+    build(); if (L.tile) S.front = 99;
+  }
 })();
 </script>
 </body>

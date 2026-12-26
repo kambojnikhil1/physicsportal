@@ -6,6 +6,9 @@
  *   setup: function (L, tab) { build the scene, controls, L.step(dt), L.draw(time) },
  *   tile: function (L) { return function (p) {...} }   // p: 0..1, one loop of the moving thumbnail
  * })
+ * Every sim gets, on the scene itself: zoom (buttons, pinch, wheel after a click or
+ * with Ctrl), look around (drag), move (right-drag or two fingers), camera views
+ * (L.views), labels on/off (L.label and L.note things), pause and slow motion.
  * Scale on the bench: 1 unit = 10 cm unless a sim says otherwise. y = 0 is the bench top.
  * ?tile=1 shows only the scene, for tools/sim-tiles.mjs.
  */
@@ -85,6 +88,9 @@
       '.l3-stage{height:440px;cursor:grab}.l3-stage:active{cursor:grabbing}:root.fs .l3-stage{height:62vh;min-height:440px}'
       + '@media(max-width:600px){.l3-stage{height:330px}}'
       + '.l3-wrap{position:relative}.l3-hint{position:absolute;right:10px;bottom:10px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:rgba(8,14,32,.55);color:#e8eefc;pointer-events:none}'
+      + '.l3-keys{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:5px}.l3-keys button,.l3-views button{border:1px solid rgba(160,185,240,.35);background:rgba(8,14,32,.62);color:#eef3ff;border-radius:9px;font-weight:700;cursor:pointer}.l3-keys button{width:36px;height:36px;font-size:17px;line-height:1;padding:0}.l3-keys button:hover,.l3-views button:hover{background:rgba(40,70,150,.85)}.l3-keys button.on{background:#2f66e0;border-color:#8fb2ff}'
+      + '.l3-views{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 64px)}.l3-views button{font-size:12px;padding:6px 10px}'
+      + '.l3-segw{margin-top:8px;font-weight:600;font-size:14px}.l3-seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.l3-seg .sk-btn{flex:1 1 auto;padding-left:9px;padding-right:9px}.l3-seg .sk-btn.on{background:var(--acc);color:var(--acc-ink);border-color:transparent}.l3-head{margin-top:12px;font-weight:800;font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}'
       + '.l3-read{margin-top:8px}.l3-read b{font-size:18px}'
       + '.l3-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}.l3-table th,.l3-table td{border:1px solid var(--line);padding:4px 6px;text-align:center}.l3-table th{color:var(--dim)}'
       + '.l3-pick{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-weight:600;font-size:14px}.l3-pick select{min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);padding:0 8px;max-width:100%}'
@@ -104,10 +110,23 @@
     var pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; pm.dispose();
     var camera = new T.PerspectiveCamera(36, 1, 0.1, 400); L.camera = camera;
     var orbit = new T.OrbitControls(camera, stage);
-    orbit.enableDamping = true; orbit.dampingFactor = 0.08; orbit.enablePan = false; orbit.maxPolarAngle = PI * 0.52; orbit.enableZoom = false;
+    orbit.enableDamping = true; orbit.dampingFactor = 0.08; orbit.enablePan = true; orbit.maxPolarAngle = PI * 0.52; orbit.enableZoom = false;
     L.orbit = orbit;
-    // Zoom: + and − buttons and pinch, so the page still scrolls with the wheel.
-    function zoom(k) { var d = camera.position.clone().sub(orbit.target); d.setLength(Math.max(orbit.minDistance || 4, Math.min(L.far || 60, d.length() * k))); camera.position.copy(orbit.target).add(d); }
+    camera.layers.enable(1);   // layer 1: labels and other notes (the 🏷 button hides them)
+    // Zoom: buttons, pinch, Ctrl + wheel, or the wheel after a click on the scene (so the page still scrolls).
+    var glide = null, home = V(0, 0, 0);
+    function zoom(k) { glide = null; var d = camera.position.clone().sub(orbit.target); d.setLength(Math.max(orbit.minDistance || 1, Math.min(L.far || 60, d.length() * k))); camera.position.copy(orbit.target).add(d); }
+    function glideTo(pos, target) { glide = { p: pos, t: target, p0: camera.position.clone(), t0: orbit.target.clone(), u: 0 }; }
+    var hot = false, fingers = {}, gap = 0;
+    stage.addEventListener('pointerdown', function (e) { hot = true; glide = null; fingers[e.pointerId] = [e.clientX, e.clientY]; gap = 0; });
+    stage.addEventListener('pointerleave', function () { hot = false; });
+    window.addEventListener('pointermove', function (e) {
+      if (!fingers[e.pointerId]) return; fingers[e.pointerId] = [e.clientX, e.clientY];
+      var k = Object.keys(fingers); if (k.length !== 2) return;
+      var a = fingers[k[0]], b = fingers[k[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d) zoom(gap / d); gap = d;
+    });
+    ['pointerup', 'pointercancel'].forEach(function (n) { window.addEventListener(n, function (e) { delete fingers[e.pointerId]; gap = 0; }); });
+    stage.addEventListener('wheel', function (e) { if (!hot && !e.ctrlKey && !e.metaKey && !document.documentElement.classList.contains('fs')) return; e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0022)); }, { passive: false });
     var sun = new T.DirectionalLight(0xfff3e2, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     scene.add(sun, sun.target, new T.HemisphereLight(0xdbe8ff, 0x4a3a2a, 0.35));
     L.sun = sun;
@@ -161,7 +180,7 @@
     L.label = function (text, x, y, z, o) {
       o = o || {};
       var c = document.createElement('canvas'), g = c.getContext('2d'), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      var s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: o.depth !== false ? false : true, toneMapped: false })); s.renderOrder = 20;
+      var s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: o.depth !== false ? false : true, toneMapped: false })); s.renderOrder = 20; s.layers.set(1);
       var old = null;
       s.set = function (t) {
         t = String(t); if (t === old) return s; old = t;
@@ -176,6 +195,8 @@
       };
       s.set(text); return place(s, x, y, z, o.parent);
     };
+    // Anything that explains the scene (normals, angle arcs, distance lines): hidden with the labels
+    L.note = function (o) { o.traverse(function (x) { x.layers.set(1); }); return o; };
     // Force/velocity arrow: .set(from, vector)
     L.arrow = function (color, r, parent) {
       var g = new T.Group(), m = std({ color: color, emissive: color, emissiveIntensity: 0.45, roughness: 0.5 }); r = r || 0.06;
@@ -273,6 +294,22 @@
       ln.set = function (pts) { var n = Math.min(max, pts.length); for (var i = 0; i < n; i++) { a[i * 3] = pts[i].x; a[i * 3 + 1] = pts[i].y; a[i * 3 + 2] = pts[i].z; } g.attributes.position.needsUpdate = true; g.setDrawRange(0, n); return ln; };
       return ln;
     };
+    // A rope or hose that can be bent every frame: .set(function (i) -> [x, y, z]), lying mostly in the x-y plane
+    L.hose = function (n, r, m, parent) {
+      var K = 9, g = new T.BufferGeometry(), a = new Float32Array((n + 1) * K * 3), b = new Float32Array((n + 1) * K * 3), ix = [], i, k;
+      for (i = 0; i < n; i++) for (k = 0; k < K - 1; k++) { var q = i * K + k; ix.push(q, q + 1, q + K, q + 1, q + K + 1, q + K); }
+      g.setAttribute('position', new T.BufferAttribute(a, 3)); g.setAttribute('normal', new T.BufferAttribute(b, 3)); g.setIndex(ix);
+      var o = mesh(g, m || 'string', 0, 0, 0, parent), P = []; o.frustumCulled = false; o.material.side = T.DoubleSide;
+      o.set = function (fn) {
+        for (i = 0; i <= n; i++) P[i] = fn(i);
+        for (i = 0; i <= n; i++) {
+          var p0 = P[Math.max(0, i - 1)], p1 = P[Math.min(n, i + 1)], tx = p1[0] - p0[0], ty = p1[1] - p0[1], d = Math.hypot(tx, ty) || 1; tx /= d; ty /= d;
+          for (k = 0; k < K; k++) { var w = k / (K - 1) * 2 * PI, c = Math.cos(w), s = Math.sin(w), j = (i * K + k) * 3, nx = -ty * c, ny = tx * c; b[j] = nx; b[j + 1] = ny; b[j + 2] = s; a[j] = P[i][0] + nx * r; a[j + 1] = P[i][1] + ny * r; a[j + 2] = P[i][2] + s * r; }
+        }
+        g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; return o;
+      };
+      return o;
+    };
     // Many small glowing balls (electrons, photons, gas): .put(i, x, y, z, scale), .done()
     L.swarm = function (n, r, m, parent) {
       var o = new T.InstancedMesh(new T.SphereGeometry(r, 12, 8), mat(m), n), M = new T.Matrix4(); o.frustumCulled = false; (parent || L.root).add(o);
@@ -287,29 +324,37 @@
     };
 
     // ---------- Dragging objects ----------
-    // L.grab(object, {move(point), plane: normal vector (default faces the camera), end()})
-    var grabs = [], cur = null, ray = new T.Raycaster(), m2 = new T.Vector2(), plane = new T.Plane(), hitP = V(0, 0, 0), off = V(0, 0, 0);
+    // L.grab(object, {move(point), plane: normal vector (default faces the camera), start(), end(), tap(point)})
+    var grabs = [], cur = null, moved = 0, tapP = null, ray = new T.Raycaster(), m2 = new T.Vector2(), plane = new T.Plane(), hitP = V(0, 0, 0), off = V(0, 0, 0);
     L.grab = function (o, opt) { grabs.push({ o: o, opt: opt }); };
+    var downAt = [0, 0];
     function aim(e) { var r = stage.getBoundingClientRect(); m2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(m2, camera); }
     function under() { var best = null, bd = 1e9; grabs.forEach(function (g) { if (!g.o.visible) return; var h = ray.intersectObject(g.o, true)[0]; if (h && h.distance < bd) { bd = h.distance; best = { g: g, p: h.point }; } }); return best; }
     stage.addEventListener('pointerdown', function (e) {
       aim(e); var u = under(); if (!u) return;
-      cur = u.g; orbit.enabled = false; try { stage.setPointerCapture(e.pointerId); } catch (x) { /* old browser */ }
+      cur = u.g; moved = 0; tapP = u.p.clone(); downAt = [e.clientX, e.clientY]; if (cur.opt.start) cur.opt.start(); if (cur.opt.move) orbit.enabled = false; try { stage.setPointerCapture(e.pointerId); } catch (x) { /* old browser */ }
       plane.setFromNormalAndCoplanarPoint(cur.opt.plane || camera.getWorldDirection(V(0, 0, 0)), u.p); off.copy(cur.o.getWorldPosition(V(0, 0, 0))).sub(u.p); if (hint) hint.remove();
     }, true);
     stage.addEventListener('pointermove', function (e) {
       if (e.pointerType === 'touch' && !cur) return;
-      aim(e); if (cur) { if (ray.ray.intersectPlane(plane, hitP)) cur.opt.move(hitP.clone().add(off)); } else if (!e.buttons) stage.style.cursor = under() ? 'pointer' : '';
+      aim(e); if (cur) { moved = Math.max(moved, Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1])); if (cur.opt.move && moved > 4 && ray.ray.intersectPlane(plane, hitP)) cur.opt.move(hitP.clone().add(off)); } else if (!e.buttons) stage.style.cursor = under() ? 'pointer' : '';
     });
-    function drop() { if (!cur) return; var c = cur; cur = null; orbit.enabled = true; if (c.opt.end) c.opt.end(); }
+    function drop() { if (!cur) return; var c = cur; cur = null; orbit.enabled = true; if (moved <= 6 && c.opt.tap) c.opt.tap(tapP); if (c.opt.end) c.opt.end(); }
     stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
 
     // ---------- Panels ----------
-    var side = el('div'), under_ = el('div'), read = el('div', { class: 'sk-readout l3-read' }), hint = el('div', { class: 'l3-hint' }, 'Drag to look around');
+    var side = el('div'), under_ = el('div'), read = el('div', { class: 'sk-readout l3-read' }), hint = el('div', { class: 'l3-hint' }, 'Drag to look around · pinch or + − to zoom'), viewBox = el('div', { class: 'l3-views' });
     L.add = function () { for (var i = 0; i < arguments.length; i++) side.append(arguments[i]); };
     L.row = function () { var r = el('div', { class: 'sk-row' }); for (var i = 0; i < arguments.length; i++) r.append(arguments[i]); side.append(r); return r; };
     L.slider = function (label, min, max, step, value, unit, onInput, dp) { var s = SK.slider({ label: label, min: min, max: max, step: step, value: value, unit: unit, decimals: dp === undefined ? (step < 0.1 ? 2 : step < 1 ? 1 : 0) : dp, onInput: onInput }); L.row(s); return s; };
     L.pick = function (label, opts, value, onChange) { var s = el('select', { 'aria-label': label }); opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: String(o[0]) === String(value) }, o[1])); }); s.addEventListener('change', function () { onChange(s.value); }); side.append(el('div', { class: 'l3-pick' }, el('span', null, label), s)); s.pick = s; return s; };
+    // Buttons in a row, one of them on: opts [[value, label]]
+    L.seg = function (label, opts, value, onChange) {
+      var box = el('div', { class: 'l3-seg', role: 'group', 'aria-label': label });
+      function draw() { box.replaceChildren.apply(box, opts.map(function (o) { return el('button', { type: 'button', class: 'sk-btn' + (o[0] === value ? ' on' : ''), 'aria-pressed': String(o[0] === value), onclick: function () { if (o[0] === value) return; value = o[0]; draw(); onChange(value); } }, o[1]); })); }
+      draw(); side.append(el('div', { class: 'l3-segw' }, el('span', null, label), box)); box.set = function (v) { value = v; draw(); }; return box;
+    };
+    L.head = function (t) { side.append(el('div', { class: 'l3-head' }, t)); };
     L.check = function (label, value, onChange) { var i = el('input', { type: 'checkbox', checked: !!value }); i.checked = !!value; i.addEventListener('change', function () { onChange(i.checked); }); side.append(el('label', { class: 'l3-pick' }, i, label)); return i; };
     L.help = function (t) { side.append(el('p', { class: 'sk-help' }, t)); };
     L.under = function () { for (var i = 0; i < arguments.length; i++) under_.append(arguments[i]); };
@@ -344,12 +389,19 @@
     // ---------- Camera ----------
     // The view is fitted so that a box of half-width `half` stays in view on narrow screens too.
     L.view = function (pos, target, fov, half) {
-      camera.fov = fov || 36; L.half = half; base.set(pos[0], pos[1], pos[2]); orbit.target.set(target[0], target[1], target[2]); fitCam();
+      glide = null; home.set(target[0], target[1], target[2]); camera.fov = fov || 36; L.half = half; base.set(pos[0], pos[1], pos[2]); orbit.target.set(target[0], target[1], target[2]); fitCam();
+    };
+    // Named camera positions: L.views([['Top', [x, y, z], [target]], ...])
+    L.views = function (list) {
+      if (tile) return;
+      viewBox.replaceChildren.apply(viewBox, list.map(function (v) { return el('button', { type: 'button', onclick: function () {
+        var t = V(v[2][0], v[2][1], v[2][2]), p = V(v[1][0], v[1][1], v[1][2]), d = p.clone().sub(t), k = 1, half = v[3] || L.half; if (half) k = Math.max(1, half / (Math.tan(camera.fov * PI / 360) * camera.aspect) / d.length()); glideTo(t.clone().addScaledVector(d, k), t);
+      } }, v[0]); }));
     };
     function fitCam() {
-      var d = base.clone().sub(orbit.target), a = camera.aspect || 1.6, k = 1;
+      glide = null; orbit.target.copy(home); var d = base.clone().sub(orbit.target), a = camera.aspect || 1.6, k = 1;
       if (L.half) { var need = L.half / (Math.tan(camera.fov * PI / 360) * a); k = Math.max(1, need / d.length()); }
-      camera.position.copy(orbit.target).addScaledVector(d, k); L.far = d.length() * k * 2.2; orbit.minDistance = d.length() * 0.3; camera.updateProjectionMatrix(); orbit.update();
+      camera.position.copy(orbit.target).addScaledVector(d, k); L.far = d.length() * k * 2.2; orbit.minDistance = d.length() * 0.12; camera.updateProjectionMatrix(); orbit.update();
     }
     var lastW = 0, lastH = 0;
     function size() {
@@ -361,13 +413,13 @@
     function dispose(o) { o.traverse(function (x) { if (x.geometry) x.geometry.dispose(); var m = x.material; if (m) { var shared = Object.keys(mats).some(function (k) { return mats[k] === m; }); if (!shared) { if (m.map && m.map !== halo_) m.map.dispose(); m.dispose(); } } }); }
     function open(tab) {
       if (world) { scene.remove(world); dispose(world); }
-      world = new T.Group(); scene.add(world); L.root = world; L.tab = tab; L.step = L.draw = L.readFn = null; grabs = []; cur = null; orbit.enabled = true; L.time = 0; L.speed = 1; SK.sound.hum(null);
+      world = new T.Group(); scene.add(world); L.root = world; L.tab = tab; L.step = L.draw = L.readFn = null; grabs = []; cur = null; orbit.enabled = true; viewBox.replaceChildren(); L.close = L.close && L.close(); L.time = 0; L.speed = 1; SK.sound.hum(null);
       side.replaceChildren(); under_.replaceChildren(); read.replaceChildren(); sun.intensity = 2.4; scene.environmentIntensity = 0.55; scene.background = null; stage.style.background = '';
       L.light(9); def.setup(L, tab); lastW = 0; size();
       if (L.missions && def.active) L.missions.setActive(def.active[tab] || null);
     }
     L.open = open;
-    var acc = 0, last = 0, DT = 1 / 120, visible = true, slow = 0, readAt = 0;
+    var rate = 1, acc = 0, last = 0, DT = 1 / 120, visible = true, slow = 0, readAt = 0;
     function frame(ts) {
       requestAnimationFrame(frame);
       if (!visible) { last = 0; return; }
@@ -375,8 +427,10 @@
       // Slow device: drop to standard sharpness, then switch shadows off.
       if (real > 0.045) slow++; else if (slow > 0) slow -= 0.5;
       if (slow > 40) { slow = 0; if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); lastW = 0; } else if (sun.castShadow) sun.castShadow = false; }
-      acc += real * L.speed; while (acc >= DT) { L.time += DT; if (L.step) L.step(DT); acc -= DT; }
-      size(); if (L.draw) L.draw(L.time, real); orbit.update(); renderer.render(scene, camera);
+      acc += real * L.speed * rate; while (acc >= DT) { L.time += DT; if (L.step) L.step(DT); acc -= DT; }
+      size(); if (L.draw) L.draw(L.time, real * rate);
+      if (glide) { glide.u = Math.min(1, glide.u + real / 0.7); var q = glide.u * glide.u * (3 - 2 * glide.u); camera.position.lerpVectors(glide.p0, glide.p, q); orbit.target.lerpVectors(glide.t0, glide.t, q); if (glide.u >= 1) glide = null; }
+      orbit.update(); renderer.render(scene, camera);
       if (L.readFn && ts - readAt > 120) { readAt = ts; read.replaceChildren.apply(read, L.readFn().map(function (p) { return el('span', null, p[0] + ' ', el('b', null, p[1])); })); }
     }
     if (window.IntersectionObserver) new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; }).observe(stage);
@@ -389,12 +443,20 @@
     }
     SK.host.connect(def.id).then(function () {
       L.missions = SK.missions(def.missions);
+      if (def.preset) def.preset(SK.host.preset);   // older saved settings
       var vals = (def.tabs || []).map(function (t) { return t[0]; }), t0 = vals.indexOf(SK.host.preset.tab) >= 0 ? SK.host.preset.tab : vals[0] || null;
       var tabs = def.tabs && def.tabs.length > 1 ? SK.tabs(def.tabs.map(function (t) { return { value: t[0], label: t[1] }; }), t0, open) : null;
       var tools = el('div', { class: 'sk-row' }, read);
+      function key(txt, title, fn) { return el('button', { type: 'button', title: title, 'aria-label': title, onclick: fn }, txt); }
+      function put(b, on, txt) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); if (txt) b.textContent = txt; }
+      var tag = key('🏷', 'Show or hide labels', function () { L.labels(!camera.layers.isEnabled(1)); }); tag.classList.add('on');
+      L.labels = function (on) { if (on) camera.layers.enable(1); else camera.layers.disable(1); put(tag, on); };
+      var pause = key('⏸', 'Pause or play', function () { rate = rate ? 0 : slowOn ? 0.25 : 1; put(pause, !rate, rate ? '⏸' : '▶'); }), slowOn = false;
+      var slowB = key('🐢', 'Slow motion', function () { slowOn = !slowOn; if (rate) rate = slowOn ? 0.25 : 1; put(slowB, slowOn); });
+      var keys = el('div', { class: 'l3-keys', role: 'toolbar', 'aria-label': 'View' }, key('+', 'Zoom in', function () { zoom(0.82); }), key('−', 'Zoom out', function () { zoom(1.22); }), key('⟲', 'Reset the view', fitCam), tag, pause, slowB);
       app.append.apply(app, SK.layout({
-        top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, def.title), tabs, SK.button('−', function () { zoom(1.18); }), SK.button('+', function () { zoom(0.85); }), SK.button('⟲ View', fitCam), SK.sound.button()),
-        main: [el('div', { class: 'sk-card' }, el('div', { class: 'l3-wrap' }, stage, hint), tools), under_], side: [side], foot: [L.missions.el] }));
+        top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, def.title), tabs, SK.sound.button()),
+        main: [el('div', { class: 'sk-card' }, el('div', { class: 'l3-wrap' }, stage, keys, viewBox, hint), tools), under_], side: [side], foot: [L.missions.el] }));
       setTimeout(function () { hint.remove(); }, 6000); stage.addEventListener('pointerdown', function () { hint.remove(); });
       open(t0); requestAnimationFrame(frame); window.__lab = L;
     });
