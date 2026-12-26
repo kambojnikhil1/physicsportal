@@ -5,186 +5,62 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Energy skate park</title>
 <link rel="stylesheet" href="kit.css">
-<style>
-  .en-stage { height: 360px; touch-action: none; cursor: crosshair; }
-  :root.fs .en-stage { height: 52vh; min-height: 360px; }
-  .en-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
-  .en-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .en-pick { display: flex; gap: 6px; align-items: center; }
-  .en-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
-</style>
 </head>
 <body>
 <div id="app"></div>
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
+<script src="kit3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var SK = window.SimKit, el = SK.el;
-  var G = 9.8, W = 12, H = 8, N = 7;   // track 12 m wide, up to 8 m high, 7 control points
-  var PRESETS = {
-    u: [7, 3.2, 0.9, 0.2, 0.9, 3.2, 7],
-    hills: [6, 2, 0.4, 3, 0.4, 1.5, 5],
-    ramp: [7.5, 5, 2.5, 0.6, 0.3, 0.3, 0.6],
-    valley: [4, 4, 0.3, 0.3, 0.3, 4, 4]
-  };
-  var MISSIONS = [
-    { id: 'speed', title: 'Speed at the bottom', text: 'Turn friction off and drop the skater from a height you measure. Predict the speed at the lowest point with ½mv² = mgh, so v = √(2gh). Type your prediction.', points: 10,
-      answer: { unit: 'm/s', check: function (v) {
-        if (!S.drop || S.drop.fr > 0) return 'Drop the skater with friction off first.';
-        return SK.close(v, Math.sqrt(2 * G * (S.drop.h - lowest())), 0.06) || 'Not quite. h is the drop from the release point down to the lowest point of the track.';
-      } } },
-    { id: 'same', title: 'Back to the same height', text: 'With no friction, release the skater from at least 3 m high. Watch it climb back to exactly the same height on the other side.', points: 10 },
-    { id: 'thermal', title: 'Where did it go?', text: 'Turn friction up and let the skater roll until it stops. All the energy has become thermal energy.', points: 10 },
-    { id: 'fast', title: 'Speed demon', text: 'Drag the yellow dots to build your own track. Make the skater reach 10 m/s.', points: 10 }
-  ];
-
-  var S = { pts: PRESETS.u.slice(), x: 0.6, v: 0, m: 50, fr: 0, t: 0, th: 0, drop: null, run: false, turn: 0, still: 0, maxV: 0 };
-
-  var app = document.getElementById('app');
-  var stage = el('canvas', { class: 'sk-stage en-stage', role: 'img', 'aria-label': 'Skate track. Tap the track to drop the skater; drag the yellow dots to change its shape.' });
-  var meters = el('div', { class: 'en-meters', 'aria-live': 'off' });
-  var gE = new SK.Graph({ xLabel: 'time / s', yLabel: 'energy / J', xMax: 10, yMin: 0, yMax: 4000, color: '--c1', liveLabel: 'kinetic', series: [{ label: 'gravitational', color: '--c4' }, { label: 'thermal', color: '--c2' }, { label: 'total', color: '--c3' }], autoX: true, title: 'Energy against time' });
-  var missions;
-
-  // ---------- Track: smooth curve through the control points ----------
-  function px(i) { return i * W / (N - 1); }
-  function y(x) {
-    x = Math.max(0, Math.min(W, x));
-    var seg = Math.min(N - 2, Math.floor(x / (W / (N - 1)))), t = (x - px(seg)) / (W / (N - 1));
-    var p0 = S.pts[Math.max(0, seg - 1)], p1 = S.pts[seg], p2 = S.pts[seg + 1], p3 = S.pts[Math.min(N - 1, seg + 2)];
-    var t2 = t * t, t3 = t2 * t;   // Catmull–Rom
-    return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
-  }
-  function slope(x) { var d = 0.002; return (y(Math.min(W, x + d)) - y(Math.max(0, x - d))) / (Math.min(W, x + d) - Math.max(0, x - d)); }
-  function lowest() { var m = Infinity; for (var x = 0; x <= W; x += 0.01) m = Math.min(m, y(x)); return m; }
-
-  // ---------- Physics: moving along the track ----------
-  var lastPlot = 0;
-  var loop = SK.loop(function (dt) {
-    var s = slope(S.x), c = Math.sqrt(1 + s * s), sin = s / c, cos = 1 / c;
-    var a = -G * sin;
-    var fa = S.fr * G * cos;   // friction deceleration (μ g cos θ)
-    if (Math.abs(S.v) > 0.02) a -= Math.sign(S.v) * fa;
-    else if (Math.abs(G * sin) <= fa) { S.v = 0; a = 0; }   // friction holds it still
-    var v0 = S.v; S.v += a * dt;
-    if (S.fr > 0 && v0 !== 0 && Math.sign(S.v) !== Math.sign(v0) && Math.abs(G * sin) <= fa) S.v = 0;
-    var dx = S.v * dt / c, oldH = y(S.x);
-    S.x += dx;
-    if (S.x < 0 || S.x > W) { S.x = Math.max(0, Math.min(W, S.x)); S.v = -S.v * 0.5; SK.sound.tone(150, 0.12, 'square', 0.1); }   // hits the wall
-    S.th += S.m * fa * Math.abs(S.v * dt) * (Math.abs(v0) > 0.02 ? 1 : 0);
-    // Keep total energy exact (stops numerical drift)
-    var E0 = S.drop ? S.m * G * S.drop.h : 0, gpe = S.m * G * y(S.x), keNeed = E0 - gpe - S.th;
-    if (keNeed > 0 && Math.abs(S.v) > 0.05) S.v = Math.sign(S.v) * Math.sqrt(2 * keNeed / S.m);
-    S.t += dt;
-    S.maxV = Math.max(S.maxV, Math.abs(S.v));
-    if (S.t - lastPlot >= 0.1) { lastPlot = S.t; var ke = 0.5 * S.m * S.v * S.v; gE.add(S.t, ke); gE.addSeries(0, S.t, gpe); gE.addSeries(1, S.t, S.th); gE.addSeries(2, S.t, ke + gpe + S.th); }
-    // Missions
-    if (!missions) return;
-    if (Math.abs(S.v) >= 10) missions.complete('fast', 100, stage);
-    if (v0 !== 0 && Math.sign(S.v) !== Math.sign(v0)) {   // turned round
-      S.turn++;
-      if (S.fr === 0 && S.drop && S.drop.h - lowest() >= 3 && S.turn >= 1 && Math.abs(y(S.x) - S.drop.h) < 0.08 && Math.abs(S.x - S.drop.x) > 2) missions.complete('same', 100, stage);
-    }
-    if (S.fr > 0 && Math.abs(S.v) < 0.03) { S.still += dt; if (S.still > 1 && S.th > 0.9 * (S.drop ? S.m * G * (S.drop.h - y(S.x)) : 0) && S.th > 100) { missions.complete('thermal', 100, stage); return false; } } else S.still = 0;
-    if (Math.abs(S.v) > 2 && Math.random() < 0.04 * Math.min(1, Math.abs(S.v) / 8)) SK.sound.tone(200 + Math.abs(S.v) * 40, 0.06, 'sine', 0.04);
-    if (oldH > lowest() + 0.05 && y(S.x) <= lowest() + 0.05 && Math.abs(S.v) > 1) SK.sound.tone(300 + Math.abs(S.v) * 30, 0.1, 'triangle', 0.06);
-  }, draw);
-  loop.onchange = function (on) { playBtn.textContent = on ? '⏸ Pause' : '▶ Go'; };
-
-  function dropAt(x) {
-    loop.stop();
-    S.x = Math.max(0.05, Math.min(W - 0.05, x)); S.v = 0; S.t = 0; S.th = 0; S.turn = 0; S.still = 0; S.maxV = 0; lastPlot = 0;
-    S.drop = { x: S.x, h: y(S.x), fr: S.fr };
-    gE.yMax = SK.niceCeil(S.m * G * H * 0.8); gE.xMax = 10; gE.clear();
-    SK.sound.click(); loop.start();
-  }
-
-  // ---------- Input: drag control points, or tap to drop ----------
-  var geo = null, dragI = -1;
-  function toScreen(x, yy) { return [geo.l + x * geo.s, geo.b - yy * geo.s]; }
-  function fromScreen(e) { var r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left - geo.l) / geo.s, y: (geo.b - (e.clientY - r.top)) / geo.s, sx: e.clientX - r.left, sy: e.clientY - r.top }; }
-  stage.addEventListener('pointerdown', function (e) {
-    if (!geo) return; var q = fromScreen(e);
-    for (var i = 0; i < N; i++) { var c = toScreen(px(i), S.pts[i]); if (Math.hypot(c[0] - q.sx, c[1] - q.sy) < 18) { dragI = i; stage.setPointerCapture && stage.setPointerCapture(e.pointerId); loop.stop(); return; } }
-    dropAt(q.x);
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var T = window.THREE, el = SK.el, track = 'u';
+  var TR = { u: ['Half-pipe', [5.6, 3.2, 1.3, 0.6, 1.3, 3.2, 5.6]], hills: ['Two valleys', [6, 1.6, 0.6, 2.8, 0.7, 1.8, 5.8]], valley: ['Flat valley', [5.2, 2, 0.6, 0.6, 0.6, 2, 5.2]], ramp: ['Ramp and flat', [6.2, 3.4, 1.2, 0.6, 0.6, 0.6, 5]], own: ['Build your own', [5, 3, 2, 1, 2, 3, 5]] }, PL = { earth: ['Earth: 9.8 N/kg', 9.8], moon: ['Moon: 1.6 N/kg', 1.6], mars: ['Mars: 3.7 N/kg', 3.7], jup: ['Jupiter: 24.8 N/kg', 24.8] }, drop = null;
+  Lab3D.run({
+    id: 'energy', title: '🛹 Energy skate park', preset: function (p) { if (TR[p.track]) track = p.track; },
+    missions: [
+      { id: 'speed', title: 'Speed at the bottom', text: 'Turn friction off and drop the skater from a height you measure. Predict the speed at the lowest point with ½mv² = mgh, so v = √(2gh). Type your prediction.', points: 10, answer: { unit: 'm/s', check: function (v) { if (!drop) return 'First drag the skater up the track with friction at 0.'; return SK.close(v, Math.sqrt(2 * drop.g * drop.h), 0.04) || 'Not quite. h is the height of the start above the lowest point: ' + SK.fmt(drop.h, 1) + ' m. Then v = √(2gh).'; } } },
+      { id: 'same', title: 'Back to the same height', text: 'With no friction, release the skater from at least 3 m high. Watch it climb back to exactly the same height on the other side.', points: 10 },
+      { id: 'thermal', title: 'Where did it go?', text: 'Turn friction up and let the skater roll until it stops. All the energy has become thermal energy.', points: 10 },
+      { id: 'fast', title: 'Speed demon', text: 'Drag the yellow dots to build your own track. Make the skater reach 10 m/s.', points: 10 }],
+    setup: go, tile: function (L) { L.keepDraw = true; L.view([-4.5, 6.5, 13.5], [0, 2.6, 0], 40); var S = L.S; return function (p) { S.tile = true; S.x = -5.6 * Math.cos(p * 2 * PI); L.pose(-Math.sign(Math.sin(p * 2 * PI))); }; }
   });
-  stage.addEventListener('pointermove', function (e) {
-    if (dragI < 0) return; var q = fromScreen(e);
-    S.pts[dragI] = Math.max(0, Math.min(H, Math.round(q.y * 10) / 10)); S.v = 0; S.drop = null; draw();
-  });
-  stage.addEventListener('pointerup', function () { if (dragI >= 0) { dragI = -1; preset.value = 'custom'; SK.sound.click(); } });
-
-  // ---------- Controls ----------
-  var playBtn = SK.button('▶ Go', function () { if (!S.drop) dropAt(S.x); else loop.toggle(); }, 'go');
-  var preset = el('select', { id: 'en-track' });
-  [['u', 'Half-pipe'], ['hills', 'Two hills'], ['ramp', 'Ramp'], ['valley', 'Flat valley'], ['custom', 'My own track']].forEach(function (o) { preset.append(el('option', { value: o[0] }, o[1])); });
-  preset.addEventListener('change', function () { if (PRESETS[preset.value]) { S.pts = PRESETS[preset.value].slice(); loop.stop(); S.drop = null; S.x = 0.6; S.v = 0; gE.clear(); draw(); } });
-  var sM = SK.slider({ label: 'Skater mass', min: 30, max: 90, step: 5, value: 50, decimals: 0, unit: 'kg', onInput: function (v) { S.m = v; if (S.drop) dropAt(S.drop.x); else draw(); } });
-  var sF = SK.slider({ label: 'Friction', min: 0, max: 0.3, step: 0.01, value: 0, decimals: 2, format: function (v) { return +v === 0 ? 'none' : (+v).toFixed(2); }, onInput: function (v) { S.fr = v; if (S.drop) S.drop.fr = Math.max(S.drop.fr, v); } });
-  var sSp = SK.slider({ label: 'Speed', min: 0.25, max: 1, step: 0.25, value: 1, decimals: 2, format: function (v) { return +v === 1 ? 'normal' : '×' + v; }, onInput: function (v) { loop.speed = v; } });
-
-  // ---------- Drawing ----------
-  function draw() {
-    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
-    ctx.clearRect(0, 0, w, h);
-    var s = Math.min((w - 160) / W, (h - 40) / H); geo = { s: s, l: Math.max(40, (w - 120 - W * s) / 2 + 10), b: h - 22 };
-    // Height grid
-    ctx.strokeStyle = SK.color('--line'); ctx.lineWidth = 1; ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    for (var hh = 0; hh <= H; hh++) { var gy = geo.b - hh * s; ctx.beginPath(); ctx.moveTo(geo.l, gy); ctx.lineTo(geo.l + W * s, gy); ctx.stroke(); ctx.fillText(hh + ' m', geo.l - 6, gy); }
-    // Track (filled ground under it)
-    ctx.beginPath(); ctx.moveTo(geo.l, geo.b);
-    for (var x = 0; x <= W + 1e-9; x += 0.05) { var p = toScreen(x, y(x)); ctx.lineTo(p[0], p[1]); }
-    ctx.lineTo(geo.l + W * s, geo.b); ctx.closePath();
-    ctx.fillStyle = 'rgba(148,163,184,.16)'; ctx.fill();
-    ctx.beginPath(); for (x = 0; x <= W + 1e-9; x += 0.05) { p = toScreen(x, y(x)); x ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
-    ctx.strokeStyle = S.fr > 0 ? '#a16207' : '#94a3b8'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.stroke();
-    // Control points
-    for (var i = 0; i < N; i++) { var c = toScreen(px(i), S.pts[i]); ctx.fillStyle = 'rgba(250,204,21,.9)'; ctx.beginPath(); ctx.arc(c[0], c[1], dragI === i ? 9 : 6, 0, 7); ctx.fill(); }
-    // Release height marker
-    if (S.drop) { var d = toScreen(0, S.drop.h)[1]; ctx.setLineDash([6, 5]); ctx.strokeStyle = SK.color('--c3'); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(geo.l, d); ctx.lineTo(geo.l + W * s, d); ctx.stroke(); ctx.setLineDash([]); }
-    // Skater (a ball with a face of motion)
-    var sp = toScreen(S.x, y(S.x)), sl = slope(S.x), ang = Math.atan(sl), r = 9 + S.m / 12;
-    var cx = sp[0] - Math.sin(ang) * r, cy = sp[1] - Math.cos(ang) * r;   // sits on the track, along its normal
-    ctx.fillStyle = SK.color('--c1'); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + (S.v >= 0 ? 4 : -4), cy - 3, 2.6, 0, 7); ctx.fill();
-    // Energy bars
-    var ke = 0.5 * S.m * S.v * S.v, gpe = S.m * G * y(S.x), tot = ke + gpe + S.th, bx = w - 104, bw = 20, top = 22, bh = h - 60;
-    var maxE = Math.max(tot, S.m * G * H * 0.5);
-    [[ke, '--c1', 'KE'], [gpe, '--c4', 'GPE'], [S.th, '--c2', 'heat'], [tot, '--c3', 'total']].forEach(function (b, i) {
-      var x0 = bx + i * (bw + 4), hgt = b[0] / maxE * bh;
-      ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(x0, top, bw, bh);
-      ctx.fillStyle = SK.color(b[1]); ctx.fillRect(x0, top + bh - hgt, bw, hgt);
-      ctx.fillStyle = ink; ctx.font = '700 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(b[2], x0 + bw / 2, top + bh + 4);
-    });
-    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('energy', bx + 46, 6);
-    meterDraw(ke, gpe);
-    gE.draw();
+  // 1 unit = 1 m
+  function go(L) {
+    var S = L.S = { P: TR[track][1].slice(), x: -5.6, v: 0, mu: 0, m: 60, g: 9.8, heat: 0, on: true, t: 0, top: 0 }, X0 = -7, DX = 14 / 6, WD = 3;
+    L.view([-3.5, 7.2, 17], [0, 2.9, 0], 38, 9.4); L.views([['3D', [-3.5, 7.2, 17], [0, 2.9, 0]], ['Side', [0, 3.2, 18], [0, 3, 0]], ['End', [-13, 7, 4], [0, 2, 0], 4], ['Above', [0, 19, 5], [0, 0, 0]]]); L.light(13); L.stage.style.background = 'linear-gradient(#3d8fd6,#d5ecfb 62%)';
+    var gr = L.box(90, 0.1, 50, 0x8b929c, 0, -0.05, 0, null, 0); gr.castShadow = false; for (var i = 0; i < 9; i++) { var tz = -9 - i % 3 * 2, x = -20 + i * 5; L.cyl(0.18, 2, 0x6b4a2c, x, 1, tz); L.mesh(new T.IcosahedronGeometry(1.5, 1), i % 2 ? 0x2f7d3b : 0x49a052, x, 3, tz); }
+    function y(x) { var u = Math.max(0, Math.min(5.9999, (x - X0) / DX)), i = Math.floor(u), f = u - i, P = S.P, a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(6, i + 2)]; return Math.max(0.3, 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f)); } function sl(x) { return (y(x + 0.01) - y(x - 0.01)) / 0.02; }
+    var N = 90, geo = new T.BufferGeometry(), ps = new Float32Array((N + 1) * 4 * 3), ix = [], sm = new T.MeshStandardMaterial({ color: 0xd9a566, roughness: 0.55, side: T.DoubleSide }), rails, posts = []; for (i = 0; i < N; i++) { var q = i * 4; ix.push(q, q + 4, q + 1, q + 1, q + 4, q + 5, q + 2, q + 3, q + 6, q + 3, q + 7, q + 6, q, q + 2, q + 4, q + 2, q + 6, q + 4); } geo.setAttribute('position', new T.BufferAttribute(ps, 3)); geo.setIndex(ix); var deck = L.mesh(geo, sm); deck.frustumCulled = false;
+    rails = [1, -1].map(function (z) { var h = L.hose(N, 0.09, z > 0 ? 'steel' : 'steel'); h.z = z; return h; }); for (i = 0; i < 7; i++) [1.3, -1.3].forEach(function (z) { posts.push({ i: i, z: z, o: L.rod(V(0, 0, 0), V(0, 1, 0), 0.1, 'iron') }); });
+    var dots = S.P.map(function (p, i) { var d = L.ball(0.24, Lab3D.glow(0xffc531, 0.6), 0, 0, WD / 2 + 0.1); L.grab(d, { plane: V(0, 0, 1), move: function (q) { S.P[i] = Math.max(0.4, Math.min(7, q.y)); if (track !== 'own') { TR.own[1] = S.P.slice(); track = 'own'; tp.pick.value = 'own'; } build(); S.heat = 0; S.v = 0; mark(); } }); return d; });
+    var low = 0; function build() { for (var i = 0; i <= N; i++) { var x = X0 + i / N * 14, h = y(x); [[h, 1], [h, -1], [h - 0.14, 1], [h - 0.14, -1]].forEach(function (c, k) { var j = (i * 4 + k) * 3; ps[j] = x; ps[j + 1] = c[0]; ps[j + 2] = c[1] * WD / 2; }); } geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); rails.forEach(function (h) { h.set(function (i) { var x = X0 + i / N * 14; return [x, y(x) + 0.03, h.z * WD / 2]; }); }); posts.forEach(function (p) { var x = X0 + 0.15 + p.i * (13.7 / 6); L.span(p.o, V(x, 0, p.z), V(x, y(x) - 0.1, p.z)); }); dots.forEach(function (d, i) { d.position.x = X0 + i * DX; d.position.y = y(X0 + i * DX); }); low = 99; for (i = 0; i <= 280; i++) low = Math.min(low, y(X0 + i * 0.05)); }
+    // The skater
+    var sk = L.group(0, 0, 0), bd = L.box(1.15, 0.06, 0.36, 'red', 0, 0.2, 0, sk, 0.03); void bd; var wh = [-0.38, 0.38].map(function (x) { var w = L.cyl(0.09, 0.34, 'yellow', x, 0.09, 0, sk); w.rotation.x = PI / 2; return w; }), bo = L.group(0, 0.23, 0, sk); function limb(a, b, r, m) { var c = L.rod(V(a[0], a[1], a[2]), V(b[0], b[1], b[2]), r, m, bo); L.ball(r, m, b[0], b[1], b[2], bo); return c; }
+    [[-0.3, 0.1], [0.3, -0.1]].forEach(function (f) { limb([f[0], 0.05, f[1]], [f[0] * 1.15, 0.42, f[1]], 0.075, 0x2b3a67); limb([f[0] * 1.15, 0.42, f[1]], [0, 0.78, 0], 0.09, 0x2b3a67); L.box(0.28, 0.1, 0.14, 'white', f[0] + 0.03, 0.04, f[1], bo, 0.04); }); var ch = L.cyl(0.18, 0.56, 0x1aa179, 0.05, 1.05, 0, bo, 0.22); ch.rotation.z = -0.12; limb([0.08, 1.28, 0.2], [0.42, 1.2, 0.42], 0.06, 0xe0ac86); limb([0.08, 1.28, -0.2], [-0.4, 1.3, -0.36], 0.06, 0xe0ac86); L.ball(0.17, 0xe0ac86, 0.1, 1.54, 0, bo); var he = L.ball(0.2, 'blue', 0.09, 1.6, 0, bo); he.scale.y = 0.8;
+    L.grab(sk, { plane: V(0, 0, 1), start: function () { S.held = true; S.v = 0; S.heat = 0; }, move: function (p) { S.x = Math.max(-6.7, Math.min(6.7, p.x)); S.v = 0; }, end: function () { S.held = false; mark(); g.clear(); g.resetScale(); S.t = 0; } });
+    var hl = L.note(L.rod(V(0, 0, 0), V(0, 1, 0), 0.03, Lab3D.glow(0xffc531, 1))), ht = L.label('', 0, 0, 0, { size: 0.55, color: '#ffe08a' }), va = L.note(L.arrow(0x22c55e, 0.08)), vt = L.label('', 0, 0, 0, { size: 0.5, color: '#a7f3c0' });
+    // Energy columns: real 3D bars behind the track
+    var BR = [['Kinetic', 0x22c55e], ['Gravitational', 0x3b82f6], ['Thermal', 0xef4444], ['Total', 0xfacc15]].map(function (b, i) { var x = -4.5 + i * 3, o = L.box(1.1, 1, 0.8, Lab3D.glow(b[1], 0.25), x, 0.5, -4.6, null, 0.04), t = L.label(b[0], x, 1, -4.4, { size: 0.5 }); L.note(o); return { o: o, t: t, n: b[0] }; });
+    var g = new SK.Graph({ xLabel: 'time / s', yLabel: 'energy / J', xMax: 10, yMin: 0, yMax: 4000, color: '--c1', liveLabel: 'kinetic', series: [{ label: 'gravitational', color: '--c4' }, { label: 'thermal', color: '--c2' }, { label: 'total', color: '--c3' }], autoX: true, title: 'Energy against time' }), gt = -1; L.under(el('div', { class: 'sk-graphs' }, g.wrap)); setTimeout(function () { g.draw(); }, 60);
+    function En() { var h = y(S.x) - low; return { k: 0.5 * S.m * S.v * S.v, p: S.m * S.g * h, h: S.heat }; } function mark() { S.y0 = y(S.x); S.x0 = S.x; S.best = 0; drop = S.mu === 0 ? { h: S.y0 - low, g: S.g } : null; S.E = S.m * S.g * (S.y0 - low); gt = -1; }
+    L.step = function (dt) {
+      if (S.held || S.tile || !S.on) return; var s = sl(S.x), n = Math.sqrt(1 + s * s), a = -S.g * s / n, f = S.mu * S.g / n; if (Math.abs(S.v) < f * dt * 1.5 && Math.abs(a) <= f) { if (S.v !== 0) { S.heat += 0.5 * S.m * S.v * S.v; S.v = 0; } if (S.mu > 0 && S.t > 1 && S.y0 - low > 0.5 && y(S.x) - low < 0.4 * (S.y0 - low)) L.done('thermal'); }
+      else { var v = S.v + a * dt, fr = Math.min(Math.abs(v), f * dt); v -= Math.sign(v) * fr; var x = S.x + v * dt / n; if (x < -6.95 || x > 6.95) { x = Math.max(-6.95, Math.min(6.95, x)); v = -v; } S.heat += S.m * f * Math.abs(v) * dt; var e = S.E - S.heat - S.m * S.g * (y(x) - low); if (e > 0 && Math.abs(v) > 0.3) v = Math.sign(v) * Math.sqrt(2 * e / S.m); else if (e <= 0 && Math.abs(v) > 0.3) v = 0; S.x = x; S.v = v; }
+      S.t += dt; S.top = Math.max(S.top, Math.abs(S.v)); if (Math.abs(S.v) >= 10 && track === 'own') L.done('fast'); if (S.mu === 0 && S.x * S.x0 < 0 && S.y0 - low >= 3) { S.best = Math.max(S.best, y(S.x)); if (S.best > S.y0 - 0.06) L.done('same'); }
+      if (S.t - gt > 0.08 && S.t < 90) { gt = S.t; var q = En(); g.add(S.t, q.k); g.addSeries(0, S.t, q.p); g.addSeries(1, S.t, q.h); g.addSeries(2, S.t, q.k + q.p + q.h); S.gd = true; }
+    };
+    L.pose = function (dir) { var s = sl(S.x), a = Math.atan(s), h = y(S.x); sk.position.set(S.x, h, 0); sk.rotation.z = a; bo.rotation.z = -a * 0.35; bo.scale.x = dir < 0 ? -1 : 1; var k = En(); if (S.tile) { k.k = Math.max(0, S.m * S.g * (y(5.6) - low) - k.p); } var tot = k.k + k.p + k.h, mx = Math.max(1, S.m * S.g * 6.4); [k.k, k.p, k.h, tot].forEach(function (v, i) { var q = BR[i], H = Math.max(0.02, Math.min(7, v / mx * 6)); q.o.scale.y = H; q.o.position.y = H / 2; q.t.position.y = H + 0.4; q.t.set(q.n + ' ' + Math.round(v) + ' J'); }); };
+    var dir = 1; L.draw = function () { if (S.tile) return; if (Math.abs(S.v) > 0.1) dir = Math.sign(S.v); L.pose(dir); var h = y(S.x) - low; L.span(hl, V(S.x, low, WD / 2 + 0.3), V(S.x, low + Math.max(0.01, h), WD / 2 + 0.3)); hl.visible = h > 0.1; ht.set('h = ' + SK.fmt(h, 1) + ' m'); ht.position.set(S.x + (S.x > 4 ? -1.4 : 1.4), low + h / 2, WD / 2 + 0.3); var a = Math.atan(sl(S.x)); va.set(V(S.x, y(S.x) + 2.5, 0), V(Math.cos(a), Math.sin(a), 0).multiplyScalar(S.v * 0.28)); vt.set(SK.fmt(Math.abs(S.v), 1) + ' m/s'); vt.position.set(S.x, y(S.x) + 3.1, 0); if (S.gd) { S.gd = false; g.draw(); } };
+    function again() { S.x = S.x0; S.v = 0; S.heat = 0; S.t = 0; S.top = 0; mark(); g.clear(); g.resetScale(); }
+    var tp = L.pick('Track', Object.keys(TR).map(function (k) { return [k, TR[k][0]]; }), track, function (v) { track = v; S.P = TR[v][1].slice(); build(); S.x0 = -5.6; again(); }); L.slider('Friction', 0, 0.3, 0.01, 0, '', function (v) { S.mu = v; S.heat = 0; S.E = En().k + En().p; drop = v ? null : drop; }); L.slider('Mass of skater', 30, 100, 5, 60, 'kg', function (v) { S.m = v; again(); }); L.pick('Gravity on', Object.keys(PL).map(function (k) { return [k, PL[k][0]]; }), 'earth', function (v) { S.g = PL[v][1]; again(); });
+    L.row(SK.button('↺ Release again', again, 'go')); L.help('Drag the skater up the track and let go. Drag the yellow dots to change the track. Kinetic + gravitational + thermal always gives the same total. Without friction the skater reaches the same height every time, and the mass makes no difference to the speed.');
+    L.readout(function () { return [['Height', SK.fmt(y(S.x) - low, 1) + ' m'], ['Speed', SK.fmt(Math.abs(S.v), 1) + ' m/s'], ['Fastest', SK.fmt(S.top, 1) + ' m/s']]; }); build(); mark();
   }
-  function meterDraw(ke, gpe) {
-    meters.replaceChildren(
-      el('span', null, 'speed ', el('span', { class: 'en-big' }, SK.fmt(Math.abs(S.v), 1) + ' m/s')),
-      el('span', null, 'height ', el('span', { class: 'en-big' }, SK.fmt(y(S.x), 2) + ' m')),
-      el('span', null, 'KE ', el('b', null, SK.fmt(ke, 0) + ' J'), ' · GPE ', el('b', null, SK.fmt(gpe, 0) + ' J'), ' · thermal ', el('b', null, SK.fmt(S.th, 0) + ' J')),
-      el('span', null, 'top speed ', el('b', null, SK.fmt(S.maxV, 1) + ' m/s')));
-  }
-
-  SK.host.connect('energy').then(function () {
-    missions = SK.missions(MISSIONS);
-    var t = SK.host.preset.track; if (PRESETS[t]) { S.pts = PRESETS[t].slice(); preset.value = t; }
-    app.append.apply(app, SK.layout({
-      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🛹 Energy skate park'), SK.sound.button()),
-      main: [el('div', { class: 'sk-card' }, stage, meters)],
-      side: [el('div', { class: 'sk-row' }, el('span', { class: 'en-pick' }, el('label', { for: 'en-track' }, 'Track'), preset), sM, sF),
-        el('div', { class: 'sk-row' }, playBtn, sSp, SK.button('↺ Reset', function () { loop.stop(); S.drop = null; S.x = 0.6; S.v = 0; S.th = 0; gE.clear(); draw(); }, '')),
-        el('div', { class: 'sk-graphs' }, gE.wrap),
-        el('p', { class: 'sk-help' }, 'Tap anywhere on the track to drop the skater there. Drag the yellow dots to reshape the track. Gravitational potential energy = m g h; kinetic energy = ½ m v². With friction, some energy becomes thermal energy, but the total stays the same.')],
-      foot: [missions.el] }));
-    draw();
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
-    document.addEventListener('sk-theme', draw);
-  });
 })();
 </script>
 </body>

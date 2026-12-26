@@ -5,27 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Circuit builder</title>
 <link rel="stylesheet" href="kit.css">
-<style>
-  .cb-stage { height: 380px; background: var(--panel); cursor: pointer; }
-  :root.fs .cb-stage { height: 56vh; min-height: 380px; }
-  .cb-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .cb-tool { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
-  .cb-tool.on { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
-  .cb-tool svg { width: 30px; height: 16px; }
-  .cb-warn { color: var(--bad); font-weight: 700; }
-</style>
 </head>
 <body>
 <div id="app"></div>
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
+<script src="kit3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var SK = window.SimKit, el = SK.el;
-  var COLS = 9, ROWS = 6;
-  var CELL_V = 3, CELL_R = 0.1, LAMP_R = 6, FUSE_A = 1;
-  var MYST_R = [12, 15, 18, 22, 27, 33, 39, 47][Math.floor(Math.random() * 8)];
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var T = window.THREE, el = SK.el, COLS = 9, ROWS = 6, CELL_V = 3, CELL_R = 0.1, LAMP_R = 6, FUSE_A = 1, MYST_R = pick([12, 15, 18, 22, 27, 33, 39, 47]), start = 'series';
 
   // Component types. g(state, env) = conductance in siemens.
   var TYPES = {
@@ -55,10 +48,7 @@
     { id: 'fuse', title: 'Blow a fuse', text: 'Put a fuse in a circuit and add lamps in parallel until the current is too big and the fuse melts.', points: 10 }
   ];
 
-  // ---------- State: components on grid edges ----------
-  // key "x,y,h" (h = horizontal edge to x+1) or "x,y,v" (vertical edge to y+1) -> {type, flip, closed, blown}
   var parts = {};
-  var tool = 'wire', last = null;
   function key(x, y, dir) { return x + ',' + y + ',' + dir; }
   function ends(k) { var a = k.split(','), x = +a[0], y = +a[1]; return a[2] === 'h' ? [[x, y], [x + 1, y]] : [[x, y], [x, y + 1]]; }
 
@@ -119,197 +109,66 @@
     return x;
   }
 
-  var R = solve();
-  function update() {
-    R = solve();
-    // Fuses melt when the current is too big.
-    var blew = false;
-    Object.keys(parts).forEach(function (k) { if (parts[k].type === 'fuse' && !parts[k].blown && Math.abs(R.i[k]) > FUSE_A) { parts[k].blown = true; blew = true; } });
-    if (blew) { R = solve(); SK.sound.tone(180, 0.4, 'sawtooth', 0.15, 60); SK.toast('💥 The fuse melted: the current was more than 1 A'); if (missions) missions.complete('fuse', 100, stage); }
-    checkMissions();
-    draw();
-  }
-
-  // ---------- Missions ----------
-  function lampsOn() { return Object.keys(parts).filter(function (k) { return parts[k].type === 'lamp' && Math.abs(R.i[k]) > 0.05; }); }
-  function checkMissions() {
-    if (!missions) return;
-    var lamps = lampsOn(), amms = Object.keys(parts).filter(function (k) { return parts[k].type === 'amm'; });
-    // Series: two lamps with the same current, equal to an ammeter's reading
-    if (lamps.length >= 2) {
-      var ok = amms.some(function (a) {
-        var ia = Math.abs(R.i[a]);
-        return ia > 0.05 && lamps.filter(function (l) { return Math.abs(Math.abs(R.i[l]) - ia) < 0.005 * Math.max(1, ia); }).length >= 2;
-      });
-      if (ok) missions.complete('series', 100, stage);
-      // Parallel: two lamps each with (nearly) the full voltage of one cell
-      var full = lamps.filter(function (l) { return Math.abs(R.v[l]) > CELL_V * 0.9 && Math.abs(R.v[l]) < CELL_V * 1.1; });
-      var cells = Object.keys(parts).filter(function (k) { return parts[k].type === 'cell'; });
-      if (full.length >= 2 && cells.length === 1) missions.complete('parallel', 100, stage);
-    }
-    // Night light: compare lamp power in the dark and in bright light
-    if (!missions.isDone('night') && Object.keys(parts).some(function (k) { return parts[k].type === 'ldr'; })) {
-      var keep = env.light;
-      env.light = 0; var dark = solve(); env.light = 100; var bright = solve(); env.light = keep;
-      var good = Object.keys(parts).some(function (k) {
-        if (parts[k].type !== 'lamp') return false;
-        var pd = dark.i[k] * dark.v[k], pb = bright.i[k] * bright.v[k];
-        return pd > 0.1 && pd > 2 * pb;
-      });
-      if (good) missions.complete('night', 100, stage);
-    }
-  }
-
-  // ---------- Drawing ----------
-  var app = document.getElementById('app');
-  var stage = el('canvas', { class: 'sk-stage cb-stage', role: 'img', 'aria-label': 'Circuit board. Choose a part below, then tap between two dots to place it.' });
-  var info = el('div', { class: 'sk-readout', 'aria-live': 'polite', style: { marginTop: '8px' } });
-  var geo = null, phase = 0;
-  function geom(w, h) { var s = Math.min((w - 40) / (COLS - 1), (h - 40) / (ROWS - 1)); return { s: s, ox: (w - s * (COLS - 1)) / 2, oy: (h - s * (ROWS - 1)) / 2 }; }
-  function P(x, y) { return [geo.ox + x * geo.s, geo.oy + y * geo.s]; }
-  function draw() {
-    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h; geo = geom(w, h);
-    ctx.clearRect(0, 0, w, h);
-    var dim = SK.color('--dim'), ink = SK.color('--ink');
-    ctx.fillStyle = SK.color('--line');
-    for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) { var p = P(x, y); ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 7); ctx.fill(); }
-    Object.keys(parts).forEach(function (k) { drawPart(ctx, k, parts[k], ink, dim); });
-    if (hover && !parts[hover]) { var e = ends(hover), a = P(e[0][0], e[0][1]), b = P(e[1][0], e[1][1]); ctx.strokeStyle = SK.color('--acc'); ctx.globalAlpha = 0.5; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.globalAlpha = 1; }
-    var bits = [];
-    var cells = Object.keys(parts).filter(function (k) { return parts[k].type === 'cell'; });
-    bits.push(el('span', null, 'cells ', el('b', null, String(cells.length)), cells.length ? ' (' + cells.length * CELL_V + ' V if in series)' : ''));
-    if (R.short) bits.push(el('span', { class: 'cb-warn' }, '⚠ Short circuit! A very large current flows and the cell gets hot.'));
-    if (selected && parts[selected]) {
-      var c = parts[selected];
-      bits.push(el('span', null, TYPES[c.type].name + ': ', el('b', null, SK.fmt(Math.abs(R.v[selected] || 0), 2) + ' V'), ' across, ', el('b', null, SK.fmt(Math.abs(R.i[selected] || 0), 3) + ' A'), ' through'));
-    } else bits.push(el('span', null, 'Tip: tap a part with the ', el('b', null, '👆 Select'), ' tool to see its voltage and current.'));
-    info.replaceChildren.apply(info, bits);
-  }
-  function drawPart(ctx, k, c, ink, dim) {
-    var e = ends(k), a = P(e[0][0], e[0][1]), b = P(e[1][0], e[1][1]);
-    if (c.flip) { var t = a; a = b; b = t; }
-    var L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    var I = R.i[k] || 0, on = Math.abs(I) > 0.002;
-    ctx.save(); ctx.translate(a[0], a[1]); ctx.rotate(ang);
-    var col = c.type === 'wire' ? (on ? SK.color('--acc') : dim) : ink;
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    var m = L / 2, half = Math.min(18, L * 0.22);
-    var lead = function () { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(m - half, 0); ctx.moveTo(m + half, 0); ctx.lineTo(L, 0); ctx.stroke(); };
-    ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    switch (c.type) {
-      case 'wire': ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L, 0); ctx.stroke(); break;
-      case 'cell': lead(); ctx.beginPath(); ctx.moveTo(m - 5, -8); ctx.lineTo(m - 5, 8); ctx.stroke(); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(m + 5, -16); ctx.lineTo(m + 5, 16); ctx.stroke(); txt(ctx, '+', m + 14, -16, ang); break;
-      case 'lamp':
-        var pw = Math.abs(I * (R.v[k] || 0)), glow = Math.min(1, pw / 1.5);
-        if (glow > 0.03) { var gr = ctx.createRadialGradient(m, 0, 2, m, 0, 34); gr.addColorStop(0, 'rgba(253,224,71,' + glow + ')'); gr.addColorStop(1, 'rgba(253,224,71,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(m, 0, 34, 0, 7); ctx.fill(); ctx.fillStyle = col; }
-        lead(); ctx.beginPath(); ctx.arc(m, 0, half, 0, 7); ctx.stroke(); var q = half * 0.7; ctx.beginPath(); ctx.moveTo(m - q, -q); ctx.lineTo(m + q, q); ctx.moveTo(m - q, q); ctx.lineTo(m + q, -q); ctx.stroke(); break;
-      case 'res': case 'myst': case 'vres': case 'ldr': case 'therm': case 'fuse':
-        lead(); ctx.strokeRect(m - half, -7, half * 2, 14);
-        if (c.type === 'myst') txt(ctx, '?', m, 0, ang);
-        if (c.type === 'vres') { ctx.beginPath(); ctx.moveTo(m - half, 12); ctx.lineTo(m + half, -12); ctx.stroke(); ctx.beginPath(); ctx.moveTo(m + half, -12); ctx.lineTo(m + half - 7, -10); ctx.lineTo(m + half - 2, -5); ctx.fill(); }
-        if (c.type === 'fuse') { ctx.beginPath(); ctx.moveTo(m - half, 0); if (c.blown) { ctx.lineTo(m - 3, 0); ctx.moveTo(m + 3, 0); } ctx.lineTo(m + half, 0); ctx.stroke(); }
-        if (c.type === 'ldr') { [-6, 4].forEach(function (o) { ctx.beginPath(); ctx.moveTo(m + o - 10, -24); ctx.lineTo(m + o, -12); ctx.stroke(); ctx.beginPath(); ctx.moveTo(m + o, -12); ctx.lineTo(m + o - 6, -14); ctx.lineTo(m + o - 2, -19); ctx.fill(); }); }
-        if (c.type === 'therm') { ctx.beginPath(); ctx.moveTo(m - half - 4, 12); ctx.lineTo(m + half - 6, -12); ctx.lineTo(m + half + 4, -12); ctx.stroke(); }
-        break;
-      case 'sw': ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(m - half, 0); ctx.moveTo(m + half, 0); ctx.lineTo(L, 0); ctx.stroke();
-        ctx.beginPath(); ctx.arc(m - half, 0, 3, 0, 7); ctx.arc(m + half, 0, 3, 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(m - half, 0); ctx.lineTo(m + half, c.closed ? 0 : -16); ctx.stroke(); break;
-      case 'amm': case 'volt': lead(); ctx.beginPath(); ctx.arc(m, 0, half, 0, 7); ctx.stroke(); txt(ctx, c.type === 'amm' ? 'A' : 'V', m, 0, ang);
-        var val = c.type === 'amm' ? SK.fmt(Math.abs(I), 2) + ' A' : SK.fmt(Math.abs(R.v[k] || 0), 2) + ' V';
-        meterLabel(ctx, val, m, -half - 12, ang); break;
-      case 'diode': lead(); ctx.beginPath(); ctx.moveTo(m - 9, -10); ctx.lineTo(m - 9, 10); ctx.lineTo(m + 7, 0); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(m + 8, -10); ctx.lineTo(m + 8, 10); ctx.stroke(); break;
-    }
-    // Moving dots show the (conventional) current
-    if (on && c.type !== 'volt' && !SK.reduced) {
-      var sp = Math.min(1, Math.abs(I) / 0.5), dir = I > 0 ? 1 : -1;
-      ctx.fillStyle = SK.color('--c3');
-      for (var d = 0; d < L; d += 18) { var x = ((d + dir * phase * (20 + 60 * sp)) % L + L) % L; ctx.beginPath(); ctx.arc(x, 0, 2.4, 0, 7); ctx.fill(); }
-    }
-    if (selected === k) { ctx.strokeStyle = SK.color('--acc'); ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.strokeRect(-4, -22, L + 8, 44); ctx.setLineDash([]); }
-    ctx.restore();
-  }
-  function txt(ctx, s, x, y, ang) { ctx.save(); ctx.translate(x, y); ctx.rotate(-ang); ctx.fillText(s, 0, 0); ctx.restore(); }
-  function meterLabel(ctx, s, x, y, ang) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(-ang);
-    ctx.font = '800 12px Inter, system-ui, sans-serif'; var w = ctx.measureText(s).width + 10;
-    ctx.fillStyle = SK.color('--panel-2'); ctx.fillRect(-w / 2, -9, w, 18); ctx.fillStyle = SK.color('--ink'); ctx.fillText(s, 0, 0); ctx.restore();
-  }
-
-  // ---------- Input ----------
-  var hover = null, selected = null;
-  function edgeAt(e) {
-    if (!geo) return null;
-    var r = stage.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-    var gx = (mx - geo.ox) / geo.s, gy = (my - geo.oy) / geo.s, best = null, bd = 0.35;
-    for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) {
-      if (x < COLS - 1) { var d1 = Math.hypot(gx - (x + 0.5), gy - y); if (d1 < bd) { bd = d1; best = key(x, y, 'h'); } }
-      if (y < ROWS - 1) { var d2 = Math.hypot(gx - x, gy - (y + 0.5)); if (d2 < bd) { bd = d2; best = key(x, y, 'v'); } }
-    }
-    return best;
-  }
-  stage.addEventListener('pointermove', function (e) { var k = edgeAt(e); if (k !== hover) { hover = k; draw(); } });
-  stage.addEventListener('pointerleave', function () { hover = null; draw(); });
-  stage.addEventListener('pointerdown', function (e) {
-    var k = edgeAt(e); if (!k) return;
-    var c = parts[k];
-    if (tool === 'select') { selected = c ? k : null; if (c && c.type === 'sw') { c.closed = !c.closed; SK.sound.click(); } if (c && c.type === 'fuse' && c.blown) { c.blown = false; SK.toast('New fuse fitted'); } update(); return; }
-    if (tool === 'erase') { if (c) { delete parts[k]; SK.sound.click(); if (selected === k) selected = null; update(); } return; }
-    if (c && c.type === tool) {
-      if (tool === 'sw') c.closed = !c.closed;
-      else if (tool === 'cell' || tool === 'diode') c.flip = !c.flip;
-      else if (tool === 'fuse' && c.blown) c.blown = false;
-      else { delete parts[k]; }
-    } else parts[k] = { type: tool, flip: false, closed: true, blown: false };
-    SK.sound.click(); selected = parts[k] ? k : selected;
-    update();
+  var ICON = { select: '👆', erase: '🧽', wire: '━', cell: '🔋', lamp: '💡', res: '▭', vres: '⇗', sw: '⏻', amm: 'Ⓐ', volt: 'Ⓥ', diode: '▷|', fuse: '⊟', ldr: '☀', therm: '🌡', myst: '❓' }, G = 1.6;
+  // Ready-made circuits: 'x,y,h|v:type'
+  var MADE = { series: '1,1,h:cell 2,1,h:wire 3,1,h:sw 4,1,v:wire 4,2,v:wire 3,3,h:lamp 2,3,h:wire 1,3,h:wire 1,2,v:wire 1,1,v:wire', two: '1,1,h:wire 2,1,h:cell 3,1,h:amm 4,1,h:wire 5,1,h:wire 6,1,v:wire 6,2,v:wire 6,3,v:wire 1,1,v:wire 1,2,v:wire 1,3,v:wire 3,2,h:lamp 2,2,h:wire 1,2,h:wire 4,2,h:wire 5,2,h:wire 3,4,h:lamp 2,4,h:wire 1,4,h:wire 4,4,h:wire 5,4,h:wire', divider: '2,1,v:cell 2,2,v:cell 2,3,v:wire 2,1,h:wire 3,1,h:wire 4,1,v:res 4,2,v:wire 4,3,v:ldr 2,4,h:wire 3,4,h:wire 4,3,h:wire 5,3,v:volt 4,4,h:wire' };
+  Lab3D.run({
+    id: 'circuits', title: '⚡ Circuit builder', preset: function (p) { if (p.start) start = p.start; },
+    missions: [
+      { id: 'series', title: 'Series circuit', text: 'Build one loop with a cell, two lamps and an ammeter. Both lamps should light.', points: 10 },
+      { id: 'parallel', title: 'Parallel lamps', text: 'Connect two lamps in parallel to one cell, so each lamp is as bright as a single lamp would be.', points: 10 },
+      { id: 'ohm', title: 'Mystery resistor', text: 'Put the mystery resistor in a circuit with an ammeter, and a voltmeter across it. R = V ÷ I.', points: 10, answer: { unit: 'Ω', check: function (v) { return SK.close(v, MYST_R, 0.05) || 'Not quite. R = V ÷ I, using the voltmeter across the mystery resistor and the ammeter in series with it.'; } } },
+      { id: 'night', title: 'Night light', text: 'Use an LDR so that a lamp is brighter in the dark than in bright light. Try the light slider.', points: 10 },
+      { id: 'fuse', title: 'Blow a fuse', text: 'Put a fuse in a circuit and add lamps in parallel until the current is too big and the fuse melts.', points: 10 }],
+    setup: go, tile: function (L) { L.keepDraw = true; L.view([-1.5, 7, 9.5], [-0.9, 0.3, -0.7], 38); L.load('two'); return function (p) { L.phase = p * 2 * 0.8; }; }
   });
 
-  // ---------- Tool bar ----------
-  var ICON = { select: '👆', erase: '🧽', wire: '━', cell: '🔋', lamp: '💡', res: '▭', vres: '⇗', sw: '⏻', amm: 'Ⓐ', volt: 'Ⓥ', diode: '▷|', fuse: '⊟', ldr: '☀', therm: '🌡', myst: '❓' };
-  var NAMES = { select: 'Select', erase: 'Remove' };
-  var toolbar = el('div', { class: 'cb-tools', role: 'toolbar', 'aria-label': 'Parts' });
-  function drawTools() {
-    toolbar.replaceChildren.apply(toolbar, ['select'].concat(TOOL_ORDER).map(function (t) {
-      return el('button', { type: 'button', class: 'cb-tool' + (tool === t ? ' on' : ''), 'aria-pressed': String(tool === t), onclick: function () { tool = t; drawTools(); } },
-        el('span', { 'aria-hidden': 'true' }, ICON[t]), NAMES[t] || TYPES[t].name);
-    }));
-  }
-  drawTools();
-
-  // ---------- Starter circuits ----------
-  function load(name) {
-    parts = {}; selected = null;
-    if (name === 'series') {
-      parts[key(1, 1, 'h')] = { type: 'cell' }; parts[key(2, 1, 'h')] = { type: 'wire' }; parts[key(3, 1, 'h')] = { type: 'sw', closed: true };
-      parts[key(4, 1, 'v')] = { type: 'wire' }; parts[key(4, 2, 'v')] = { type: 'wire' };
-      parts[key(3, 3, 'h')] = { type: 'lamp' }; parts[key(2, 3, 'h')] = { type: 'wire' }; parts[key(1, 3, 'h')] = { type: 'wire' };
-      parts[key(1, 2, 'v')] = { type: 'wire' }; parts[key(1, 1, 'v')] = { type: 'wire' };
-      // make the cell's + side face right: cell from (1,1) to (2,1)
+  function go(L) {
+    var S = L.S = { tool: 'wire', sel: null, flow: 'conv', vals: true, sym: false }, R = solve(), objs = {}, undo = [], X = function (x) { return (x - (COLS - 1) / 2) * G; }, Z = function (y) { return (y - (ROWS - 1) / 2) * G; };
+    L.view([-1.5, 11, 13.5], [0, 0, 0.3], 36, 6.8); L.views([['3D', [-1.5, 11, 13.5], [0, 0, 0.3]], ['Above', [0, 19, 0.1], [0, 0, 0]], ['Low', [-5, 4, 11], [0, 0.4, 0]]]); L.light(10); L.bench(34, 22);
+    var board = L.group(0, 0, 0); L.box((COLS - 1) * G + 1.2, 0.2, (ROWS - 1) * G + 1.2, new T.MeshStandardMaterial({ color: 0x2c3a56, roughness: 0.7 }), 0, 0.1, 0, board, 0.06); for (var x = 0; x < COLS; x++) for (var y = 0; y < ROWS; y++) L.cyl(0.09, 0.05, 'brass', X(x), 0.22, Z(y), board); var hint = L.box(G * 0.8, 0.05, 0.2, new T.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 }), 0, 0.24, 0, null, 0.02); hint.visible = false; hint.castShadow = false;
+    var dots = L.swarm(500, 0.075, Lab3D.glow(0xffc400, 1.6)), ph = 0; L.phase = null;
+    function edge(p) { var gx = p.x / G + (COLS - 1) / 2, gy = p.z / G + (ROWS - 1) / 2, b = null, bd = 0.45; for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) { if (x < COLS - 1) { var d = Math.hypot(gx - x - 0.5, gy - y); if (d < bd) { bd = d; b = key(x, y, 'h'); } } if (y < ROWS - 1) { d = Math.hypot(gx - x, gy - y - 0.5); if (d < bd) { bd = d; b = key(x, y, 'v'); } } } return b; }
+    // A part lies along local x, from -G/2 to G/2
+    function make(k, c) {
+      var e = ends(k), g = L.group((X(e[0][0]) + X(e[1][0])) / 2, 0.24, (Z(e[0][1]) + Z(e[1][1])) / 2), h = G / 2, w = 0.38; g.rotation.y = (k.slice(-1) === 'v' ? -PI / 2 : 0) + (c.flip ? PI : 0); var body = L.group(0, 0, 0, g);
+      function leads(q, m) { [-1, 1].forEach(function (s) { var r = L.cyl(0.045, h - q, m || 'copper', s * (h + q) / 2, 0.09, 0, body); r.rotation.z = PI / 2; }); } function lie(r, l, m, x, y) { var o = L.cyl(r, l, m, x, y, 0, body); o.rotation.z = PI / 2; return o; }
+      if (c.type === 'wire') { lie(0.075, G, 'red', 0, 0.09); } else if (c.type === 'cell') { leads(0.6); L.box(1.3, 0.1, 0.6, 'black', 0, 0.05, 0, body, 0.02); lie(0.24, 0.72, 'dark', -0.2, 0.33); lie(0.24, 0.36, 'copper', 0.34, 0.33); lie(0.09, 0.1, 'steel', 0.57, 0.33); L.label('+', 0.72, 0.75, 0, { parent: g, size: 0.42, color: '#ff9a8f' }); } else if (c.type === 'lamp') { leads(0.4); g.lamp = L.lamp(0, 0, g, false); g.lamp.scale.setScalar(0.72); }
+      else if (c.type === 'sw') { leads(0.42); L.box(1, 0.1, 0.5, 'black', 0, 0.05, 0, body, 0.02); [-0.36, 0.36].forEach(function (q) { L.cyl(0.09, 0.2, 'brass', q, 0.18, 0, body); }); g.arm = L.group(-0.36, 0.28, 0, body); L.box(0.8, 0.05, 0.14, 'brass', 0.38, 0, 0, g.arm, 0.01); L.ball(0.1, 'red', 0.78, 0.06, 0, g.arm); }
+      else if (c.type === 'amm' || c.type === 'volt') { leads(0.45); var A = c.type === 'amm'; L.cyl(0.5, 0.26, A ? 'yellow' : 'blue', 0, 0.14, 0, body); L.cyl(0.42, 0.03, 'white', 0, 0.28, 0, body); L.label(A ? 'A' : 'V', 0, 0.36, 0, { parent: g, size: 0.3, plain: true, color: '#16223c' }); g.val = L.label('', 0, 0.95, 0, { parent: g, size: 0.46, color: A ? '#ffe08a' : '#a9d8ff' }); }
+      else if (c.type === 'diode') { leads(0.28); lie(0.17, 0.5, 'black', 0, 0.2); lie(0.175, 0.08, 'white', 0.16, 0.2); } else if (c.type === 'fuse') { leads(0.4); lie(0.17, 0.62, 'glass', 0, 0.24); lie(0.18, 0.14, 'steel', -0.36, 0.24); lie(0.18, 0.14, 'steel', 0.36, 0.24); g.fw = lie(0.025, 0.6, Lab3D.glow(0xff9a3c, 0.2), 0, 0.24); }
+      else if (c.type === 'ldr') { leads(0.3); L.cyl(0.32, 0.16, 'cream', 0, 0.2, 0, body); for (var i = 0; i < 4; i++) L.box(0.4, 0.02, 0.04, 0xb5532a, 0, 0.29, -0.15 + i * 0.1, body, 0); } else if (c.type === 'therm') { leads(0.2); var bd = L.cyl(0.26, 0.12, 0x1f6b3a, 0, 0.32, 0, body); bd.rotation.x = PI / 2; } else if (c.type === 'vres') { leads(0.6); L.box(1.25, 0.1, 0.5, 'black', 0, 0.05, 0, body, 0.02); var cl = L.coil(0.17, 1.05, 22, 0.022, 'copper', body); cl.position.y = 0.28; g.sl = L.box(0.14, 0.2, 0.44, 'steel', 0, 0.5, 0, body, 0.02); }
+      else { leads(0.36); lie(0.17, 0.66, c.type === 'myst' ? 'plastic' : 0xd8bd8a, 0, 0.2); if (c.type === 'res') [['#7a4a1e', -0.2], ['#111111', -0.06], ['#111111', 0.08], ['#c79a2b', 0.24]].forEach(function (q) { lie(0.176, 0.06, new T.Color(q[0]).getHex(), q[1], 0.2); }); else L.label('?', 0, 0.7, 0, { parent: g, size: 0.5 }); }
+      g.info = L.label('', 0, c.type === 'lamp' ? 1.75 : 1.15, 0, { parent: g, size: 0.4 }); g.info.visible = false; L.grab(g, { tap: function () { tap(k); } }); void w; return g;
     }
-    update();
+    function sync() { Object.keys(objs).forEach(function (k) { var c = parts[k], o = objs[k]; if (!c || o.type !== c.type || o.flip !== !!c.flip) { o.parent.remove(o); o.visible = false; delete objs[k]; } }); Object.keys(parts).forEach(function (k) { if (!objs[k]) { objs[k] = make(k, parts[k]); objs[k].type = parts[k].type; objs[k].flip = !!parts[k].flip; } }); }
+    function save() { undo.push(JSON.stringify(parts)); if (undo.length > 40) undo.shift(); }
+    function update() {
+      R = solve(); var blew = false; Object.keys(parts).forEach(function (k) { if (parts[k].type === 'fuse' && !parts[k].blown && Math.abs(R.i[k]) > FUSE_A) { parts[k].blown = true; blew = true; } }); if (blew) { R = solve(); SK.sound.tone(180, 0.4, 'sawtooth', 0.15, 60); SK.toast('💥 The fuse melted: the current was more than 1 A'); L.done('fuse'); } sync(); check();
+    }
+    function of(t) { return Object.keys(parts).filter(function (k) { return parts[k].type === t; }); }
+    function check() {
+      var lamps = of('lamp').filter(function (k) { return Math.abs(R.i[k]) > 0.05; }), cells = of('cell'); if (lamps.length >= 2) { if (of('amm').some(function (a) { var i = Math.abs(R.i[a]); return i > 0.05 && lamps.filter(function (l) { return Math.abs(Math.abs(R.i[l]) - i) < 0.005 * Math.max(1, i); }).length >= 2; })) L.done('series'); if (cells.length === 1 && !S.ready && lamps.filter(function (l) { var v = Math.abs(R.v[l]); return v > CELL_V * 0.9 && v < CELL_V * 1.1; }).length >= 2) L.done('parallel'); }
+      if (of('ldr').length) { var keep = env.light; env.light = 0; var d = solve(); env.light = 100; var b = solve(); env.light = keep; if (of('lamp').some(function (k) { var p = d.i[k] * d.v[k]; return p > 0.1 && p > 2 * b.i[k] * b.v[k]; })) L.done('night'); }
+    }
+    function tap(k) {
+      if (!k) return; var c = parts[k], t = S.tool; if (t === 'select') { S.sel = c ? k : null; if (c && c.type === 'sw') c.closed = !c.closed; if (c && c.type === 'fuse' && c.blown) { c.blown = false; SK.toast('New fuse fitted'); } SK.sound.click(); update(); return; } if (t === 'erase') { if (c) { save(); S.ready = false; delete parts[k]; SK.sound.click(); if (S.sel === k) S.sel = null; update(); } return; }
+      save(); S.ready = false; if (c && c.type === t) { if (t === 'sw') c.closed = !c.closed; else if (t === 'cell' || t === 'diode') c.flip = !c.flip; else if (t === 'fuse' && c.blown) c.blown = false; else delete parts[k]; } else parts[k] = { type: t, flip: false, closed: true, blown: false }; SK.sound.click(); S.sel = parts[k] ? k : S.sel; update();
+    }
+    S.put = function (k, t) { S.tool = t; tap(k); };
+    L.load = function (n) { save(); parts = {}; S.sel = null; S.ready = n === 'two'; (MADE[n] || '').split(' ').filter(Boolean).forEach(function (q) { var a = q.split(':'); parts[a[0]] = { type: a[1], flip: n === 'divider' && a[1] === 'cell', closed: true, blown: false }; }); update(); };
+    L.grab(board, { tap: function (p) { tap(edge(p)); } }); var rc = new T.Raycaster(), m = new T.Vector2(), mv = function (e) { var r = L.stage.getBoundingClientRect(); m.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); rc.setFromCamera(m, L.camera); var h = rc.intersectObject(board, true)[0], k = h && e.pointerType !== 'touch' ? edge(h.point) : null; hint.visible = !!k && !e.buttons; if (k) { var a = ends(k); hint.position.set((X(a[0][0]) + X(a[1][0])) / 2, 0.25, (Z(a[0][1]) + Z(a[1][1])) / 2); hint.rotation.y = k.slice(-1) === 'v' ? PI / 2 : 0; } }; if (!L.tile && L.camera) { L.stage.addEventListener('pointermove', mv); L.close = function () { L.stage.removeEventListener('pointermove', mv); }; }
+    L.draw = function (t, dt) {
+      ph = L.phase !== null ? L.phase : ph + (dt || 0) * 0.8; var n = 0; Object.keys(objs).forEach(function (k) {
+        var g = objs[k], c = parts[k], i = R.i[k] || 0, v = R.v[k] || 0, a = Math.abs(i); if (!c) return; if (g.lamp) g.lamp.set(Math.min(1, Math.pow(a * Math.abs(v) / 1.6, 0.6))); if (g.arm) g.arm.rotation.z = c.closed ? 0 : 0.7; if (g.fw) g.fw.visible = !c.blown; if (g.sl) g.sl.position.x = -0.5 + env.vr / 50; if (g.val) { g.val.visible = !L.tile && L.values !== false; g.val.set(c.type === 'amm' ? SK.fmt(a, 2) + ' A' : SK.fmt(Math.abs(v), 2) + ' V'); } var on = S.sel === k && !g.val && c.type !== 'wire' && !L.tile; g.info.visible = on && L.values !== false; if (on) g.info.set(SK.fmt(Math.abs(v), 2) + ' V, ' + SK.fmt(a, 2) + ' A');
+        if (a > 0.002 && n < 495) { var e = ends(k), A = e[0], B = e[1], d = i * (S.flow === 'elec' ? -1 : 1); if (c.flip) d = -d; if (c.type === 'cell') { /* inside the cell the charge goes from − to + */ } var sp = Math.min(3, Math.pow(a, 0.6) * 1.5), y = c.type === 'wire' ? 0.42 : 0.5; for (var q = 0; q < 4; q++) { var u = (((q + ph * sp * Math.sign(d)) / 4) % 1 + 1) % 1; dots.put(n++, X(A[0] + (B[0] - A[0]) * u), y, Z(A[1] + (B[1] - A[1]) * u)); } }
+      }); while (n < 500) dots.put(n++, 0, -99, 0, 0); dots.done(); dots.material.color.set(S.flow === 'elec' ? 0x4cc3ff : 0xffc400); dots.material.emissive.set(S.flow === 'elec' ? 0x4cc3ff : 0xffc400);
+    };
+    var bar = el('div', { class: 'l3-toggles', role: 'toolbar', 'aria-label': 'Parts' }); ['select'].concat(TOOL_ORDER).forEach(function (t) { var b = el('button', { type: 'button', class: S.tool === t ? 'on' : '', 'aria-pressed': String(S.tool === t), onclick: function () { S.tool = t; bar.querySelectorAll('button').forEach(function (q) { q.classList.toggle('on', q === b); q.setAttribute('aria-pressed', String(q === b)); }); } }, ICON[t] + ' ' + ({ select: 'Select', erase: 'Remove' }[t] || TYPES[t].name)); bar.append(b); }); L.head('Choose a part, then tap the board'); L.add(bar);
+    L.row(SK.button('↩ Undo', function () { var u = undo.pop(); if (u) { parts = JSON.parse(u); update(); } }), SK.button('🗑 Clear', function () { L.load('blank'); })); L.pick('Ready-made circuit', [['', 'choose…'], ['series', 'Cell, switch and lamp'], ['two', 'Two lamps in parallel'], ['divider', 'Potential divider with an LDR']], '', function (v) { if (v) L.load(v); }); L.slider('☀ Light level', 0, 100, 1, 100, '%', function (v) { env.light = v; update(); }); L.slider('🌡 Temperature', 0, 100, 1, 20, '°C', function (v) { env.temp = v; update(); }); L.slider('⇗ Variable resistor', 1, 50, 1, 20, 'Ω', function (v) { env.vr = v; update(); }); L.seg('Moving dots', [['conv', 'Current (+ to −)'], ['elec', 'Electrons (− to +)']], 'conv', function (v) { S.flow = v; });
+    L.help('Tap between two brass dots to place a part. Tap the same part again to open a switch, or to turn a cell or diode round. Choose Select and tap a part to see its voltage and current. Faster dots mean a bigger current.');
+    L.readout(function () { var c = S.sel && parts[S.sel], n = of('cell').length; return [['Cells', String(n)], c ? [TYPES[c.type].name, SK.fmt(Math.abs(R.v[S.sel] || 0), 2) + ' V, ' + SK.fmt(Math.abs(R.i[S.sel] || 0), 3) + ' A'] : ['', ''], R.short ? ['', '⚠ Short circuit! The cell gets hot.'] : ['', '']]; }); L.load(start === 'blank' ? 'blank' : 'series'); undo = [];
   }
-
-  var sLight = SK.slider({ label: '☀ Light level', min: 0, max: 100, step: 1, value: 100, decimals: 0, unit: '%', onInput: function (v) { env.light = v; update(); } });
-  var sTemp = SK.slider({ label: '🌡 Temperature', min: 0, max: 100, step: 1, value: 20, decimals: 0, unit: '°C', onInput: function (v) { env.temp = v; update(); } });
-  var sVr = SK.slider({ label: '⇗ Variable resistor', min: 1, max: 50, step: 1, value: 20, decimals: 0, unit: 'Ω', onInput: function (v) { env.vr = v; update(); } });
-
-  var missions;
-  (function anim(ts) { phase = (ts || 0) / 1000; if (!document.hidden && Object.keys(parts).length) draw(); requestAnimationFrame(anim); })();
-
-  SK.host.connect('circuits').then(function () {
-    missions = SK.missions(MISSIONS);
-    app.append.apply(app, SK.layout({
-      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '⚡ Circuit builder'), SK.sound.button()),
-      main: [el('div', { class: 'sk-card' }, stage, info)],
-      side: [toolbar,
-        el('div', { class: 'sk-row' }, sLight, sTemp, sVr),
-        el('div', { class: 'sk-row' }, SK.button('Starter: cell, switch and lamp', function () { load('series'); }, ''), SK.button('🗑 Clear the board', function () { load('blank'); }, '')),
-        el('p', { class: 'sk-help' }, 'Choose a part, then tap between two dots to place it. Tap the same part again to turn a switch on or off, or to turn a cell or diode round. Yellow dots show the current (from + to −).')],
-      foot: [missions.el] }));
-    load(SK.host.preset.start === 'blank' ? 'blank' : 'series');
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
-    document.addEventListener('sk-theme', draw);
-  });
 })();
 </script>
 </body>

@@ -6,11 +6,14 @@
  *   setup: function (L, tab) { build the scene, controls, L.step(dt), L.draw(time) },
  *   tile: function (L) { return function (p) {...} }   // p: 0..1, one loop of the moving thumbnail
  * })
+ * Theory: sims/theory.js (loaded by the page) gives each sim its formulas, shown in a
+ * box under the toolbox, with the student's own numbers put in.
  * Every sim gets, on the scene itself: zoom (buttons, pinch, wheel after a click or
  * with Ctrl), look around (drag), move (right-drag or two fingers), camera views
- * (L.views), labels on/off (L.label and L.note things), pause and slow motion.
+ * (L.views), labels on/off (L.label and L.note things). Under it: pause (space bar), step,
+ * slow motion, and hide the values (to predict first).
  * Scale on the bench: 1 unit = 10 cm unless a sim says otherwise. y = 0 is the bench top.
- * ?tile=1 shows only the scene, for tools/sim-tiles.mjs.
+ * ?tile=1 shows only the scene (used to record the moving tiles in img/sims).
  */
 (function () {
   'use strict';
@@ -91,9 +94,11 @@
       + '.l3-keys{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:5px}.l3-keys button,.l3-views button{border:1px solid rgba(160,185,240,.35);background:rgba(8,14,32,.62);color:#eef3ff;border-radius:9px;font-weight:700;cursor:pointer}.l3-keys button{width:36px;height:36px;font-size:17px;line-height:1;padding:0}.l3-keys button:hover,.l3-views button:hover{background:rgba(40,70,150,.85)}.l3-keys button.on{background:#2f66e0;border-color:#8fb2ff}'
       + '.l3-views{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 64px)}.l3-views button{font-size:12px;padding:6px 10px}'
       + '.l3-segw{margin-top:8px;font-weight:600;font-size:14px}.l3-seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.l3-seg .sk-btn{flex:1 1 auto;padding-left:9px;padding-right:9px}.l3-seg .sk-btn.on{background:var(--acc);color:var(--acc-ink);border-color:transparent}.l3-head{margin-top:12px;font-weight:800;font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}'
+      + '.l3-play{display:flex;gap:6px;flex-wrap:wrap}.l3-play .sk-btn{padding:6px 11px;min-height:36px;font-size:13.5px}.l3-play .sk-btn.on{background:var(--acc);color:var(--acc-ink);border-color:transparent}.l3-toggles{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.l3-toggles button{border:1px solid var(--line);background:var(--panel-2);color:var(--dim);border-radius:99px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:650;cursor:pointer}.l3-toggles button.on{color:var(--ink);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.l3-toggles button::before{content:"○ "}.l3-toggles button.on::before{content:"● ";color:var(--acc)}'
+      + '.l3-theory{margin-top:14px;border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:8px 12px;background:var(--panel-2)}.l3-theory summary{cursor:pointer;font-weight:800;font-size:14px}.l3-theory dl{margin:6px 0 0}.l3-theory dt{font-size:12.5px;color:var(--dim);font-weight:650;margin-top:8px}.l3-theory dd{margin:1px 0 0;font-family:"Cambria Math",Cambria,Georgia,serif;font-size:17px;line-height:1.45}.l3-theory dd small{display:block;font-family:Inter,system-ui,sans-serif;font-size:12.5px;color:var(--dim)}.l3-theory dd .live{display:block;color:var(--acc);font-weight:700;font-size:15px}.l3-theory .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.15;font-size:.92em;margin:0 2px}.l3-theory .fr>:first-child{border-bottom:1.5px solid currentColor;padding:0 3px}.l3-theory .fr>:last-child{padding:0 3px}.l3-theory .sk-btn{margin-top:8px;font-size:13px;padding:5px 10px;min-height:34px}'
       + '.l3-read{margin-top:8px}.l3-read b{font-size:18px}'
       + '.l3-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}.l3-table th,.l3-table td{border:1px solid var(--line);padding:4px 6px;text-align:center}.l3-table th{color:var(--dim)}'
-      + '.l3-pick{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-weight:600;font-size:14px}.l3-pick select{min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);padding:0 8px;max-width:100%}'
+      + '.l3-pick{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-weight:600;font-size:14px}label.l3-pick{flex-wrap:nowrap}label.l3-pick input{flex:none;width:18px;height:18px}.l3-pick select{min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);padding:0 8px;max-width:100%}'
       + '.l3-tile,.l3-tile body{padding:0;margin:0;overflow:hidden;background:#0d1733}.l3-tile .l3-stage{position:fixed;inset:0;width:100vw;height:100vh;border-radius:0}'));
     try { renderer = new T.WebGLRenderer({ canvas: stage, antialias: true, alpha: true, preserveDrawingBuffer: tile, powerPreference: 'high-performance' }); } catch (e) { renderer = null; }
     if (!renderer) {
@@ -183,7 +188,7 @@
       var s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: o.depth !== false ? false : true, toneMapped: false })); s.renderOrder = 20; s.layers.set(1);
       var old = null;
       s.set = function (t) {
-        t = String(t); if (t === old) return s; old = t;
+        t = String(t); if (t === old) return s; old = t; s.material.opacity = t ? 1 : 0;
         g.font = '700 44px Inter, system-ui, sans-serif'; var w = Math.ceil(g.measureText(t).width) + 40;
         if (c.width !== w || c.height !== 68) { c.width = w; c.height = 68; tex.dispose(); }
         g.clearRect(0, 0, w, 68); g.font = '700 44px Inter, system-ui, sans-serif';
@@ -358,6 +363,12 @@
     L.check = function (label, value, onChange) { var i = el('input', { type: 'checkbox', checked: !!value }); i.checked = !!value; i.addEventListener('change', function () { onChange(i.checked); }); side.append(el('label', { class: 'l3-pick' }, i, label)); return i; };
     L.help = function (t) { side.append(el('p', { class: 'sk-help' }, t)); };
     L.under = function () { for (var i = 0; i < arguments.length; i++) under_.append(arguments[i]); };
+    // Switches for what the scene shows: list [[key, label, on]], kept in L.S.show or the object given
+    L.toggles = function (label, list, show, onChange) {
+      var box = el('div', { class: 'l3-toggles', role: 'group', 'aria-label': label });
+      list.forEach(function (q) { show[q[0]] = !!q[2]; var b = el('button', { type: 'button', 'aria-pressed': String(!!q[2]), class: q[2] ? 'on' : '', onclick: function () { show[q[0]] = !show[q[0]]; b.classList.toggle('on', show[q[0]]); b.setAttribute('aria-pressed', String(show[q[0]])); if (onChange) onChange(q[0]); } }, q[1]); box.append(b); });
+      side.append(el('div', { class: 'l3-segw' }, el('span', null, label), box)); return show;
+    };
     // Live values under the scene: fn returns [[name, value], ...]
     L.readout = function (fn) { L.readFn = fn; };
     // Results table + plotted graph with a line of best fit.
@@ -377,7 +388,7 @@
         }
         g.draw(); if (api.onchange) api.onchange(rows);
       }
-      var api = { rows: rows, graph: g, clear: function () { rows.length = 0; g.resetScale(); draw(); }, add: function (r) { r = r || o.row(); if (!r) return; rows.push(r); rows.sort(function (a, b) { return a[gx] - b[gx]; }); if (rows.length > 14) rows.shift(); draw(); SK.sound.click(); } };
+      var api = { rows: rows, graph: g, axis: function (i, label) { gx = i; g.o.xLabel = label; g.resetScale(); draw(); }, clear: function () { rows.length = 0; g.resetScale(); draw(); }, add: function (r) { r = r || o.row(); if (!r) return; rows.push(r); rows.sort(function (a, b) { return a[gx] - b[gx]; }); if (rows.length > 14) rows.shift(); draw(); SK.sound.click(); } };
       L.row(SK.button('✎ Record reading', function () { api.add(); }, 'go'), SK.button('Clear', api.clear));
       under_.append(el('div', { class: 'sk-graphs' }, g.wrap, el('div', { class: 'sk-card' }, el('table', { class: 'l3-table' }, el('thead', null, el('tr', null, o.cols.map(function (c) { return el('th', null, c); }))), body), fit)));
       draw(); return api;
@@ -415,10 +426,19 @@
       if (world) { scene.remove(world); dispose(world); }
       world = new T.Group(); scene.add(world); L.root = world; L.tab = tab; L.step = L.draw = L.readFn = null; grabs = []; cur = null; orbit.enabled = true; viewBox.replaceChildren(); L.close = L.close && L.close(); L.time = 0; L.speed = 1; SK.sound.hum(null);
       side.replaceChildren(); under_.replaceChildren(); read.replaceChildren(); sun.intensity = 2.4; scene.environmentIntensity = 0.55; scene.background = null; stage.style.background = '';
-      L.light(9); def.setup(L, tab); lastW = 0; size();
+      L.light(9); def.setup(L, tab); lastW = 0; size(); theory(tab);
       if (L.missions && def.active) L.missions.setActive(def.active[tab] || null);
     }
     L.open = open;
+    // Theory box: window.SimTheory[id][tab or '*'] = [[what, formula html, note, live(S, L) -> text], ...]
+    var thOpen = true, thNum = false, thLive = [];
+    function theory(tab) {
+      thLive = []; var all = (window.SimTheory || {})[def.id]; if (!all || tile) return; var list = (all[tab] || []).concat(all['*'] || []); if (!list.length) return;
+      var dl = el('dl'); list.forEach(function (q) { var dd = el('dd'); dd.innerHTML = q[1] + (q[2] ? '<small>' + q[2] + '</small>' : ''); if (q[3]) { var o = el('span', { class: 'live' }); dd.append(o); thLive.push([o, q[3]]); } dl.append(el('dt', null, q[0]), dd); });
+      var b = thLive.length ? el('button', { type: 'button', class: 'sk-btn', onclick: function () { thNum = !thNum; b.textContent = thNum ? '🙈 Hide my numbers' : '🔢 Put my numbers in'; nums(); } }, thNum ? '🙈 Hide my numbers' : '🔢 Put my numbers in') : null;
+      var d = el('details', { class: 'l3-theory' }, el('summary', null, '📖 Theory'), dl, b); d.open = thOpen; d.addEventListener('toggle', function () { thOpen = d.open; }); var hp = side.lastElementChild; if (hp && hp.classList.contains('sk-help')) side.insertBefore(d, hp); else side.append(d); nums();
+    }
+    function nums() { thLive.forEach(function (q) { var t = ''; if (thNum && L.values !== false) { try { t = q[1](L.S || {}, L, SK) || ''; } catch (e) { t = ''; } } if (q[0].textContent !== t) q[0].textContent = t; }); }
     var rate = 1, acc = 0, last = 0, DT = 1 / 120, visible = true, slow = 0, readAt = 0;
     function frame(ts) {
       requestAnimationFrame(frame);
@@ -431,7 +451,7 @@
       size(); if (L.draw) L.draw(L.time, real * rate);
       if (glide) { glide.u = Math.min(1, glide.u + real / 0.7); var q = glide.u * glide.u * (3 - 2 * glide.u); camera.position.lerpVectors(glide.p0, glide.p, q); orbit.target.lerpVectors(glide.t0, glide.t, q); if (glide.u >= 1) glide = null; }
       orbit.update(); renderer.render(scene, camera);
-      if (L.readFn && ts - readAt > 120) { readAt = ts; read.replaceChildren.apply(read, L.readFn().map(function (p) { return el('span', null, p[0] + ' ', el('b', null, p[1])); })); }
+      if (L.readFn && ts - readAt > 120) { readAt = ts; nums(); read.replaceChildren.apply(read, L.readFn().filter(function (p) { return p[0] || p[1]; }).map(function (p) { return el('span', null, p[0] + ' ', el('b', null, L.values || !p[0] ? p[1] : '• • •')); })); }
     }
     if (window.IntersectionObserver) new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; }).observe(stage);
 
@@ -446,14 +466,16 @@
       if (def.preset) def.preset(SK.host.preset);   // older saved settings
       var vals = (def.tabs || []).map(function (t) { return t[0]; }), t0 = vals.indexOf(SK.host.preset.tab) >= 0 ? SK.host.preset.tab : vals[0] || null;
       var tabs = def.tabs && def.tabs.length > 1 ? SK.tabs(def.tabs.map(function (t) { return { value: t[0], label: t[1] }; }), t0, open) : null;
-      var tools = el('div', { class: 'sk-row' }, read);
+      var play = el('div', { class: 'l3-play', role: 'toolbar', 'aria-label': 'Time' }), tools = el('div', null, el('div', { class: 'sk-row' }, play), read);
+      function tkey(txt, title, fn) { var b = el('button', { type: 'button', class: 'sk-btn', title: title, onclick: fn }, txt); play.append(b); return b; }
       function key(txt, title, fn) { return el('button', { type: 'button', title: title, 'aria-label': title, onclick: fn }, txt); }
       function put(b, on, txt) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); if (txt) b.textContent = txt; }
       var tag = key('🏷', 'Show or hide labels', function () { L.labels(!camera.layers.isEnabled(1)); }); tag.classList.add('on');
       L.labels = function (on) { if (on) camera.layers.enable(1); else camera.layers.disable(1); put(tag, on); };
-      var pause = key('⏸', 'Pause or play', function () { rate = rate ? 0 : slowOn ? 0.25 : 1; put(pause, !rate, rate ? '⏸' : '▶'); }), slowOn = false;
-      var slowB = key('🐢', 'Slow motion', function () { slowOn = !slowOn; if (rate) rate = slowOn ? 0.25 : 1; put(slowB, slowOn); });
-      var keys = el('div', { class: 'l3-keys', role: 'toolbar', 'aria-label': 'View' }, key('+', 'Zoom in', function () { zoom(0.82); }), key('−', 'Zoom out', function () { zoom(1.22); }), key('⟲', 'Reset the view', fitCam), tag, pause, slowB);
+      var slowOn = false, pause = tkey('⏸ Pause', 'Pause or play (space bar)', function () { rate = rate ? 0 : slowOn ? 0.25 : 1; put(pause, !rate, rate ? '⏸ Pause' : '▶ Play'); stepB.style.display = rate ? 'none' : ''; }), stepB = tkey('⏭ Step', 'Move on a little', function () { for (var i = 0; i < 6; i++) { L.time += DT; if (L.step) L.step(DT); } }); stepB.style.display = 'none';
+      document.addEventListener('keydown', function (e) { if (e.key === ' ' && !(e.target.closest && e.target.closest('button,input,select,textarea,summary,a'))) { e.preventDefault(); pause.click(); } });
+      var slowB = tkey('🐢 Slow motion', 'Four times slower', function () { slowOn = !slowOn; if (rate) rate = slowOn ? 0.25 : 1; put(slowB, slowOn); }); L.values = true; var valB = tkey('👁 Values', 'Show or hide the values: predict first, then check', function () { L.values = !L.values; put(valB, L.values); }); put(valB, true);
+      var keys = el('div', { class: 'l3-keys', role: 'toolbar', 'aria-label': 'View' }, key('+', 'Zoom in', function () { zoom(0.82); }), key('−', 'Zoom out', function () { zoom(1.22); }), key('⟲', 'Reset the view', fitCam), tag);
       app.append.apply(app, SK.layout({
         top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, def.title), tabs, SK.sound.button()),
         main: [el('div', { class: 'sk-card' }, el('div', { class: 'l3-wrap' }, stage, keys, viewBox, hint), tools), under_], side: [side], foot: [L.missions.el] }));

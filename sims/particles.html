@@ -5,311 +5,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Particles lab</title>
 <link rel="stylesheet" href="kit.css">
-<style>
-  .pa-stage { height: 340px; }
-  :root.fs .pa-stage { height: 50vh; min-height: 340px; }
-  .pa-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
-  .pa-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .pa-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
-  .pa-pick { display: flex; gap: 6px; align-items: center; }
-  .pa-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
-</style>
 </head>
 <body>
 <div id="app"></div>
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
+<script src="kit3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var SK = window.SimKit, el = SK.el;
-  var MISSIONS = [
-    { id: 'states', title: 'Solid → liquid → gas', text: 'Start with ice and heat it until it is a gas. Watch how the particles’ arrangement and motion change.', points: 10 },
-    { id: 'boyle', title: 'Squash the gas', text: 'Keep the temperature the same. Record the pressure at three or more volumes, including one at least twice another. What happens to p × V?', points: 10 },
-    { id: 'heat', title: 'Heat the gas', text: 'Keep the volume the same. Record the pressure at two temperatures where one (in kelvin) is at least twice the other.', points: 10 },
-    { id: 'brown', title: 'Brownian motion', text: 'Follow the smoke particle for 20 seconds, then reveal the air molecules. What makes it jiggle?', points: 10 }
-  ];
-
-  var S = { tab: 'states', T: -30, seenState: {}, N: 100, TK: 300, V: 1.0, lid: true, recs: [], gx: 'V', t: 0, showAir: false, bt: 0 };
-  var P = [];   // particles: {x, y, vx, vy, hx, hy}
-  var big = null, trail = [];
-  var box = { l: 0, t: 0, r: 1, b: 1 };
-
-  var app = document.getElementById('app');
-  var stage = el('canvas', { class: 'sk-stage pa-stage', role: 'img', 'aria-label': 'Particles in a container' });
-  var meters = el('div', { class: 'pa-meters', 'aria-live': 'off' });
-  var help = el('p', { class: 'sk-help' });
-  var controls = el('div');
-  var graphBox = el('div', { class: 'sk-graphs' });
-  var gP = new SK.Graph({ xLabel: 'volume / L', yLabel: 'pressure / kPa', xMax: 2.5, yMin: 0, yMax: 300, color: '--c2', dots: 'only', title: 'Pressure graph' });
-  var missions;
-
-  function stateName(T) { return T < 0 ? 'solid' : T < 100 ? 'liquid' : 'gas'; }
-  function pressure() { return 100 * (S.N / 100) * (S.TK / 300) / S.V; }   // kinetic theory: p ∝ N T / V
-
-  // ---------- Set-ups ----------
-  function makeStates() {
-    P = []; var n = 36, cols = 6;
-    for (var i = 0; i < n; i++) { var hx = (i % cols) - 2.5, hy = Math.floor(i / cols); P.push({ x: 0, y: 0, vx: 0, vy: 0, hx: hx, hy: hy, init: true }); }
-  }
-  function makeGas() {
-    P = [];
-    for (var i = 0; i < S.N; i++) { var a = Math.random() * 6.28; P.push({ x: Math.random(), y: Math.random(), vx: Math.cos(a), vy: Math.sin(a), fresh: true }); }
-  }
-  function makeBrown() {
-    P = []; trail = []; S.bt = 0;
-    for (var i = 0; i < 260; i++) { var a = Math.random() * 6.28; P.push({ x: Math.random(), y: Math.random(), vx: Math.cos(a), vy: Math.sin(a), fresh: true }); }
-    big = { x: 0.5, y: 0.5, vx: 0, vy: 0 };
-  }
-
-  // ---------- Physics ----------
-  var loop = SK.loop(function (dt) {
-    S.t += dt;
-    if (S.tab === 'states') stepStates(dt);
-    else if (S.tab === 'gas') stepGas(dt);
-    else stepBrown(dt);
-  }, draw, { dt: 1 / 60 });
-
-  function stepStates(dt) {
-    var w = box.r - box.l, h = box.b - box.t, R = 9, st = stateName(S.T), Tk = S.T + 273;
-    var speed = Math.sqrt(Tk / 273) * (st === 'gas' ? 260 : 70);
-    var cx = (box.l + box.r) / 2;
-    P.forEach(function (p) {
-      if (p.init) { p.x = cx + p.hx * 2.2 * R; p.y = box.b - R - p.hy * 2.2 * R; var a = Math.random() * 6.28; p.vx = Math.cos(a) * speed; p.vy = Math.sin(a) * speed; p.init = false; }
-      if (st === 'solid') {
-        // Held in place by bonds; they vibrate more when hotter
-        var sx = cx + p.hx * 2.2 * R, sy = box.b - R - p.hy * 2.2 * R, k = 60;
-        p.vx += (-(p.x - sx) * k * k * 0.02 - p.vx * 2) * dt * 10; p.vy += (-(p.y - sy) * k * k * 0.02 - p.vy * 2) * dt * 10;
-        var amp = 0.8 + (S.T + 50) * 0.05; p.vx += (Math.random() - 0.5) * amp * 120 * dt * 10; p.vy += (Math.random() - 0.5) * amp * 120 * dt * 10;
-      } else {
-        if (st === 'liquid') p.vy += 900 * dt;   // pulled together at the bottom (attraction + gravity)
-        // thermostat: nudge speed towards the target
-        var v = Math.hypot(p.vx, p.vy) || 1, f = 1 + (speed / v - 1) * 0.05; p.vx *= f; p.vy *= f;
-        if (st === 'liquid') { p.vx += (Math.random() - 0.5) * 300 * dt; p.vy += (Math.random() - 0.5) * 300 * dt; }
-      }
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.x < box.l + R) { p.x = box.l + R; p.vx = Math.abs(p.vx); } if (p.x > box.r - R) { p.x = box.r - R; p.vx = -Math.abs(p.vx); }
-      if (p.y < box.t + R) { p.y = box.t + R; p.vy = Math.abs(p.vy); } if (p.y > box.b - R) { p.y = box.b - R; p.vy = -Math.abs(p.vy) * (st === 'liquid' ? 0.4 : 1); }
-    });
-    if (st !== 'solid') {   // particles do not overlap
-      for (var i = 0; i < P.length; i++) for (var j = i + 1; j < P.length; j++) {
-        var a = P[i], b = P[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-        if (d > 0 && d < 2 * R) {
-          var nx = dx / d, ny = dy / d, o = (2 * R - d) / 2; a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
-          var rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { a.vx += rv * nx; a.vy += rv * ny; b.vx -= rv * nx; b.vy -= rv * ny; }
-        }
-      }
-    }
-  }
-  var lastTick = 0;
-  function stepGas(dt) {
-    var R = 4, speed = Math.sqrt(S.TK / 300) * 220, hits = 0;
-    P.forEach(function (p) {
-      if (p.fresh) { p.x = box.l + R + p.x * (box.r - box.l - 2 * R); p.y = box.t + R + p.y * (box.b - box.t - 2 * R); p.vx *= speed; p.vy *= speed; p.fresh = false; }
-      var v = Math.hypot(p.vx, p.vy) || 1, f = 1 + (speed / v - 1) * 0.1; p.vx *= f; p.vy *= f;
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.x < box.l + R) { p.x = box.l + R; p.vx = Math.abs(p.vx); hits++; }
-      if (p.x > box.r - R) { p.x = box.r - R; p.vx = -Math.abs(p.vx); hits++; }
-      if (p.y > box.b - R) { p.y = box.b - R; p.vy = -Math.abs(p.vy); hits++; }
-      if (S.lid) { if (p.y < box.t + R) { p.y = box.t + R; p.vy = Math.abs(p.vy); hits++; } }
-    });
-    if (!S.lid) P = P.filter(function (p) { return p.y > -20; });
-    if (hits && S.t - lastTick > 0.03 && Math.random() < Math.min(0.6, hits / 10)) { lastTick = S.t; SK.sound.tone(1400 + Math.random() * 600, 0.015, 'square', 0.02); }
-    if (S.lid && pressure() > 400) {
-      S.lid = false; SK.sound.tone(120, 0.5, 'sawtooth', 0.2, 40); SK.toast('💥 Pop! The pressure was too high and the lid blew off. Press Reset.');
-      P.forEach(function (p) { p.vy -= 200; });
-    }
-  }
-  function stepBrown(dt) {
-    var R = 2, BR = 13, speed = 260, w = box.r - box.l, h = box.b - box.t;
-    if (!big.px) { big.x = box.l + w / 2; big.y = box.t + h / 2; big.px = true; }
-    P.forEach(function (p) {
-      if (p.fresh) { p.x = box.l + p.x * w; p.y = box.t + p.y * h; p.vx *= speed; p.vy *= speed; p.fresh = false; }
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.x < box.l) { p.x = box.l; p.vx = Math.abs(p.vx); } if (p.x > box.r) { p.x = box.r; p.vx = -Math.abs(p.vx); }
-      if (p.y < box.t) { p.y = box.t; p.vy = Math.abs(p.vy); } if (p.y > box.b) { p.y = box.b; p.vy = -Math.abs(p.vy); }
-      var dx = p.x - big.x, dy = p.y - big.y, d = Math.hypot(dx, dy);
-      if (d < BR + R && d > 0) {
-        // elastic bounce: the smoke particle is 40 times heavier than an air molecule
-        var nx = dx / d, ny = dy / d, rv = (p.vx - big.vx) * nx + (p.vy - big.vy) * ny;
-        if (rv < 0) { var m = 1 / 40, j = 2 * rv / (1 + m); p.vx -= j * nx; p.vy -= j * ny; big.vx += j * m * nx; big.vy += j * m * ny; p.hit = 0.25; }
-        p.x = big.x + nx * (BR + R); p.y = big.y + ny * (BR + R);
-      }
-      if (p.hit) p.hit = Math.max(0, p.hit - dt);
-    });
-    big.x += big.vx * dt; big.y += big.vy * dt;
-    if (big.x < box.l + BR || big.x > box.r - BR) big.vx = -big.vx;
-    if (big.y < box.t + BR || big.y > box.b - BR) big.vy = -big.vy;
-    big.x = Math.max(box.l + BR, Math.min(box.r - BR, big.x)); big.y = Math.max(box.t + BR, Math.min(box.b - BR, big.y));
-    S.bt += dt;
-    if (!trail.length || Math.hypot(trail[trail.length - 1][0] - big.x, trail[trail.length - 1][1] - big.y) > 2) trail.push([big.x, big.y]);
-    if (trail.length > 1500) trail.shift();
-  }
-
-  // ---------- Controls ----------
-  var tabs = SK.tabs([{ value: 'states', label: 'States of matter' }, { value: 'gas', label: 'Gas pressure' }, { value: 'brown', label: 'Brownian motion' }], 'states', function (t) { setTab(t); });
-  var sT = SK.slider({ label: '🌡 Temperature', min: -50, max: 150, step: 5, value: S.T, decimals: 0, unit: '°C', onInput: function (v) {
-    var before = stateName(S.T); S.T = v; var now = stateName(v);
-    if (before !== now) { SK.sound.beep(true); if (now === 'liquid' && before === 'solid') P.forEach(function (p) { p.vy -= 20; }); }
-    S.seenState[now] = true;
-    if (S.seenState.solid && S.seenState.liquid && S.seenState.gas && now === 'gas' && missions) missions.complete('states', 100, stage);
-  } });
-  var sTK = SK.slider({ label: '🌡 Temperature', min: 100, max: 900, step: 50, value: S.TK, decimals: 0, unit: 'K', onInput: function (v) { S.TK = v; } });
-  SK.drag(stage, {
-    hit: function (x, y) {
-      var pi = S.piston; if (S.tab !== 'gas' || !pi) return null;
-      return (Math.abs(x - pi.x - 6) < 16 || x > pi.x) && y > pi.t && y < pi.b ? 'piston' : null;
-    },
-    start: function (it, x) { S.grab = x - S.piston.x; },
-    move: function (it, x) {
-      var pi = S.piston, V = Math.max(0.5, Math.min(2, Math.round((x - S.grab - 30) / pi.maxW * 2 / 0.1) * 0.1));
-      if (Math.abs(V - S.V) > 1e-9) { S.V = Math.round(V * 10) / 10; sV.set(S.V); SK.sound.click(); draw(); }
-    }
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var T = window.THREE, el = SK.el;
+  Lab3D.run({
+    id: 'particles', title: '🫧 Particles lab', tabs: [['states', 'States of matter'], ['gas', 'Gas pressure'], ['brown', 'Brownian motion']], active: { states: 'states', gas: 'boyle', brown: 'brown' },
+    missions: [
+      { id: 'states', title: 'Solid → liquid → gas', text: 'Start with the solid and heat it until it is a gas. Watch how the particles’ arrangement and motion change.', points: 10 },
+      { id: 'boyle', title: 'Squash the gas', text: 'Keep the temperature the same. Record the pressure at three or more volumes, including one at least twice another. What happens to p × V?', points: 10 },
+      { id: 'heat', title: 'Heat the gas', text: 'Keep the volume the same. Record the pressure at two temperatures where one (in kelvin) is at least twice the other.', points: 10 },
+      { id: 'brown', title: 'Brownian motion', text: 'Follow the smoke particle for 20 seconds, then reveal the air molecules. What makes it jiggle?', points: 10 }],
+    setup: function (L, tab) { tab === 'gas' ? gas(L) : tab === 'brown' ? brown(L) : states(L); },
+    tile: function (L) { L.keepDraw = true; L.view([4.5, 5, 9], [0, 2.3, 0], 38); var S = L.S, last = 0; return function (p) { S.C = p < 0.12 ? -30 : p < 0.5 ? 60 : 140; var n = Math.round((p - last) * 480); last = p; while (n-- > 0) L.step(1 / 120); }; }
   });
-  var sV = SK.slider({ label: '⬌ Volume', min: 0.5, max: 2, step: 0.1, value: S.V, decimals: 1, unit: 'L', onInput: function (v) { S.V = v; } });
-  var sN = SK.slider({ label: 'Particles', min: 20, max: 200, step: 10, value: S.N, decimals: 0, onInput: function (v) { S.N = v; makeGas(); } });
-  var rec = SK.button('📍 Record', function () {
-    var r = { V: S.V, T: S.TK, N: S.N, p: pressure() };
-    S.recs.push(r); SK.sound.beep(); plot(); checkGas();
-  }, 'go');
-  var gxSel = el('select', { id: 'pa-gx' }, el('option', { value: 'V' }, 'pressure against volume'), el('option', { value: 'T' }, 'pressure against temperature (K)'));
-  gxSel.addEventListener('change', function () { S.gx = gxSel.value; plot(); });
-  function plot() {
-    gP.o.xLabel = S.gx === 'V' ? 'volume / L' : 'temperature / K'; gP.xMax = S.gx === 'V' ? 2.5 : 1000; gP.o.xMax = gP.xMax;
-    gP.live = S.recs.map(function (r) { return [S.gx === 'V' ? r.V : r.T, Math.round(r.p)]; });
-    gP.yMax = Math.max(300, SK.niceCeil(Math.max.apply(null, gP.live.map(function (q) { return q[1]; }).concat([1])) * 1.2));
-    gP.draw();
-  }
-  function checkGas() {
-    if (!missions) return;
-    var groups = {};
-    S.recs.forEach(function (r) { var k = r.T + '|' + r.N; (groups[k] = groups[k] || []).push(r); });
-    Object.keys(groups).forEach(function (k) {
-      var g = groups[k], Vs = g.map(function (r) { return r.V; });
-      var uniq = Vs.filter(function (v, i) { return Vs.indexOf(v) === i; });
-      if (uniq.length >= 3 && Math.max.apply(null, uniq) >= 2 * Math.min.apply(null, uniq) - 1e-9) missions.complete('boyle', 100, stage);
-    });
-    var gv = {};
-    S.recs.forEach(function (r) { var k = r.V + '|' + r.N; (gv[k] = gv[k] || []).push(r.T); });
-    Object.keys(gv).forEach(function (k) { var Ts = gv[k]; if (Math.max.apply(null, Ts) >= 2 * Math.min.apply(null, Ts)) missions.complete('heat', 100, stage); });
-  }
-  var playBtn = SK.button('⏸ Pause', function () { loop.toggle(); }, '');
-  loop.onchange = function (on) { playBtn.textContent = on ? '⏸ Pause' : '▶ Play'; };
-  var airBtn = SK.button('👁 Reveal the air molecules', function () {
-    S.showAir = !S.showAir; airBtn.textContent = S.showAir ? '🙈 Hide the air molecules' : '👁 Reveal the air molecules';
-    if (S.showAir && S.bt >= 20 && missions) missions.complete('brown', 100, stage);
-    else if (S.showAir && S.bt < 20) SK.toast('Watch for at least 20 seconds first (' + Math.round(S.bt) + ' s so far)');
-  }, '');
+  function tank(L, w, h, d) { var m = new T.MeshPhysicalMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.1, roughness: 0.02, depthWrite: false, side: T.DoubleSide }), g = L.group(0, 0, 0); [[w, 0.06, d, 0, 0, 0], [0.06, h, d, w / 2, h / 2, 0], [0.06, h, d, -w / 2, h / 2, 0], [w, h, 0.06, 0, h / 2, d / 2], [w, h, 0.06, 0, h / 2, -d / 2]].forEach(function (q) { var b = L.box(q[0], q[1], q[2], m, q[3], q[4], q[5], g, 0.01); b.castShadow = false; }); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) { L.rod(V(q[0] * w / 2, 0, q[1] * d / 2), V(q[0] * w / 2, h, q[1] * d / 2), 0.035, 'steel', g); }); return g; }
+  function speedCol(c, u) { return c.setHSL(0.6 - 0.6 * Math.max(0, Math.min(1, u)), 0.85, 0.55); }
+  function balls(L, n, r) { var o = L.swarm(n, r, new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 })), c = new T.Color(); o.castShadow = true; o.tint = function (i, u) { o.setColorAt(i, speedCol(c, u)); }; o.end = function () { o.done(); if (o.instanceColor) o.instanceColor.needsUpdate = true; }; for (var i = 0; i < n; i++) o.tint(i, 0); return o; }
 
-  function setTab(t) {
-    S.tab = t; tabs.set(t); var rows = [];
-    if (t === 'states') {
-      help.textContent = 'A solid’s particles are packed in a regular pattern and only vibrate. In a liquid they are still close together but slide past each other. In a gas they are far apart and move fast in all directions.';
-      makeStates(); S.seenState[stateName(S.T)] = true;
-      rows.push(el('div', { class: 'sk-row' }, sT, playBtn));
-      graphBox.replaceChildren();
-      if (missions) missions.setActive('states');
-    } else if (t === 'gas') {
-      help.textContent = 'Gas particles hit the walls of the box: each hit is a tiny force. Pressure = total force ÷ area. Fewer collisions per second (bigger volume, or a cooler gas) means lower pressure. Press Record to plot a point. Careful: too much pressure blows the lid off!';
-      S.lid = true; makeGas();
-      rows.push(el('div', { class: 'sk-row' }, sV, sTK));
-      rows.push(el('div', { class: 'sk-row' }, sN, rec, el('span', { class: 'pa-pick' }, el('label', { for: 'pa-gx' }, 'Graph'), gxSel),
-        SK.button('↺ Reset', function () { S.lid = true; S.recs = []; makeGas(); plot(); }, ''), playBtn));
-      graphBox.replaceChildren(gP.wrap); plot();
-      if (missions) missions.setActive('boyle');
-    } else {
-      help.textContent = 'You can see the large smoke particle in a microscope, but not the air molecules. It moves in a random, zig-zag way because fast-moving air molecules hit it unevenly from different sides.';
-      makeBrown(); S.showAir = false; airBtn.textContent = '👁 Reveal the air molecules';
-      rows.push(el('div', { class: 'sk-row' }, airBtn, SK.button('↺ Clear the trail', function () { trail = []; }, ''), playBtn));
-      graphBox.replaceChildren();
-      if (missions) missions.setActive('brown');
-    }
-    controls.replaceChildren.apply(controls, rows);
-    loop.start();
+  // Real forces between particles (Lennard-Jones), kept at the chosen temperature. Lengths in particle sizes.
+  function states(L) {
+    var S = L.S = { C: -30, seen: {} }, N = 108, B = 7, HB = 11, SZ = 0.5, x = new Float64Array(N * 3), v = new Float64Array(N * 3), f = new Float64Array(N * 3), DT = 0.0055;
+    L.view([5, 5.4, 11.5], [0, 2.4, 0], 36, 4.4); L.views([['3D', [5, 5.4, 11.5], [0, 2.4, 0]], ['Side', [0, 2.6, 12.5], [0, 2.6, 0]], ['Close', [2, 2.2, 5], [0, 1.4, 0], 2]]); L.light(8); L.bench(26, 16); L.box(4.8, 0.5, 4.8, 'dark', 0, 0.62, 0, null, 0.1); var hot = L.cyl(1.7, 0.06, Lab3D.glow(0x552211, 0.3), 0, 0.89, 0); tank(L, B * SZ + 0.55, HB * SZ + 0.3, B * SZ + 0.55).position.y = 0.92; var sw = balls(L, N, SZ * 0.52);
+    function pack() { var a = 1.11, i = 0; for (var k = 0; k < 4; k++) for (var p = 0; p < 6; p++) for (var q = 0; q < 6; q++) { if (i >= N) break; x[i * 3] = (p + (q % 2) / 2 + (k % 2) * 0.5 - 2.75) * a; x[i * 3 + 2] = (q * 0.866 + (k % 2) * 0.289 - 2.2) * a; x[i * 3 + 1] = 0.55 + k * 0.816 * a; i++; } for (i = 0; i < N * 3; i++) v[i] = (Math.random() - 0.5) * 0.3; forces(); }
+    function want() { return S.C < 0 ? 0.05 + (S.C + 50) / 50 * 0.17 : S.C < 100 ? 0.5 + S.C / 100 * 0.2 : 1.7 + (S.C - 100) / 50 * 1.1; }
+    function forces() {
+      f.fill(0); var g = S.C >= 100 ? 0.02 : S.C >= 0 ? 1.1 : 0.55; for (var i = 0; i < N; i++) { var a = i * 3; f[a + 1] -= g; for (var j = i + 1; j < N; j++) { var b = j * 3, dx = x[a] - x[b], dy = x[a + 1] - x[b + 1], dz = x[a + 2] - x[b + 2], r2 = dx * dx + dy * dy + dz * dz; if (r2 > 6.25) continue; if (r2 < 0.7) r2 = 0.7; var s = 1 / r2, s6 = s * s * s, F = 24 * s * s6 * (2 * s6 - 1); f[a] += F * dx; f[a + 1] += F * dy; f[a + 2] += F * dz; f[b] -= F * dx; f[b + 1] -= F * dy; f[b + 2] -= F * dz; } } }
+    var odd = 0; L.step = function () {
+      var i, k = 0, h = B / 2; for (i = 0; i < N * 3; i++) { v[i] += f[i] * DT / 2; x[i] += v[i] * DT; } for (i = 0; i < N; i++) { var a = i * 3; if (x[a] > h) { x[a] = h; v[a] = -Math.abs(v[a]); } if (x[a] < -h) { x[a] = -h; v[a] = Math.abs(v[a]); } if (x[a + 2] > h) { x[a + 2] = h; v[a + 2] = -Math.abs(v[a + 2]); } if (x[a + 2] < -h) { x[a + 2] = -h; v[a + 2] = Math.abs(v[a + 2]); } if (x[a + 1] < 0.5) { x[a + 1] = 0.5; v[a + 1] = Math.abs(v[a + 1]); } if (x[a + 1] > HB) { x[a + 1] = HB; v[a + 1] = -Math.abs(v[a + 1]); } }
+      forces(); for (i = 0; i < N * 3; i++) { v[i] += f[i] * DT / 2; k += v[i] * v[i]; } S.k = k / 3 / N; var z = Math.sqrt(1 + (S.C >= 100 ? 0.02 : 0.012) * (want() / Math.max(0.01, S.k) - 1)); z = Math.max(0.97, Math.min(1.02, z)); for (i = 0; i < N * 3; i++) v[i] *= z; S.t = (S.t || 0) + 1 / 120; odd++; if (S.t > 2 && !L.tile) { S.hold = S.C === S.lc ? (S.hold || 0) + 1 / 120 : 0; S.lc = S.C; if (S.hold > 1.5) { S.seen[name()] = 1; if (S.seen.Solid && S.seen.Liquid && S.seen.Gas) L.done('states'); } }
+    };
+    function name() { return S.C < 0 ? 'Solid' : S.C < 100 ? 'Liquid' : 'Gas'; }
+    L.draw = function () { for (var i = 0; i < N; i++) { var a = i * 3, s = Math.sqrt(v[a] * v[a] + v[a + 1] * v[a + 1] + v[a + 2] * v[a + 2]); sw.put(i, x[a] * SZ, 0.95 + x[a + 1] * SZ, x[a + 2] * SZ); sw.tint(i, s / 4); } sw.end(); var h = Math.max(0, (S.C + 50) / 200); hot.material.emissive.setRGB(h, h * h * 0.35, 0.02); hot.material.emissiveIntensity = 0.3 + h * 2.5; };
+    var ts = L.slider('Temperature', -50, 150, 5, S.C, '°C', function (c) { S.C = c; }); L.row(SK.button('❄ Solid', function () { S.C = -30; ts.set(-30); pack(); }), SK.button('💧 Liquid', function () { S.C = 60; ts.set(60); }), SK.button('💨 Gas', function () { S.C = 140; ts.set(140); }));
+    L.help('Blue particles are slow, red ones are fast. The simulation works out the real forces between the particles. Solid: a regular pattern, vibrating in place. Liquid: still close together, but sliding past each other. Gas: far apart, moving fast in all directions.');
+    L.readout(function () { return [['State', name()], ['Temperature', S.C + ' °C = ' + (S.C + 273) + ' K'], ['Arrangement', { Solid: 'regular pattern', Liquid: 'close, no pattern', Gas: 'far apart' }[name()]], ['Motion', { Solid: 'vibrate in place', Liquid: 'slide past each other', Gas: 'fast and random' }[name()]]]; }); pack();
   }
 
-  // ---------- Drawing ----------
-  function draw() {
-    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
-    ctx.clearRect(0, 0, w, h);
-    if (S.tab === 'states') {
-      var bw = Math.min(260, w - 140); box = { l: (w - bw) / 2, r: (w + bw) / 2, t: 30, b: h - 30 };
-      SK.glass(ctx, box.l, box.t - 10, box.r - box.l, box.b - box.t + 10);
-      var st = stateName(S.T), col = st === 'solid' ? '#7dd3fc' : st === 'liquid' ? '#38bdf8' : '#e0f2fe';
-      P.forEach(function (p) { var pg = ctx.createRadialGradient(p.x - 3, p.y - 3, 1, p.x, p.y, 9); pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.35, col); pg.addColorStop(1, '#0369a1'); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill(); });
-      // Flame or ice under the box
-      ctx.font = '26px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(S.T > 20 ? '🔥' : S.T < 0 ? '❄️' : '', (box.l + box.r) / 2, box.b + 2);
-      thermo(ctx, box.r + 50, box.t, box.b - 10, S.T, -50, 150, ink, dim);
-    } else if (S.tab === 'gas') {
-      var maxW = w - 150, bw2 = maxW * S.V / 2, bh = h - 70;
-      box = { l: 30, t: 40, r: 30 + bw2, b: 40 + bh };
-      ctx.fillStyle = 'rgba(56,189,248,.06)'; ctx.fillRect(box.l, box.t, bw2, bh);
-      // Thick metal cylinder walls (top wall is the lid)
-      SK.metal(ctx, box.l - 10, box.t - 2, 10, bh + 12, '#8b95a1', true, 2);
-      SK.metal(ctx, box.l - 10, box.b, maxW + 20, 10, '#8b95a1', false, 2);
-      if (S.lid) SK.metal(ctx, box.l - 10, box.t - 10, maxW + 20, 10, '#8b95a1', false, 2);
-      // Piston (right wall) with rod and handle: drag it
-      SK.metal(ctx, box.r, box.t, 12, bh, '#4b5563', true, 2);
-      SK.metal(ctx, box.r + 12, box.t + bh / 2 - 4, Math.max(0, w - box.r - 44), 8, '#cbd5e1', false, 3);
-      SK.metal(ctx, w - 34, box.t + bh / 2 - 22, 14, 44, '#1f2937', true, 5);
-      S.piston = { x: box.r, maxW: maxW, t: box.t, b: box.b, hx: w - 27 };
-      ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('⬌ drag the piston', w - 40, box.t + bh / 2 - 8);
-      var heat = Math.min(1, S.TK / 900);
-      P.forEach(function (p) { ctx.fillStyle = 'rgb(' + Math.round(80 + 175 * heat) + ',' + Math.round(180 - 80 * heat) + ',' + Math.round(250 - 180 * heat) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 7); ctx.fill(); });
-      gauge(ctx, Math.max(box.r + 60, w - 60), 56, 44, S.lid ? pressure() : 0, ink, dim);
-    } else {
-      box = { l: 10, t: 10, r: w - 10, b: h - 10 };
-      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(box.l, box.t, box.r - box.l, box.b - box.t);
-      if (S.showAir) P.forEach(function (p) { ctx.fillStyle = p.hit ? SK.color('--c3') : 'rgba(186,230,253,.7)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.hit ? 3 : 2, 0, 7); ctx.fill(); });
-      ctx.strokeStyle = SK.color('--c2'); ctx.lineWidth = 1.5; ctx.beginPath(); trail.forEach(function (q, i) { i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke();
-      if (big && big.px) { var g = ctx.createRadialGradient(big.x - 4, big.y - 4, 2, big.x, big.y, 13); g.addColorStop(0, '#f8fafc'); g.addColorStop(1, '#94a3b8'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(big.x, big.y, 13, 0, 7); ctx.fill(); }
-    }
-    meterDraw();
-  }
-  function thermo(ctx, x, top, bot, T, lo, hi, ink, dim) {
-    ctx.fillStyle = SK.color('--panel'); ctx.strokeStyle = dim; ctx.lineWidth = 2; ctx.fillRect(x - 7, top, 14, bot - top); ctx.strokeRect(x - 7, top, 14, bot - top);
-    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(x, bot + 8, 11, 0, 7); ctx.fill();
-    var yy = bot - (T - lo) / (hi - lo) * (bot - top); ctx.fillRect(x - 3.5, yy, 7, bot - yy + 2);
-    ctx.fillStyle = ink; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    [-50, 0, 50, 100, 150].forEach(function (v) { var y2 = bot - (v - lo) / (hi - lo) * (bot - top); ctx.fillRect(x + 8, y2, 5, 1.5); ctx.fillText(v + '°', x + 15, y2); });
-  }
-  function gauge(ctx, x, y, r, p, ink, dim) {
-    ctx.fillStyle = SK.color('--panel'); ctx.strokeStyle = dim; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
-    var a0 = Math.PI * 0.75, an = a0 + Math.min(1, p / 400) * Math.PI * 1.5;
-    ctx.strokeStyle = SK.color('--bad'); ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, r - 6, a0 + Math.PI * 1.5 * 0.75, a0 + Math.PI * 1.5); ctx.stroke();
-    ctx.strokeStyle = ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(an) * (r - 8), y + Math.sin(an) * (r - 8)); ctx.stroke();
-    ctx.fillStyle = ink; ctx.font = '600 9px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    [0, 100, 200, 300, 400].forEach(function (v) { var a = a0 + v / 400 * Math.PI * 1.5; ctx.fillText(String(v), x + Math.cos(a) * (r - 15), y + Math.sin(a) * (r - 15)); });
-    ctx.font = '700 10px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText('kPa', x, y + r * 0.45);
-  }
-  function meterDraw() {
-    var parts = [];
-    if (S.tab === 'states') {
-      parts.push(el('span', null, 'temperature ', el('span', { class: 'pa-big' }, S.T + ' °C')));
-      parts.push(el('span', { class: 'pa-tag' }, { solid: 'Solid: ice', liquid: 'Liquid: water', gas: 'Gas: steam' }[stateName(S.T)]));
-    } else if (S.tab === 'gas') {
-      var p = S.lid ? pressure() : 0;
-      parts.push(el('span', null, 'pressure ', el('span', { class: 'pa-big' }, SK.fmt(p, 0) + ' kPa')));
-      parts.push(el('span', null, 'volume ', el('b', null, SK.fmt(S.V, 1) + ' L'), ' · temperature ', el('b', null, S.TK + ' K (' + (S.TK - 273) + ' °C)')));
-      parts.push(el('span', null, 'p × V ', el('b', null, SK.fmt(p * S.V, 0) + ' kPa L')));
-      if (!S.lid) parts.push(el('span', { class: 'pa-tag' }, 'Lid blown off'));
-    } else {
-      parts.push(el('span', null, 'watching for ', el('span', { class: 'pa-big' }, Math.floor(S.bt) + ' s')));
-    }
-    meters.replaceChildren.apply(meters, parts);
+  function gas(L) {
+    var S = L.S = { N: 100, K: 300, Vo: 1, one: false }, MX = 200, P = [], W = 4, D = 4, HU = 2.6, fl = 0;
+    L.view([5.5, 5.6, 13], [0.4, 3, 0], 36, 5.6); L.views([['3D', [5.5, 5.6, 13], [0.4, 3, 0]], ['Side', [0, 3.2, 14], [0, 3.2, 0]], ['Inside', [0, 1.4, 1.7], [0, 1.2, -2], 1]]); L.light(9); L.bench(28, 16); L.box(5, 0.5, 5, 'dark', 0, 0.25, 0, null, 0.1); var hot = L.box(4, 0.06, 4, Lab3D.glow(0x552211, 0.4), 0, 0.53, 0, null, 0); tank(L, W + 0.3, 6, D + 0.3).position.y = 0.58; var ps = L.group(0, 0, 0); L.box(W + 0.18, 0.28, D + 0.18, 'alu', 0, 0.14, 0, ps, 0.05); L.box(W + 0.2, 0.1, D + 0.2, 'rubber', 0, 0.14, 0, ps, 0.03); L.cyl(0.2, 3, 'steel', 0, 1.7, 0, ps); L.cyl(0.9, 0.2, 'red', 0, 3.2, 0, ps); L.grab(ps, { plane: V(0, 0, 1), move: function (p) { S.Vo = Math.max(0.4, Math.min(2, Math.round((p.y - 0.62) / HU * 20) / 20)); vs.set(S.Vo); } });
+    var sw = balls(L, MX, 0.11), mt = L.meter('pressure / kPa', 4.4, 0.4, { scale: 1.2 }); L.lead([2.2, 0.8, 0], [3.8, 0.7, 0.2], 'rubber'); for (var i = 0; i < MX; i++) { var d = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), g = Math.sqrt(-Math.log(1 - Math.random() * 0.98)) * 0.9 + 0.25; P.push({ x: (Math.random() - 0.5) * W, y: Math.random() * HU, z: (Math.random() - 0.5) * D, vx: d.x * g, vy: d.y * g, vz: d.z * g, g: g }); } var tr = L.line(0xffe066, 90, { opacity: 0.9 }), path = [], cur = S.Vo, hits = 0, ht = 0;
+    function p() { return 100 * (S.N / 100) * (S.K / 300) / S.Vo; }
+    L.step = function (dt) { cur += (S.Vo - cur) * Math.min(1, dt * 5); var s = Math.sqrt(S.K / 300) * 3.4 * dt, top = cur * HU, hx = W / 2 - 0.1, hz = D / 2 - 0.1; for (var i = 0; i < S.N; i++) { var q = P[i]; q.x += q.vx * s; q.y += q.vy * s; q.z += q.vz * s; if (Math.abs(q.x) > hx) { q.x = Math.sign(q.x) * hx; q.vx = -Math.sign(q.x) * Math.abs(q.vx); hits++; } if (Math.abs(q.z) > hz) { q.z = Math.sign(q.z) * hz; q.vz = -Math.sign(q.z) * Math.abs(q.vz); hits++; } if (q.y < 0.1) { q.y = 0.1; q.vy = Math.abs(q.vy); hits++; } if (q.y > top - 0.1) { q.y = top - 0.1; q.vy = -Math.abs(q.vy); hits++; fl = 1; } } ht += dt; if (ht > 1) { S.hits = Math.round(hits / ht); hits = ht = 0; } var a = P[0]; path.push(V(a.x, a.y + 0.62, a.z)); if (path.length > 90) path.shift(); };
+    L.draw = function () { for (var i = 0; i < MX; i++) { var q = P[i], on = i < S.N; sw.put(i, q.x, q.y + 0.62, q.z, on ? (S.one && i === 0 ? 1.8 : 1) : 0); sw.tint(i, q.g * Math.sqrt(S.K / 300) / 2.6); } sw.end(); ps.position.y = cur * HU + 0.62; mt.set(p().toFixed(0)); tr.visible = S.one; tr.set(path); var h = S.K / 900; hot.material.emissive.setRGB(h, h * h * 0.35, 0.02); hot.material.emissiveIntensity = 0.2 + h * 2.4; };
+    var vs = L.slider('Volume', 0.4, 2, 0.05, 1, 'L', function (v) { S.Vo = v; }, 2); L.slider('Temperature', 100, 900, 50, 300, 'K', function (v) { S.K = v; }); L.slider('Number of particles', 20, 200, 10, 100, '', function (v) { S.N = v; }); L.check('Follow one particle', false, function (v) { S.one = v; });
+    var XA = { V: [0, 'volume / L'], iV: [1, '1 ÷ volume / L⁻¹'], T: [2, 'temperature / K'] }, rec = L.recorder({ cols: ['V / L', '1/V', 'T / K', 'N', 'p / kPa', 'p × V'], gx: 0, gy: 4, fit: false, dp: [2, 2, 0, 0, 0, 0], row: function () { return [S.Vo, 1 / S.Vo, S.K, S.N, p(), p() * S.Vo]; }, graph: { xLabel: 'volume / L', yLabel: 'pressure / kPa', xMin: 0, xMax: 2, yMin: 0, yMax: 150, autoX: true, autoY: true, title: 'Pressure' } });
+    rec.onchange = function (rows) { var a = {}, b = {}; rows.forEach(function (r) { var k = r[2] + '|' + r[3], q = r[0] + '|' + r[3]; (a[k] = a[k] || []).push(r[0]); (b[q] = b[q] || []).push(r[2]); }); Object.keys(a).forEach(function (k) { var u = a[k].filter(function (x, i) { return a[k].indexOf(x) === i; }); if (u.length >= 3 && Math.max.apply(null, u) >= 2 * Math.min.apply(null, u) - 1e-9) L.done('boyle'); }); Object.keys(b).forEach(function (k) { if (Math.max.apply(null, b[k]) >= 2 * Math.min.apply(null, b[k])) L.done('heat'); }); };
+    L.seg('Graph of pressure against', [['V', 'V'], ['iV', '1/V'], ['T', 'T']], 'V', function (v) { rec.axis(XA[v][0], XA[v][1]); }); L.help('Drag the red handle to squash the gas. Pressure comes from particles hitting the walls. Smaller volume: more hits each second. Hotter: faster particles, so harder and more frequent hits.');
+    L.readout(function () { return [['Pressure', p().toFixed(0) + ' kPa'], ['Volume', S.Vo.toFixed(2) + ' L'], ['Temperature', S.K + ' K (' + (S.K - 273) + ' °C)'], ['Hits on the walls', (S.hits || 0) + ' per second']]; });
   }
 
-  SK.host.connect('particles').then(function () {
-    missions = SK.missions(MISSIONS);
-    app.append.apply(app, SK.layout({
-      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🫧 Particles lab'), tabs, SK.sound.button()),
-      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, graphBox, help], foot: [missions.el] }));
-    var t = SK.host.preset.tab;
-    draw();
-    setTab(t === 'gas' || t === 'brown' ? t : 'states');
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
-    document.addEventListener('sk-theme', draw);
-  });
+  function brown(L) {
+    var S = L.S = { air: false, t: 0, K: 300, path: true }, N = 260, B = 3, P = [], R = 0.42, M = 26, b = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }, pts = [];
+    L.view([0, 3.2, 10.5], [0, 3.2, 0], 36, 3.6); L.views([['Microscope', [0, 3.2, 10.5], [0, 3.2, 0]], ['3D', [6, 6, 8], [0, 3.2, 0]]]); L.light(8); L.box(8, 0.1, 8, 'dark', 0, -0.4, 0); var tk = tank(L, B * 2 + 0.2, B * 2 + 0.2, B * 2 + 0.2); tk.position.y = 0.1; var smoke = L.mesh(new T.IcosahedronGeometry(R, 2), new T.MeshStandardMaterial({ color: 0xe8e2d6, roughness: 0.95, emissive: 0x8a7a55, emissiveIntensity: 0.4 }), 0, 0, 0), hl = L.halo(0xfff2cc, 2.4, 0, 0, 0), sw = balls(L, N, 0.07), tr = L.line(0xffb020, 2400);
+    for (var i = 0; i < N; i++) { var d = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(0.6 + Math.random() * 0.8); P.push({ x: (Math.random() - 0.5) * 2 * B, y: (Math.random() - 0.5) * 2 * B, z: (Math.random() - 0.5) * 2 * B, vx: d.x, vy: d.y, vz: d.z }); if (Math.hypot(P[i].x, P[i].y, P[i].z) < 0.7) P[i].x += 1.4; }
+    L.step = function (dt) { S.t += dt; var s = Math.sqrt(S.K / 300) * 5 * dt; P.forEach(function (q) { ['x', 'y', 'z'].forEach(function (k) { q[k] += q['v' + k] * s; if (Math.abs(q[k]) > B) { q[k] = Math.sign(q[k]) * B; q['v' + k] *= -1; } }); var dx = q.x - b.x, dy = q.y - b.y, dz = q.z - b.z, r = Math.hypot(dx, dy, dz); if (r < R + 0.07 && r > 0) { dx /= r; dy /= r; dz /= r; var vn = (q.vx - b.vx) * dx + (q.vy - b.vy) * dy + (q.vz - b.vz) * dz; if (vn < 0) { var j = -2 * vn / (1 + 1 / M); q.vx += j * dx; q.vy += j * dy; q.vz += j * dz; j /= M; b.vx -= j * dx; b.vy -= j * dy; b.vz -= j * dz; S.n = (S.n || 0) + 1; } } }); ['x', 'y', 'z'].forEach(function (k) { b[k] += b['v' + k] * s; b['v' + k] -= b[k] * 0.0006; if (Math.abs(b[k]) > B - R) { b[k] = Math.sign(b[k]) * (B - R); b['v' + k] *= -1; } }); var l = pts[pts.length - 1]; if (!l || l.distanceTo(V(b.x, b.y + 3.2, b.z)) > 0.03) pts.push(V(b.x, b.y + 3.2, b.z)); if (pts.length > 2400) pts.shift(); if (S.air && S.t >= 20) L.done('brown'); };
+    L.draw = function () { smoke.position.set(b.x, b.y + 3.2, b.z); hl.position.copy(smoke.position); smoke.rotation.y = S.t * 0.2; for (var i = 0; i < N; i++) { var q = P[i]; sw.put(i, q.x, q.y + 3.2, q.z, S.air ? 1 : 0); sw.tint(i, Math.hypot(q.vx, q.vy, q.vz) / 1.6 * Math.sqrt(S.K / 500)); } sw.end(); tr.visible = S.path; tr.set(pts); };
+    L.check('Reveal the air molecules', false, function (v) { S.air = v; }); L.check('Show the path', true, function (v) { S.path = v; }); L.slider('Temperature', 200, 600, 50, 300, 'K', function (v) { S.K = v; }); L.row(SK.button('Clear the path', function () { pts = []; }));
+    L.help('Through the microscope you see only the bright smoke particle, moving in a random zigzag. Reveal the air molecules: tiny and fast, they hit it from all sides. The hits are uneven, so it is pushed first one way and then another.'); L.readout(function () { return [['Watched for', Math.floor(S.t) + ' s'], ['Hits by air molecules', S.air ? String(S.n || 0) : '?']]; });
+  }
 })();
 </script>
 </body>

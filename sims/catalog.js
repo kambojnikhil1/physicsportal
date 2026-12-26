@@ -18,7 +18,7 @@ export const SIMS = [
     blurb: 'Drive a car and watch its distance–time and velocity–time graphs draw live. Gradient and area tools, a Graph Match game and a mystery car to analyse.',
     params: [
       { key: 'mode', label: 'Opens on', type: 'select', options: [['drive', 'Drive'], ['match', 'Graph Match game'], ['mystery', 'Mystery car']] },
-      { key: 'u', label: 'Starting speed (m/s)', type: 'number', min: 0, max: 10, step: 0.5, placeholder: '0' },
+      { key: 'u', label: 'Starting speed (m/s)', type: 'number', min: 0, max: 8, step: 0.5, placeholder: '0' },
       { key: 'a', label: 'Acceleration (m/s²)', type: 'number', min: -3, max: 3, step: 0.5, placeholder: '1' },
       { key: 'level', label: 'Graph Match level', type: 'select', options: [['1', 'Level 1'], ['2', 'Level 2'], ['3', 'Level 3']] },
     ],
@@ -80,11 +80,11 @@ export const SIMS = [
     block: 3,
     cat: 'waves',
     levels: ['igcse'],
-    line: 'Bend light with glass and lenses',
+    line: 'Bend light with glass, mirrors and lenses',
     place: { chapters: ['3.2'], words: ['bending light', 'refraction', 'lenses', 'lens', 'light', 'reflection'] },
-    blurb: 'Bend a laser through glass blocks, a semicircular block and a prism (with white light). Build lens ray diagrams, and solve the Laser Maze with mirrors.',
+    blurb: 'Bend a laser through glass blocks, a semicircular block and a prism (with white light). Look into flat and curved mirrors, focus a lens on a screen, and solve the Laser Maze with mirrors.',
     params: [
-      { key: 'tab', label: 'Opens on', type: 'select', options: [['refr', 'Refraction'], ['lens', 'Lenses'], ['maze', 'Laser Maze']] },
+      { key: 'tab', label: 'Opens on', type: 'select', options: [['refr', 'Refraction'], ['mirror', 'Mirrors'], ['lens', 'Lenses'], ['maze', 'Laser Maze']] },
     ],
     missions: [
       { id: 'snell', title: 'Refractive index', points: 10 },
@@ -210,7 +210,7 @@ export const SIMS = [
     levels: ['igcse', 'a2'],
     line: 'Squash and heat a gas',
     place: { chapters: ['2.1'], words: ['states of matter', 'brownian', 'gas', 'particle', 'kinetic'] },
-    blurb: 'Heat ice to steam and watch the particles. Squash and heat a gas and plot its pressure (careful, the lid can blow!). Follow a smoke particle’s Brownian motion.',
+    blurb: 'Heat ice to steam and watch the particles. Squash and heat a gas and plot its pressure (drag the piston). Follow a smoke particle’s Brownian motion.',
     params: [
       { key: 'tab', label: 'Opens on', type: 'select', options: [['states', 'States of matter'], ['gas', 'Gas pressure'], ['brown', 'Brownian motion']] },
     ],
@@ -229,11 +229,11 @@ export const SIMS = [
     block: 3,
     cat: 'waves',
     levels: ['igcse', 'as'],
-    line: 'Make ripples, strings and sounds',
+    line: 'See water, sound, light and strings wave',
     place: { chapters: ['3.1', '3.4'], words: ['wave on a string', 'ripple', 'waves', 'sound'] },
-    blurb: 'A wave on a string with a ruler and timer, a ripple tank (diffraction, interference, refraction) and a sound tab with a real tone, an oscilloscope and a match-the-note game.',
+    blurb: 'How waves travel in water, sound, light and on a string, with markers, graphs and a real tone. Then see what waves do: interference, diffraction, reflection, refraction and standing waves.',
     params: [
-      { key: 'tab', label: 'Opens on', type: 'select', options: [['string', 'Wave on a string'], ['ripple', 'Ripple tank'], ['sound', 'Sound']] },
+      { key: 'tab', label: 'Opens on', type: 'select', options: [['water', 'How waves travel: water'], ['sound', 'How waves travel: sound'], ['light', 'How waves travel: light'], ['string', 'How waves travel: string'], ['behave', 'What waves do']] },
     ],
     missions: [
       { id: 'speed', title: 'Mystery string', points: 10 },
@@ -252,9 +252,9 @@ export const SIMS = [
     levels: ['igcse', 'a2'],
     line: 'Launch a satellite into orbit',
     place: { chapters: ['6.1'], words: ['solar system', 'orbit', 'moon', 'earth'] },
-    blurb: 'Fire a satellite from a mountain into orbit (or out of Earth’s gravity), explore the planets’ orbits and speeds, and run the Moon through its phases.',
+    blurb: 'Fire a satellite from a mountain into orbit (or out of Earth’s gravity), explore the planets’ orbits and speeds, run the Moon through its phases, and play gravity golf.',
     params: [
-      { key: 'tab', label: 'Opens on', type: 'select', options: [['launch', 'Launch a satellite'], ['solar', 'Solar System'], ['moon', 'Moon phases']] },
+      { key: 'tab', label: 'Opens on', type: 'select', options: [['launch', 'Launch a satellite'], ['solar', 'Solar System'], ['moon', 'Moon phases'], ['golf', 'Gravity golf game']] },
     ],
     missions: [
       { id: 'circle', title: 'Perfect circle', points: 10 },
@@ -311,10 +311,10 @@ export const SIMS = [
     cat: 'motion',
     levels: ['as'],
     place: { chapters: ['2'], words: ['projectile', 'kinematics'] },
-    line: 'Fire a cannon and hit the target',
-    blurb: 'Fire a cannon or launch off a cliff. See the horizontal and vertical velocities separately, with or without air resistance.',
+    line: 'Fire a cannon, or play the slingshot game',
+    blurb: 'Fire a cannon or launch off a cliff. Show or hide the parts of the velocity, the height and the range, pause at any moment, and use the same ideas to win the slingshot game.',
     params: [
-      { key: 'tab', label: 'Opens on', type: 'select', options: [['launch', 'Cannon'], ['cliff', 'Off a cliff']] },
+      { key: 'tab', label: 'Opens on', type: 'select', options: [['launch', 'Cannon'], ['cliff', 'Off a cliff'], ['game', 'Slingshot game']] },
     ],
     missions: [
       { id: 'target', title: 'Bullseye', points: 10 },

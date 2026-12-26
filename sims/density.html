@@ -5,378 +5,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Density and pressure lab</title>
 <link rel="stylesheet" href="kit.css">
-<style>
-  .de-stage { height: 420px; }
-  :root.fs .de-stage { height: calc(100vh - 130px); min-height: 420px; }
-  .de-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
-  .de-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .de-pick { display: flex; gap: 6px; align-items: center; }
-  .de-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
-  .de-objs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .de-objs .sk-btn { min-height: 40px; }
-  .de-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
-</style>
 </head>
 <body>
 <div id="app"></div>
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
+<script src="kit3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var SK = window.SimKit, el = SK.el;
-  var G = 9.8;
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  // Objects: density in g/cm³, volume in cm³
-  var OBJS = [
-    { id: 'wood', name: 'Wood', icon: '🪵', rho: 0.6, V: 40, color: '#a16207' },
-    { id: 'wax', name: 'Candle wax', icon: '🕯️', rho: 0.9, V: 30, color: '#fef3c7' },
-    { id: 'marble', name: 'Glass marble', icon: '🔮', rho: 2.5, V: 8, color: '#67e8f9', round: true },
-    { id: 'al', name: 'Aluminium', icon: '🥫', rho: 2.7, V: 20, color: '#cbd5e1' },
-    { id: 'steel', name: 'Steel bolt', icon: '🔩', rho: 7.9, V: 10, color: '#64748b' },
-    { id: 'x', name: 'Mystery stone', icon: '🪨', rho: pick([1.4, 2.2, 3.5, 4.5, 6.3]), V: pick([12, 16, 20, 24]), color: '#7c3aed' }
-  ];
-  var LIQ = [
-    { id: 'water', name: 'Water', rho: 1.0, color: 'rgba(56,189,248,.45)' },
-    { id: 'oil', name: 'Cooking oil', rho: 0.8, color: 'rgba(250,204,21,.45)' },
-    { id: 'salt', name: 'Salt water', rho: 1.2, color: 'rgba(45,212,191,.45)' },
-    { id: 'honey', name: 'Syrup', rho: 1.4, color: 'rgba(217,119,6,.55)' },
-    { id: 'x', name: 'Mystery liquid', rho: pick([0.85, 1.1, 1.3, 1.6]), color: 'rgba(192,132,252,.5)' }
-  ];
-  var MISSIONS = [
-    { id: 'density', title: 'Mystery stone', text: 'Weigh the mystery stone, then find its volume by displacement in the measuring cylinder. Density = mass ÷ volume.', points: 10,
-      answer: { unit: 'g/cm³', check: function (v) { return SK.close(v, OBJS[5].rho, 0.05) || 'Not quite. Volume = new reading − starting reading (100 cm³).'; } } },
-    { id: 'float', title: 'Float or sink?', text: 'Find one object that floats in one liquid but sinks in another. (It floats if it is less dense than the liquid.)', points: 10 },
-    { id: 'liquid', title: 'Mystery liquid', text: 'Lower the pressure probe into the mystery liquid. Use pressure = ρ g h (g = 9.8 N/kg) to find its density.', points: 10,
-      answer: { unit: 'kg/m³', check: function (v) { return SK.close(v, LIQ[4].rho * 1000, 0.05) || 'Not quite. ρ = p ÷ (g h), with p in pascals (1 kPa = 1000 Pa) and h in metres.'; } } }
-  ];
-
-  var S = { tab: 'density', obj: 'x', where: 'table', liq: 'water', depth: 0.3, atm: false, holes: false, seen: {}, t: 0 };
-
-  var app = document.getElementById('app');
-  var stage = el('canvas', { class: 'sk-stage de-stage', role: 'img', 'aria-label': 'Experiment' });
-  var meters = el('div', { class: 'de-meters', 'aria-live': 'polite' });
-  var help = el('p', { class: 'sk-help' });
-  var controls = el('div');
-  var missions;
-
-  function obj() { return OBJS.filter(function (o) { return o.id === S.obj; })[0]; }
-  function liq() { return LIQ.filter(function (l) { return l.id === S.liq; })[0]; }
-  function floats() { return obj().rho < liq().rho; }
-  function rise() { var o = obj(); return S.where === 'cyl' ? (floats() ? o.V * o.rho / liq().rho : o.V) : 0; }
-
-  function setWhere(w) {
-    S.where = w; S.anim = 0; SK.sound.click();
-    if (w === 'cyl') {
-      SK.sound.tone(floats() ? 500 : 260, 0.25, 'sine', 0.12, floats() ? 700 : 120);
-      var k = S.obj; S.seen[k] = S.seen[k] || {}; S.seen[k][floats() ? 'f' : 's'] = true;
-      if (S.seen[k].f && S.seen[k].s && missions) missions.complete('float', 100, stage);
-    }
-    animate();
-  }
-  var animLoop = SK.loop(function (dt) { S.anim = Math.min(1, (S.anim || 0) + dt * 1.6); S.t += dt; if (S.tab === 'density' && S.anim >= 1) return false; }, draw);
-  function animate() { animLoop.start(); }
-
-  // ---------- UI ----------
-  var tabs = SK.tabs([{ value: 'density', label: 'Density' }, { value: 'pressure', label: 'Liquid pressure' }], 'density', function (t) { setTab(t); });
-  function sel(id, label, opts, value, onChange) {
-    var s = el('select', { id: id });
-    opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: o[0] === value ? '' : null }, o[1])); });
-    s.addEventListener('change', function () { onChange(s.value); });
-    return el('span', { class: 'de-pick' }, el('label', { for: id }, label), s);
-  }
-  var sDepth = SK.slider({ label: 'Probe depth', min: 0, max: 1, step: 0.05, value: S.depth, decimals: 2, unit: 'm', onInput: function (v) { S.depth = v; SK.sound.click(); draw(); } });
-
-  function setTab(t) {
-    animLoop.stop(); S.tab = t; tabs.set(t);
-    var rows = [];
-    var liqSel = sel('de-liq', 'Liquid', LIQ.map(function (l) { return [l.id, l.name]; }), S.liq, function (v) { S.liq = v; if (S.where === 'cyl') setWhere('cyl'); draw(); });
-    if (t === 'density') {
-      help.textContent = 'Drag an object from the bench onto the balance to find its mass (or use the buttons). Then lower it into the measuring cylinder (it starts at 100 cm³): the rise in level is the volume of liquid pushed aside. A floating object only pushes aside its own weight of liquid, so it does not give its full volume.';
-      var objs = el('div', { class: 'de-objs' }, OBJS.map(function (o) {
-        return SK.button(o.icon + ' ' + o.name, function () { S.obj = o.id; S.where = 'table'; setTab('density'); }, S.obj === o.id ? 'on' : '');
-      }));
-      rows.push(objs);
-      rows.push(el('div', { class: 'sk-row' },
-        SK.button('⚖ On the balance', function () { setWhere('bal'); }, S.where === 'bal' ? 'go' : ''),
-        SK.button('💧 Into the cylinder', function () { setWhere('cyl'); }, S.where === 'cyl' ? 'go' : ''),
-        SK.button('↩ Back on the table', function () { setWhere('table'); }, ''), liqSel));
-      if (missions) missions.setActive('density');
-    } else {
-      help.textContent = 'Pressure in a liquid increases with depth: p = ρ g h. Drag the probe up and down (or use the slider): it measures the pressure caused by the liquid above it. Holes in the side show the same thing: deeper holes squirt further.';
-      var atmBtn = SK.button(S.atm ? 'Air pressure included' : 'Add air pressure', function () { S.atm = !S.atm; setTab('pressure'); }, S.atm ? 'on' : '');
-      var holeBtn = SK.button(S.holes ? '🚿 Holes open' : '🚿 Open the holes', function () { S.holes = !S.holes; setTab('pressure'); }, S.holes ? 'on' : '');
-      rows.push(el('div', { class: 'sk-row' }, sDepth, liqSel));
-      rows.push(el('div', { class: 'sk-row' }, holeBtn, atmBtn));
-      if (missions) missions.setActive('liquid');
-      animLoop.start();
-    }
-    controls.replaceChildren.apply(controls, rows);
-    draw();
-  }
-
-  // ---------- Drawing ----------
-  // Where everything sits on the bench (shared by drawing and dragging).
-  function layout(w, h) {
-    var base = h - 40, narrow = w < 600;
-    var scale = narrow ? 6.5 : 12;
-    var slotsW = Math.max(150, w * 0.4), slot = slotsW / OBJS.length;
-    var bx = Math.max(slotsW + 70, w * 0.53), cx = Math.min(w - 70, bx + (narrow ? 110 : Math.max(170, w * 0.24)));
-    if (narrow) { bx = slotsW + 58; cx = w - 60; }
-    return { base: base, scale: scale, slot: slot, bx: bx, cx: cx, cw: narrow ? 56 : 80, top: 28, narrow: narrow,
-      slotX: function (i) { return 14 + slot * (i + 0.5); } };
-  }
-  function draw() {
-    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
-    ctx.clearRect(0, 0, w, h);
-    if (S.tab === 'density') drawDensity(ctx, w, h, ink, dim); else drawPressure(ctx, w, h, ink, dim);
-    meterDraw();
-  }
-  // Each material drawn with its own look. (x, y) is the middle of the bottom edge.
-  function shape(ctx, o, x, y, scale) {
-    var s = Math.cbrt(o.V) * scale, g;
-    ctx.save();
-    if (o.id === 'marble') {
-      g = ctx.createRadialGradient(x - s * 0.18, y - s * 0.68, s * 0.05, x, y - s / 2, s / 2);
-      g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.25, 'rgba(165,243,252,.85)'); g.addColorStop(1, 'rgba(8,145,178,.9)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - s / 2, s / 2, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(14,116,144,.6)'; ctx.lineWidth = 1; ctx.stroke();
-    } else if (o.id === 'x') {
-      // An irregular stone
-      var pts = [[-.5, 0], [-.46, -.55], [-.2, -.95], [.25, -1], [.5, -.62], [.48, -.1], [.2, 0]];
-      g = ctx.createRadialGradient(x - s * 0.15, y - s * 0.7, s * 0.05, x, y - s / 2, s * 0.7);
-      g.addColorStop(0, '#9b93a8'); g.addColorStop(1, '#4b4458');
-      ctx.fillStyle = g; ctx.beginPath(); pts.forEach(function (p, i) { var px = x + p[0] * s, py = y + p[1] * s; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(x - s * 0.1, y - s * 0.6, s * 0.06, 0, 7); ctx.arc(x + s * 0.18, y - s * 0.35, s * 0.04, 0, 7); ctx.fill();
-    } else if (o.id === 'wax') {
-      g = ctx.createLinearGradient(x - s / 2, 0, x + s / 2, 0);
-      g.addColorStop(0, '#e8dcb5'); g.addColorStop(0.35, '#fffaf0'); g.addColorStop(1, '#cdbd8d');
-      ctx.fillStyle = g; ctx.fillRect(x - s * 0.32, y - s * 1.25, s * 0.64, s * 1.25);
-      ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.ellipse(x, y - s * 1.25, s * 0.32, s * 0.08, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#374151'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - s * 1.25); ctx.lineTo(x, y - s * 1.4); ctx.stroke();
-      s = s * 1.4;
-    } else if (o.id === 'steel') {
-      // A bolt: hex head and threaded shank
-      var hw = s * 0.9, hh = s * 0.28, sw = s * 0.42;
-      SK.metal(ctx, x - sw / 2, y - s, sw, s - hh, '#6b7280', true, 1);
-      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1;
-      for (var t = y - s + 3; t < y - hh; t += 3) { ctx.beginPath(); ctx.moveTo(x - sw / 2, t); ctx.lineTo(x + sw / 2, t + 1.5); ctx.stroke(); }
-      SK.metal(ctx, x - hw / 2, y - hh, hw, hh, '#52525b', true, 2);
-    } else {
-      var base = o.id === 'al' ? '#c7ced8' : '#b07a43';
-      if (o.id === 'al') SK.metal(ctx, x - s / 2, y - s, s, s, base, true, 2);
-      else {
-        g = ctx.createLinearGradient(x - s / 2, y - s, x + s / 2, y);
-        g.addColorStop(0, '#c99560'); g.addColorStop(1, '#8a5a2e');
-        ctx.fillStyle = g; ctx.fillRect(x - s / 2, y - s, s, s);
-        ctx.strokeStyle = 'rgba(70,35,10,.45)'; ctx.lineWidth = 1;
-        for (var k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(x - s / 2, y - s + k * s / 5); ctx.bezierCurveTo(x - s / 6, y - s + k * s / 5 - 2, x + s / 6, y - s + k * s / 5 + 2, x + s / 2, y - s + k * s / 5); ctx.stroke(); }
-      }
-      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.strokeRect(x - s / 2 + 0.5, y - s + 0.5, s - 1, s - 1);
-    }
-    ctx.restore();
-    return s;
-  }
-  function drawDensity(ctx, w, h, ink, dim) {
-    var o = obj(), a = S.anim === undefined ? 1 : S.anim, L = layout(w, h), base = L.base, scale = L.scale;
-    SK.bench(ctx, 0, base, w, h - base);
-    // Digital top-pan balance
-    var bx = L.bx, bw = L.narrow ? 90 : 140, bh = 46;
-    SK.shadow(ctx, bx, base + 2, bw * 0.55);
-    var bg = ctx.createLinearGradient(0, base - bh, 0, base); bg.addColorStop(0, '#4b5563'); bg.addColorStop(1, '#1f2937');
-    ctx.fillStyle = bg; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx - bw / 2, base - bh, bw, bh, 6); else ctx.rect(bx - bw / 2, base - bh, bw, bh); ctx.fill();
-    SK.metal(ctx, bx - 4, base - bh - 6, 8, 6, '#6b7280', true, 1);
-    SK.metal(ctx, bx - bw * 0.4, base - bh - 10, bw * 0.8, 5, '#d1d5db', false, 3);
-    ctx.fillStyle = '#0b1f14'; ctx.fillRect(bx - bw * 0.33, base - 36, bw * 0.66, 22);
-    var mass = S.where === 'bal' ? o.rho * o.V : 0;
-    ctx.fillStyle = '#4ade80'; ctx.font = '700 ' + (L.narrow ? 14 : 17) + 'px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.fillText(SK.fmt(mass * Math.min(1, a * 1.5), 1) + ' g', bx + bw * 0.3, base - 25);
-    ctx.fillStyle = '#9ca3af'; ctx.font = '600 8px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('ON  TARE', bx - bw * 0.42, base - 6);
-    S.panY = base - bh - 10;
-    // Measuring cylinder: 0–250 cm³, glass
-    var cx = L.cx, cw = L.cw, top = L.top, ch = base - top - 10, perCm3 = ch / 250;
-    var level = 100 + rise() * a, ly = base - 10 - level * perCm3;
-    var lg = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
-    lg.addColorStop(0, liq().color); lg.addColorStop(0.5, liq().color.replace(/[\d.]+\)$/, '.3)')); lg.addColorStop(1, liq().color);
-    ctx.fillStyle = lg; ctx.fillRect(cx - cw / 2, ly, cw, base - 10 - ly);
-    SK.shadow(ctx, cx, base + 2, cw * 0.75);
-    SK.metal(ctx, cx - cw / 2 - 16, base - 10, cw + 32, 9, '#cbd5e1', false, 3);
-    // The object in the cylinder goes behind the glass front
-    var dragging = S.drag && S.drag.moved;
-    if (S.where === 'cyl' && !(dragging && S.drag.id === S.obj)) {
-      var s = Math.cbrt(o.V) * scale, restY;
-      if (floats()) restY = ly + s * (o.rho / liq().rho);   // bottom sits below the surface by the submerged fraction
-      else restY = base - 10;
-      var y0 = top - 4, yNow = y0 + (restY - y0) * a + (floats() && a >= 1 && !SK.reduced ? Math.sin(S.t * 3) * 1.2 : 0);
-      shape(ctx, o, cx, yNow, scale);
-      // The liquid in front of the sunk part
-      if (yNow > ly) { ctx.fillStyle = liq().color.replace(/[\d.]+\)$/, '.35)'); ctx.fillRect(cx - cw / 2, ly, cw, Math.min(base - 10, yNow) - ly); }
-    }
-    SK.glass(ctx, cx - cw / 2, top, cw, base - 10 - top);
-    ctx.lineWidth = 1; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    for (var v = 0; v <= 250; v += 2) {
-      var yy = base - 10 - v * perCm3, len = v % 50 === 0 ? 18 : v % 10 === 0 ? 12 : 6;
-      if (perCm3 * 2 < 2 && v % 10) continue;
-      ctx.beginPath(); ctx.moveTo(cx - cw / 2, yy); ctx.lineTo(cx - cw / 2 + len, yy); ctx.stroke();
-      if (v % 50 === 0) ctx.fillText(String(v), cx + cw / 2 + 6, yy);
-    }
-    ctx.fillText('cm³', cx + cw / 2 + 6, top - 10);
-    // Meniscus
-    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - cw / 2, ly - 3); ctx.quadraticCurveTo(cx, ly + 4, cx + cw / 2, ly - 3); ctx.stroke();
-    // Drop targets while dragging
-    if (dragging) {
-      var over = dropTarget(S.drag.x, S.drag.y, w, h);
-      ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
-      ctx.strokeStyle = over === 'bal' ? SK.color('--good') : 'rgba(255,255,255,.25)'; ctx.strokeRect(bx - bw / 2 - 6, base - bh - 70, bw + 12, 66);
-      ctx.strokeStyle = over === 'cyl' ? SK.color('--good') : 'rgba(255,255,255,.25)'; ctx.strokeRect(cx - cw / 2 - 8, top - 8, cw + 16, base - top);
-      ctx.setLineDash([]);
-    }
-    // Objects on the bench (and the one on the balance)
-    ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    OBJS.forEach(function (ob, i) {
-      if (dragging && S.drag.id === ob.id) return;
-      if (ob.id === S.obj && S.where === 'bal') { shape(ctx, ob, bx, S.panY - (1 - a) * 40, scale); return; }
-      if (ob.id === S.obj && S.where === 'cyl') return;
-      var x = L.slotX(i);
-      SK.shadow(ctx, x, base + 1, Math.cbrt(ob.V) * scale * 0.5);
-      shape(ctx, ob, x, base + 1, scale);
-      ctx.fillStyle = 'rgba(255,245,230,.9)'; if (!L.narrow) ctx.fillText(ob.name.split(' ').pop(), x, base + 18);
-    });
-    if (dragging) { var dob = OBJS.filter(function (x) { return x.id === S.drag.id; })[0]; shape(ctx, dob, S.drag.x, S.drag.y + Math.cbrt(dob.V) * scale / 2, scale); }
-    ctx.fillStyle = 'rgba(255,245,230,.9)'; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillText('Balance', bx, base + 18);
-    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-    ctx.fillText(L.narrow ? 'Drag objects to the balance or cylinder' : 'Drag an object onto the balance or into the cylinder', 10, 8);
-    ctx.textAlign = 'center';
-    if (S.where === 'cyl' && a >= 1) {
-      ctx.fillStyle = floats() ? SK.color('--good') : SK.color('--c2'); ctx.font = '800 14px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top';
-      ctx.fillText(floats() ? 'It floats' : 'It sinks', cx, 6);
-    }
-  }
-  function dropTarget(x, y, w, h) {
-    var L = layout(w, h), bw = L.narrow ? 90 : 140;
-    if (Math.abs(x - L.bx) < bw / 2 + 10 && y > L.base - 130 && y < L.base) return 'bal';
-    if (Math.abs(x - L.cx) < L.cw / 2 + 20 && y > L.top - 40 && y < L.base) return 'cyl';
-    return 'table';
-  }
-  function objAt(x, y, w, h) {
-    var L = layout(w, h), hit = null;
-    OBJS.forEach(function (ob, i) {
-      var s = Math.cbrt(ob.V) * L.scale * (ob.id === 'wax' ? 1.4 : 1), ox, oy;
-      if (ob.id === S.obj && S.where === 'bal') { ox = L.bx; oy = S.panY; }
-      else if (ob.id === S.obj && S.where === 'cyl') { ox = L.cx; oy = L.base - 10; s = L.base - L.top; }
-      else { ox = L.slotX(i); oy = L.base; }
-      if (Math.abs(x - ox) < Math.max(14, s / 2 + 6) && y < oy + 6 && y > oy - s - 8) hit = ob.id;
-    });
-    return hit;
-  }
-  function drawPressure(ctx, w, h, ink, dim) {
-    var base = h - 34, L = liq(), tx = 50, tw = Math.min(400, w * 0.45), top = 40, depthPx = base - 50 - top, ppm = depthPx / 1.0;
-    SK.bench(ctx, 0, base, w, h - base);
-    // Tank on a metal stand
-    SK.metal(ctx, tx + 10, top + depthPx, 10, base - top - depthPx, '#9ca3af', true, 1); SK.metal(ctx, tx + tw - 20, top + depthPx, 10, base - top - depthPx, '#9ca3af', true, 1);
-    SK.metal(ctx, tx - 4, top + depthPx, tw + 8, 7, '#6b7280', false, 2);
-    var lg = ctx.createLinearGradient(0, top, 0, top + depthPx); lg.addColorStop(0, L.color.replace(/[\d.]+\)$/, '.35)')); lg.addColorStop(1, L.color.replace(/[\d.]+\)$/, '.75)'));
-    ctx.fillStyle = lg; ctx.fillRect(tx, top, tw, depthPx);
-    SK.glass(ctx, tx, top - 14, tw, depthPx + 14);
-    S.tank = { tx: tx, tw: tw, top: top, ppm: ppm };
-    // Depth scale
-    ctx.fillStyle = ink; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    for (var d = 0; d <= 1.0001; d += 0.1) { var yy = top + d * ppm; ctx.fillRect(tx - 8, yy, 6, 1.5); ctx.fillText(SK.fmt(d, 1), tx - 10, yy); }
-    ctx.textAlign = 'left'; ctx.fillText('depth / m', 4, top - 22);
-    // Holes and jets (speed √(2gh); they squirt further when deeper)
-    if (S.holes) {
-      [0.25, 0.5, 0.75].forEach(function (hd) {
-        // Each jet is drawn for the same fall (70 px): how far out it gets shows its speed, √(2gh)
-        var hy = top + hd * ppm, v = Math.sqrt(2 * G * hd), fall = 70, T = Math.sqrt(2 * fall / (G * ppm)), sx = 1.6;
-        ctx.strokeStyle = L.color.replace(/[\d.]+\)$/, '.9)'); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(tx + tw, hy);
-        for (var i = 1; i <= 30; i++) { var tt = i / 30 * T; ctx.lineTo(tx + tw + v * tt * ppm * sx, hy + 0.5 * G * tt * tt * ppm); }
-        ctx.stroke();
-        if (!SK.reduced) { ctx.fillStyle = 'rgba(255,255,255,.75)'; var t2 = ((S.t * 1.5 + hd) % 1) * T; ctx.beginPath(); ctx.arc(tx + tw + v * t2 * ppm * sx, hy + 0.5 * G * t2 * t2 * ppm, 2.2, 0, 7); ctx.fill(); }
-      });
-    }
-    // Probe (drag it up and down)
-    var px = tx + tw * 0.45, py = top + S.depth * ppm;
-    SK.metal(ctx, px - 2, top - 30, 4, py - top + 22, '#9ca3af', true, 1);
-    var pg = ctx.createRadialGradient(px - 3, py - 3, 1, px, py, 9); pg.addColorStop(0, '#fde68a'); pg.addColorStop(1, '#b45309');
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, 8, 0, 7); ctx.fill();
-    ctx.setLineDash([4, 4]); ctx.strokeStyle = SK.color('--c3'); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tx, py); ctx.lineTo(px - 9, py); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('⇕ drag the probe', px + 14, py);
-    // Gauge
-    var r = w < 560 ? 34 : 52, gx = Math.min(w - r - 6, Math.max(tx + tw + 120, w - 80)), gy = top + 50;
-    var p = L.rho * 1000 * G * S.depth / 1000 + (S.atm ? 101 : 0), pmax = S.atm ? 130 : 20;
-    ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px, top - 30); ctx.lineTo(gx, top - 30); ctx.lineTo(gx, gy - r); ctx.stroke();
-    var gg = ctx.createRadialGradient(gx - r * 0.3, gy - r * 0.3, 2, gx, gy, r + 6); gg.addColorStop(0, '#f3f4f6'); gg.addColorStop(1, '#6b7280');
-    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy, r + 5, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fbfaf5'; ctx.beginPath(); ctx.arc(gx, gy, r, 0, 7); ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = '#1f2937'; ctx.fillStyle = '#1f2937'; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    var a0 = Math.PI * 0.75, span = Math.PI * 1.5, lo = S.atm ? 100 : 0, step = S.atm ? 5 : 2;
-    for (var k = lo; k <= pmax + 1e-9; k += step) {
-      var an = a0 + (k - lo) / (pmax - lo) * span;
-      ctx.beginPath(); ctx.moveTo(gx + Math.cos(an) * (r - 8), gy + Math.sin(an) * (r - 8)); ctx.lineTo(gx + Math.cos(an) * (r - 2), gy + Math.sin(an) * (r - 2)); ctx.stroke();
-      if ((k - lo) % (step * 2) === 0) ctx.fillText(String(k), gx + Math.cos(an) * (r - 18), gy + Math.sin(an) * (r - 18));
-    }
-    var na = a0 + Math.max(0, Math.min(1, (p - lo) / (pmax - lo))) * span;
-    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(na) * (r - 10), gy + Math.sin(na) * (r - 10)); ctx.stroke();
-    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, 7); ctx.fill();
-    ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.fillText('kPa', gx, gy + r * 0.55);
-  }
-  // ---------- Drag and drop ----------
-  SK.drag(stage, {
-    hit: function (x, y) {
-      var r = stage.getBoundingClientRect();
-      if (S.tab === 'pressure') { var T = S.tank; if (!T) return null; var px = T.tx + T.tw * 0.45, py = T.top + S.depth * T.ppm; return Math.abs(x - px) < 18 && y > T.top - 34 && y < py + 14 ? 'probe' : null; }
-      return objAt(x, y, r.width, r.height);
-    },
-    start: function (id, x, y) { if (id !== 'probe') S.drag = { id: id, x: x, y: y, moved: false }; },
-    move: function (id, x, y) {
-      if (id === 'probe') {
-        var T = S.tank, d = Math.max(0, Math.min(1, Math.round((y - T.top) / T.ppm / 0.05) * 0.05));
-        if (d !== S.depth) { S.depth = d; sDepth.set(d); SK.sound.click(); draw(); }
-        return;
-      }
-      S.drag.x = x; S.drag.y = y; S.drag.moved = true; draw();
-    },
-    drop: function (id, x, y) {
-      if (id === 'probe') return;
-      var r = stage.getBoundingClientRect(), to = isFinite(x) ? dropTarget(x, y, r.width, r.height) : null;
-      S.drag = null;
-      if (!to) { draw(); return; }
-      var was = S.obj;
-      if (to === 'table') { if (id === S.obj && S.where !== 'table') setWhere('table'); else draw(); return; }
-      S.obj = id;
-      if (was !== id) setTab('density');
-      setWhere(to);
-    },
-    tap: function (id) { if (id !== 'probe' && id !== S.obj) { S.obj = id; S.where = 'table'; setTab('density'); } S.drag = null; draw(); }
+  var T = window.THREE, el = SK.el, G = 9.8;
+  var OBJS = [['wood', 'Wood', 0.6, 40], ['wax', 'Candle wax', 0.9, 30], ['marble', 'Glass marble', 2.5, 8], ['al', 'Aluminium', 2.7, 20], ['steel', 'Steel bolt', 7.9, 10], ['x', 'Mystery stone', pick([1.4, 2.2, 3.5, 4.5, 6.3]), pick([12, 16, 20, 24])]];
+  var LIQ = { water: ['Water', 1.0, 0x4fb3e8], oil: ['Cooking oil', 0.8, 0xf2c838], salt: ['Salt water', 1.2, 0x3cc9b4], honey: ['Syrup', 1.4, 0xd97706], x: ['Mystery liquid', pick([0.85, 1.1, 1.3, 1.6]), 0xb884fc] };
+  Lab3D.run({
+    id: 'density', title: '⚖️ Density and pressure lab', tabs: [['density', 'Density'], ['pressure', 'Liquid pressure']], active: { density: 'density', pressure: 'liquid' },
+    missions: [
+      { id: 'density', title: 'Mystery stone', text: 'Weigh the mystery stone, then find its volume by displacement in the measuring cylinder. Density = mass ÷ volume.', points: 10, answer: { unit: 'g/cm³', check: function (v) { return SK.close(v, OBJS[5][2], 0.05) || 'Not quite. Volume = new reading − starting reading (100 cm³).'; } } },
+      { id: 'float', title: 'Float or sink?', text: 'Find one object that floats in one liquid but sinks in another. (It floats if it is less dense than the liquid.)', points: 10 },
+      { id: 'liquid', title: 'Mystery liquid', text: 'Lower the pressure probe into the mystery liquid. Use pressure = ρ g h (g = 9.8 N/kg) to find its density.', points: 10, answer: { unit: 'kg/m³', check: function (v) { return SK.close(v, LIQ.x[1] * 1000, 0.05) || 'Not quite. ρ = p ÷ (g h), with p in pascals (1 kPa = 1000 Pa) and h in metres.'; } } }],
+    setup: function (L, tab) { tab === 'pressure' ? pressure(L) : density(L); },
+    tile: function (L) { L.keepDraw = true; L.view([1.6, 6.2, 10.5], [1.6, 2.7, 0], 38); var S = L.S; S.put('steel', 'cyl'); S.put('wood', 'bal'); for (var i = 0; i < 400; i++) L.step(1 / 60); return function (p) { S.tileP = p; }; }
   });
-  function meterDraw() {
-    var parts = [], o = obj();
-    if (S.tab === 'density') {
-      parts.push(el('span', null, 'object ', el('b', null, o.icon + ' ' + o.name)));
-      if (S.where === 'cyl') parts.push(el('span', { class: 'de-tag' }, floats() ? 'Floats in ' + liq().name.toLowerCase() : 'Sinks in ' + liq().name.toLowerCase()));
-      parts.push(el('span', { class: 'muted' }, 'Read the balance and the cylinder scale yourself.'));
-    } else {
-      var L = liq(), p = L.rho * 1000 * G * S.depth;
-      parts.push(el('span', null, 'pressure ', el('span', { class: 'de-big' }, SK.fmt(p / 1000 + (S.atm ? 101 : 0), 2) + ' kPa')));
-      parts.push(el('span', null, 'depth ', el('b', null, SK.fmt(S.depth, 2) + ' m')));
-      parts.push(el('span', null, 'liquid ', el('b', null, L.name), L.id === 'x' ? ' (density unknown)' : ' (' + L.rho * 1000 + ' kg/m³)'));
-      if (S.atm) parts.push(el('span', { class: 'de-tag' }, '+ 101 kPa air pressure on the surface'));
-    }
-    meters.replaceChildren.apply(meters, parts);
+  function liquid(c) { return new T.MeshPhysicalMaterial({ color: c, transparent: true, opacity: 0.5, roughness: 0.05, metalness: 0, depthWrite: false, side: T.DoubleSide }); }
+
+  function density(L) {
+    var S = L.S = { liq: 'water', cur: 'x', seen: {}, forces: false }, ML = 0.032, R = 1, CX = 3.6, BX = -2.6, U = PI * R * R * ML;
+    L.view([-1, 6.4, 14.5], [0.6, 2.5, 0], 36, 6.6); L.views([['3D', [-1, 6.4, 14.5], [0.6, 2.5, 0]], ['Read the cylinder', [CX, 4, 7.5], [CX, 3.9, 0], 2], ['Balance', [BX, 3.2, 7], [BX, 1.4, 0], 2]]); L.light(10); L.bench(34, 16);
+    // Balance
+    L.box(3, 0.7, 2.6, 'white', BX, 0.35, 0, null, 0.14); L.cyl(1.05, 0.1, 'steel', BX, 0.82, -0.1); var sc = L.screen(1.5, 0.42, 300, 84, BX, 0.36, 1.32), shown = null; function mass(t) { if (t === shown) return; shown = t; sc.paint(function (c, w, h) { c.fillStyle = '#b9cba4'; c.fillRect(0, 0, w, h); c.fillStyle = '#15200e'; c.font = '700 56px "Courier New", monospace'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(t, w - 14, h / 2 + 3); }); }
+    // Measuring cylinder, 0 to 160 ml
+    var Y0 = 0.35; L.cyl(1.5, 0.22, 'glass', CX, 0.11, 0); var gl = L.mesh(new T.CylinderGeometry(R + 0.07, R + 0.07, 5.6, 48, 1, true), new T.MeshPhysicalMaterial({ color: 0xdff1ff, transparent: true, opacity: 0.2, roughness: 0.03, side: T.DoubleSide, depthWrite: false }), CX, 3, 0); gl.castShadow = false; L.ring(R + 0.08, 0.05, 'glass', CX, 5.8, 0).rotation.x = PI / 2;
+    var tk = Lab3D.canvasTex(256, 1400, function (c, w, h) { c.clearRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(0,20,50,.8)'; c.lineWidth = 6; c.font = '800 46px Inter, sans-serif'; c.textBaseline = 'middle'; for (var m = 0; m <= 160; m += 2) { var y = h - 20 - m / 160 * (h - 40), l = m % 20 === 0 ? 110 : m % 10 === 0 ? 80 : 48; c.fillRect(0, y - 2, l, m % 10 ? 3 : 5); if (m % 20 === 0) { c.strokeText(m, 124, y); c.fillText(m, 124, y); } } }), tp = new T.Mesh(new T.PlaneGeometry(0.95, 160 * ML * 1.0294), new T.MeshBasicMaterial({ map: tk, transparent: true, toneMapped: false, depthWrite: false })); tp.position.set(CX + 0.1, Y0 + 80 * ML, R + 0.1); tp.renderOrder = 5; L.root.add(tp); L.label('cm³', CX + 0.1, 6.15, 0.6, { size: 0.36 });
+    var lm = liquid(0x4fb3e8), lq = L.mesh(new T.CylinderGeometry(R, R, 1, 48), lm, CX, 1, 0), ripple = 0; lq.castShadow = false; lq.renderOrder = 2;
+    // Objects, true to volume on the scale of the cylinder
+    var os = OBJS.map(function (o, i) {
+      var v = o[3] * U, g = L.group(0, 0, 0), h; if (o[0] === 'marble' || o[0] === 'x') { h = 2 * Math.cbrt(v * 3 / 4 / PI); if (o[0] === 'marble') { L.ball(h / 2, new T.MeshPhysicalMaterial({ color: 0x58d6e8, roughness: 0.04, transparent: true, opacity: 0.75, clearcoat: 1 }), 0, 0, 0, g); L.ball(h / 5, 'blue', 0, 0, 0, g); } else { var q = new T.IcosahedronGeometry(h / 2, 3), p = q.attributes.position; for (var k = 0; k < p.count; k++) { var a = V(p.getX(k), p.getY(k), p.getZ(k)), n = 1 + 0.09 * Math.sin(a.x * 7 + 1) * Math.cos(a.y * 6) + 0.05 * Math.sin(a.z * 13 + a.y * 9); p.setXYZ(k, a.x * n, a.y * n, a.z * n); } q.computeVertexNormals(); L.mesh(q, new T.MeshStandardMaterial({ color: 0x8064a8, roughness: 0.85 }), 0, 0, 0, g); } } else { var r = o[0] === 'steel' ? 0.42 : 0.76; h = v / PI / r / r; if (o[0] === 'steel') { L.cyl(0.62, h * 0.34, 'steel', 0, h * 0.33, 0, g); L.cyl(0.32, h * 0.72, 'steel', 0, -h * 0.14, 0, g); for (var j = 0; j < 6; j++) L.ring(0.33, 0.03, 'iron', 0, -h * 0.45 + j * 0.1, 0, g).rotation.x = PI / 2; } else L.cyl(r, h, o[0] === 'wood' ? 'wood' : o[0] === 'wax' ? 0xf6ecc9 : 'alu', 0, 0, 0, g); if (o[0] === 'wax') L.cyl(0.03, 0.2, 'black', 0, h / 2 + 0.08, 0, g); }
+      var O = { id: o[0], name: o[1], rho: o[2], V: o[3], g: g, h: h, home: V(-6.2 + i * 1.95, h / 2, 3.1), at: 'table', p: V(0, 0, 0), v: 0 }; O.p.copy(O.home); O.lb = L.label(o[1], 0, h / 2 + 0.32, 0, { parent: g, size: 0.34 });
+      L.grab(g, { plane: V(0, 0, 1), start: function () { sel(O.id); O.hold = false; }, move: function (p) { O.hold = true; O.at = 'hand'; O.p.set(p.x, Math.max(O.h / 2, p.y), Math.max(0, O.p.z - 0.05)); }, end: function () { if (!O.hold) return; O.hold = false; var x = O.p.x; put(O.id, Math.abs(x - CX) < 1.4 ? 'cyl' : Math.abs(x - BX) < 1.7 && O.p.y < 4 ? 'bal' : 'table'); }, tap: function () { put(O.id, O.at === 'table' ? 'bal' : O.at === 'bal' ? 'cyl' : 'table'); } }); return O;
+    });
+    function by(id) { return os.filter(function (o) { return o.id === id; })[0]; } function sel(id) { S.cur = id; if (ps) ps.pick.value = id; }
+    function put(id, w) { var o = by(id); os.forEach(function (q) { if (q !== o && q.at === w && w !== 'table') q.at = 'table'; }); o.at = w; o.v = 0; o.drop = w === 'cyl'; if (o.drop) o.p.set(CX, 6.4, 0); SK.sound.click(); if (w === 'cyl') { ripple = 1; SK.sound.tone(300, 0.25, 'sine', 0.12, 140); see(o); } } S.put = put;
+    function see(o) { var k = S.seen[o.id] = S.seen[o.id] || {}; k[o.rho < LIQ[S.liq][1] ? 'f' : 's'] = 1; if (k.f && k.s) L.done('float'); }
+    function inCyl() { return os.filter(function (o) { return o.at === 'cyl'; })[0]; } function under(o) { return o ? Math.min(1, o.rho / LIQ[S.liq][1]) : 0; }
+    function level() { var o = inCyl(); return 100 + (o && o.p.y < 6 ? o.V * under(o) : 0); } var lev = 100;
+    var aw = L.note(L.arrow(0xffa01f, 0.07)), au = L.note(L.arrow(0x3ec5ff, 0.07)), tw = L.label('', 0, 0, 0, { size: 0.38, color: '#ffd08a' }), tu = L.label('', 0, 0, 0, { size: 0.38, color: '#a9e4ff' });
+    L.step = function (dt) {
+      var o = inCyl(), top; lev += (level() - lev) * Math.min(1, dt * 9); top = Y0 + lev * ML; ripple = Math.max(0, ripple - dt * 0.8);
+      os.forEach(function (q) { if (q.hold) return; if (q === o) { q.p.x = CX; q.p.z = 0; var f = under(q), ty = f < 1 ? top - q.h * f + q.h / 2 : Y0 + q.h / 2, sub = Math.max(0, Math.min(1, (top - (q.p.y - q.h / 2)) / q.h)), ac = -12 + (sub ? 12 * sub * LIQ[S.liq][1] / q.rho - q.v * 3.4 * sub : 0); q.v += ac * dt; q.p.y += q.v * dt; if (q.p.y < Y0 + q.h / 2) { q.p.y = Y0 + q.h / 2; q.v = 0; } void ty; } else { var t = q.at === 'bal' ? V(BX, 0.87 + q.h / 2, -0.1) : q.home, d = t.clone().sub(q.p); if (Math.hypot(d.x, d.z) > 0.15) t.y += 1.2; q.p.lerp(t, Math.min(1, dt * 7)); } });
+    };
+    L.draw = function (t) {
+      if (S.tileP !== undefined) { var q = by('steel'), a = S.tileP; q.p.set(CX, a < 0.15 ? 6.6 : 6.6, 0); q.p.y = Math.max(Y0 + q.h / 2, 6.6 - Math.max(0, a - 0.1) * 13); lev = 100 + (q.p.y < 4 ? 10 : 0); }
+      var top = Y0 + lev * ML; lq.scale.y = lev * ML + 0.02 * ripple * Math.sin(t * 22); lq.position.y = Y0 + lev * ML / 2; os.forEach(function (o) { o.g.position.copy(o.p); }); var b = os.filter(function (o) { return o.at === 'bal'; })[0]; mass(b ? (b.rho * b.V).toFixed(1) + ' g' : '0.0 g'); void top;
+      var o = inCyl(), on = S.forces && o && !L.tile; aw.visible = au.visible = tw.visible = tu.visible = !!on; if (on) { var W = o.rho * o.V * 0.0098, F = LIQ[S.liq][1] * o.V * under(o) * 0.0098, k = 1.6 / Math.max(W, F); aw.set(V(CX - 1.35, o.p.y, 0.3), V(0, -W * k, 0)); au.set(V(CX - 1.7, o.p.y, 0.3), V(0, F * k, 0)); tw.set('weight ' + (o.id === 'x' ? '?' : SK.fmt(W, 2)) + ' N'); tu.set('upthrust ' + SK.fmt(F, 2) + ' N'); tw.position.set(CX - 2.7, o.p.y - W * k * 0.8, 0.3); tu.position.set(CX - 3, o.p.y + F * k * 0.8, 0.3); }
+    };
+    var ps = L.pick('Object', OBJS.map(function (o) { return [o[0], o[1]]; }), 'x', function (v) { S.cur = v; }); L.row(SK.button('⚖ Weigh it', function () { put(S.cur, 'bal'); }, 'go'), SK.button('💧 Into the cylinder', function () { put(S.cur, 'cyl'); }), SK.button('Take it out', function () { put(S.cur, 'table'); }));
+    L.pick('Liquid', ['water', 'oil', 'salt', 'honey'].map(function (k) { return [k, LIQ[k][0]]; }), 'water', function (v) { S.liq = v; lm.color.set(LIQ[v][2]); var o = inCyl(); if (o) see(o); }); L.check('Show weight and upthrust', false, function (v) { S.forces = v; });
+    L.help('Drag an object to the balance, then into the cylinder. The cylinder starts at 100 cm³. A floating object only pushes aside part of its own volume, so use one that sinks to measure volume.');
+    L.readout(function () { var o = by(S.cur); return [['Object', o.name], ['Mass', o.at === 'bal' ? (o.rho * o.V).toFixed(1) + ' g' : 'put it on the balance'], ['Cylinder', Math.round(lev) + ' cm³'], ['Liquid', LIQ[S.liq][0] + ' ' + LIQ[S.liq][1].toFixed(1) + ' g/cm³']]; });
   }
 
-  SK.host.connect('density').then(function () {
-    missions = SK.missions(MISSIONS);
-    app.append.apply(app, SK.layout({
-      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '⚖️ Density and pressure lab'), tabs, SK.sound.button()),
-      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, help], foot: [missions.el] }));
-    setTab(SK.host.preset.tab === 'pressure' ? 'pressure' : 'density');
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
-    document.addEventListener('sk-theme', draw);
-  });
+  // 1 m of liquid = 5 units
+  function pressure(L) {
+    var S = L.S = { liq: 'x', d: 0.3, atm: false, holes: false, g: G }, H = 5, W = 5, TP = 0.6 + H;
+    L.view([-2.6, 6.2, 15.5], [0.9, 3, 0], 36, 7); L.views([['3D', [-2.6, 6.2, 15.5], [0.9, 3, 0]], ['Side', [0.6, 3.4, 16], [0.9, 3, 0]], ['Gauge', [-5, 2.2, 6], [-5, 1, 0], 2]]); L.light(11); L.bench(36, 16);
+    L.box(W + 0.5, 0.6, 3.4, 'iron', 0, 0.3, 0, null, 0.05); var lm = liquid(LIQ.x[2]), lq = L.box(W, H, 3, lm, 0, 0.6 + H / 2, 0, null, 0.01); lq.castShadow = false; lq.renderOrder = 2; [[W / 2 + 0.05, 0, 0.1, 3.2], [-W / 2 - 0.05, 0, 0.1, 3.2], [0, 1.55, W + 0.2, 0.1], [0, -1.55, W + 0.2, 0.1]].forEach(function (q) { var g = L.box(q[2], H + 0.7, q[3], new T.MeshPhysicalMaterial({ color: 0xe2f3ff, transparent: true, opacity: 0.16, roughness: 0.02, depthWrite: false }), q[0], 0.6 + H / 2 + 0.35, q[1], null, 0.01); g.castShadow = false; });
+    for (var i = 0; i <= 10; i++) { L.box(i % 5 ? 0.25 : 0.45, 0.03, 0.03, 'white', -W / 2 + 0.2, TP - i * 0.5, 1.63, null, 0); if (i % 2 === 0) L.label((i / 10).toFixed(1) + ' m', -W / 2 - 0.55, TP - i * 0.5, 1.6, { size: 0.32 }); }
+    var pr = L.group(0.6, 0, 0.4); L.cyl(0.42, 0.24, 'steel', 0, 0, 0, pr); var face = L.cyl(0.34, 0.05, 'rubber', 0, -0.13, 0, pr); void face; var rod = L.rod(V(0, 0, 0), V(0, 1, 0), 0.05, 'steel'); L.grab(pr, { plane: V(0, 0, 1), move: function (p) { S.d = Math.max(0, Math.min(0.95, Math.round((TP - p.y) / 5 * 100) / 100)); ds.set(S.d); } }); var mt = L.meter('pressure gauge', -5, 0, { scale: 1.15 }), hose = L.hose(40, 0.06, 'rubber');
+    var ar = []; for (i = 0; i < 6; i++) ar.push(L.note(L.arrow(0xffd23f, 0.06))); var jets = [0.2, 0.5, 0.8].map(function (d, i) { var y = TP - d * 5, h = L.hose(30, 0.07 + i * 0.006, liquid(0x9bd8ff)), c = L.cyl(0.12, 0.16, 'black', W / 2 + 0.1, y, 0); c.rotation.z = PI / 2; return { d: d, y: y, h: h, c: c }; }), tray = L.box(7.4, 0.3, 3, 'steel', W / 2 + 4, 0.15, 0, null, 0.05);
+    function p() { return LIQ[S.liq][1] * 1000 * S.g * S.d / 1000 + (S.atm ? 101 : 0); }
+    L.draw = function (t) {
+      var y = TP - S.d * 5; pr.position.y = y; L.span(rod, V(0.6, y, 0.4), V(0.6, TP + 1.8, 0.4)); hose.set(function (i) { var u = i / 40, x = 0.6 + (-5 - 0.6) * u; return [x, (TP + 1.8) * (1 - u) + 1.5 * u + Math.sin(u * PI) * 1.4, 0.4 * (1 - u)]; }); mt.set(p().toFixed(2)); var l = 0.25 + S.d * LIQ[S.liq][1] * 1.3;
+      ar.forEach(function (a, i) { var w = i / 6 * 2 * PI + PI / 6, d = V(Math.cos(w), Math.sin(w), 0); a.set(V(0.6, y, 0.6).addScaledVector(d, 0.6 + l), d.clone().multiplyScalar(-l)); if (S.d < 0.02) a.visible = false; });
+      tray.visible = S.holes; jets.forEach(function (j) { j.h.visible = j.c.visible = S.holes; if (!S.holes) return; var v = Math.sqrt(2 * 9.8 * j.d) * 2.2, tt = Math.sqrt(2 * (j.y - 0.3) / 9.8); j.h.set(function (i) { var q = i / 30 * tt; return [W / 2 + 0.2 + v * q * 0.62 + Math.sin(t * 30 + i * 2) * 0.012, j.y - 4.9 * q * q, 0]; }); });
+    };
+    L.pick('Liquid', Object.keys(LIQ).map(function (k) { return [k, LIQ[k][0]]; }), 'x', function (v) { S.liq = v; lm.color.set(LIQ[v][2]); rec.clear(); }); var ds = L.slider('Depth of the probe', 0, 0.95, 0.01, S.d, 'm', function (v) { S.d = v; });
+    var rec = L.recorder({ cols: ['Depth / m', 'Pressure / kPa'], row: function () { return [S.d, p()]; }, dp: [2, 2], fit: 'line', gradUnit: 'kPa/m', graph: { xLabel: 'depth / m', yLabel: 'pressure / kPa', xMax: 1, yMin: 0, yMax: 16, title: 'Pressure against depth' } }); L.check('Add atmospheric pressure (101 kPa)', false, function (v) { S.atm = v; rec.clear(); }); L.check('Open three holes in the side', false, function (v) { S.holes = v; });
+    L.help('Drag the probe up and down. Pressure acts in every direction, and it grows with depth and with the density of the liquid. Open the holes: the deepest jet comes out fastest.'); L.readout(function () { return [['Depth', S.d.toFixed(2) + ' m'], ['Pressure', p().toFixed(2) + ' kPa'], ['Liquid', LIQ[S.liq][0] + (S.liq === 'x' ? '' : ' ' + LIQ[S.liq][1] * 1000 + ' kg/m³')]]; });
+  }
 })();
 </script>
 </body>

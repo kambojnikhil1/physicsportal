@@ -5,254 +5,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orbits lab</title>
 <link rel="stylesheet" href="kit.css">
-<style>
-  .or-stage { height: 400px; background: #030712; cursor: pointer; }
-  :root.fs .or-stage { height: 58vh; min-height: 400px; }
-  .or-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
-  .or-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .or-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
-</style>
 </head>
 <body>
 <div id="app"></div>
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
+<script src="kit3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var SK = window.SimKit, el = SK.el;
-  var GM = 398600, RE = 6371;   // Earth: km³/s², km
-  var PLANETS = [
-    { name: 'Mercury', r: 0.39, T: 0.24, col: '#a8a29e', size: 3 },
-    { name: 'Venus', r: 0.72, T: 0.62, col: '#fcd34d', size: 5 },
-    { name: 'Earth', r: 1.0, T: 1.0, col: '#38bdf8', size: 5 },
-    { name: 'Mars', r: 1.52, T: 1.88, col: '#f87171', size: 4 },
-    { name: 'Jupiter', r: 5.2, T: 11.9, col: '#fdba74', size: 10 },
-    { name: 'Saturn', r: 9.5, T: 29.5, col: '#fde68a', size: 9, ring: true },
-    { name: 'Uranus', r: 19.2, T: 84, col: '#a5f3fc', size: 7 },
-    { name: 'Neptune', r: 30.1, T: 165, col: '#818cf8', size: 7 }
-  ];
-  var AU = 1.496e8;   // km
-  var MISSIONS = [
-    { id: 'circle', title: 'Perfect circle', text: 'Launch the satellite at just the right speed so that it goes round in a circular orbit.', points: 10 },
-    { id: 'escape', title: 'Escape!', text: 'Launch fast enough to escape from Earth’s gravity completely.', points: 10 },
-    { id: 'speed', title: 'Earth’s orbital speed', text: 'Earth is 150 million km from the Sun and takes 365 days to go round once. Work out its orbital speed with v = 2πr ÷ T, in km/s.', points: 10,
-      answer: { unit: 'km/s', check: function (v) { return SK.close(v, 2 * Math.PI * 1.5e8 / (365 * 86400), 0.05) || 'Not quite. Turn the days into seconds (× 24 × 60 × 60) first.'; } } },
-    { id: 'phases', title: 'Phases of the Moon', text: 'Run a whole lunar month. See the new moon, first quarter, full moon and last quarter.', points: 10 }
-  ];
-
-  var S = { tab: 'launch', v: 7, alt: 500, sat: null, trail: [], result: '', yrs: 0, ys: 0.25, sel: 2, day: 0, seen: {}, mrun: true };
-
-  var app = document.getElementById('app');
-  var stage = el('canvas', { class: 'sk-stage or-stage', role: 'img', 'aria-label': 'Space' });
-  var meters = el('div', { class: 'or-meters', 'aria-live': 'polite' });
-  var help = el('p', { class: 'sk-help' });
-  var controls = el('div');
-  var missions;
-  var stars = []; for (var i = 0; i < 160; i++) stars.push([Math.random(), Math.random(), Math.random() * 1.3 + 0.2]);
-
-  // ---------- Launch (Newton's cannon) ----------
-  function launch() {
-    var r = RE + S.alt;
-    S.sat = { x: 0, y: r, vx: S.v, vy: 0, t: 0, ang: 0, rmin: r, rmax: r, lastA: Math.atan2(r, 0) };
-    S.trail = []; S.result = ''; S.far = 0; SK.sound.tone(180, 0.5, 'sawtooth', 0.12, 520);
-    loop.start();
-  }
-  function accel(x, y) { var r2 = x * x + y * y, r = Math.sqrt(r2), a = -GM / (r2 * r); return [a * x, a * y]; }
-  function stepSat(dt) {
-    var s = S.sat; if (!s || S.result === 'crash' || S.result === 'escape') return;
-    var h = dt * 1200 / 8;   // 1 real second = 20 simulated minutes
-    for (var k = 0; k < 8; k++) {
-      var a = accel(s.x, s.y);
-      s.vx += a[0] * h / 2; s.vy += a[1] * h / 2; s.x += s.vx * h; s.y += s.vy * h;
-      a = accel(s.x, s.y); s.vx += a[0] * h / 2; s.vy += a[1] * h / 2; s.t += h;
-    }
-    var r = Math.hypot(s.x, s.y), ang = Math.atan2(s.y, s.x), d = ang - s.lastA;
-    if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
-    s.ang += Math.abs(d); s.lastA = ang; s.rmin = Math.min(s.rmin, r); s.rmax = Math.max(s.rmax, r);
-    if (!S.trail.length || Math.hypot(S.trail[S.trail.length - 1][0] - s.x, S.trail[S.trail.length - 1][1] - s.y) > 120) S.trail.push([s.x, s.y]);
-    if (S.trail.length > 3000) S.trail.shift();
-    if (r < RE) { S.result = 'crash'; SK.sound.tone(90, 0.5, 'sawtooth', 0.18, 40); return false; }
-    var E = 0.5 * (s.vx * s.vx + s.vy * s.vy) - GM / r;
-    if (E > 0 && r > 6 * RE) { S.result = 'escape'; SK.sound.chime(); if (missions) missions.complete('escape', 100, stage); return false; }
-    if (s.ang >= 2 * Math.PI && !S.result) {
-      S.result = 'orbit'; var e = (s.rmax - s.rmin) / (s.rmax + s.rmin); S.ecc = e;
-      if (e < 0.03) { SK.sound.chime(); if (missions) missions.complete('circle', 100, stage); } else SK.sound.beep(true);
-    }
-  }
-
-  var loop = SK.loop(function (dt) {
-    if (S.tab === 'launch') return stepSat(dt);
-    if (S.tab === 'solar') S.yrs += dt * S.ys;
-    if (S.tab === 'moon' && S.mrun) { S.day = (S.day + dt * 2.5) % 29.5; seePhase(); }
-  }, draw);
-
-  // ---------- Moon phases ----------
-  function phaseName(d) {
-    var f = d / 29.5;
-    if (f < 0.03 || f > 0.97) return 'New moon';
-    if (f < 0.22) return 'Waxing crescent';
-    if (f < 0.28) return 'First quarter';
-    if (f < 0.47) return 'Waxing gibbous';
-    if (f < 0.53) return 'Full moon';
-    if (f < 0.72) return 'Waning gibbous';
-    if (f < 0.78) return 'Last quarter';
-    return 'Waning crescent';
-  }
-  function seePhase() {
-    var n = phaseName(S.day); S.seen[n] = true;
-    if (S.seen['New moon'] && S.seen['First quarter'] && S.seen['Full moon'] && S.seen['Last quarter'] && missions) missions.complete('phases', 100, stage);
-  }
-
-  // ---------- Controls ----------
-  var tabs = SK.tabs([{ value: 'launch', label: 'Launch a satellite' }, { value: 'solar', label: 'Solar System' }, { value: 'moon', label: 'Moon phases' }], 'launch', function (t) { setTab(t); });
-  var sV = SK.slider({ label: 'Launch speed', min: 4, max: 12, step: 0.05, value: S.v, decimals: 2, unit: 'km/s', onInput: function (v) { S.v = v; } });
-  var sAlt = SK.slider({ label: 'Launch height', min: 200, max: 5000, step: 100, value: S.alt, decimals: 0, unit: 'km', onInput: function (v) { S.alt = v; S.sat = null; S.trail = []; draw(); } });
-  var sYs = SK.slider({ label: 'Speed of time', min: 0.05, max: 2, step: 0.05, value: S.ys, decimals: 2, format: function (v) { return (+v).toFixed(2) + ' years per second'; }, onInput: function (v) { S.ys = v; } });
-  var sDay = SK.slider({ label: 'Day of the lunar month', min: 0, max: 29.5, step: 0.5, value: 0, decimals: 1, onInput: function (v) { S.day = v; S.mrun = false; moonBtn.textContent = '▶ Run'; seePhase(); draw(); } });
-  var moonBtn = SK.button('⏸ Pause', function () { S.mrun = !S.mrun; moonBtn.textContent = S.mrun ? '⏸ Pause' : '▶ Run'; loop.start(); }, '');
-
-  function setTab(t) {
-    S.tab = t; tabs.set(t); var rows = [];
-    if (t === 'launch') {
-      help.textContent = 'A cannon on a very tall mountain fires a satellite sideways. Gravity always pulls it towards Earth’s centre. Too slow and it falls back; at the right speed it keeps “falling” round Earth in an orbit; faster still and it escapes. Higher orbits need less speed but take longer.';
-      rows.push(el('div', { class: 'sk-row' }, sV, sAlt));
-      rows.push(el('div', { class: 'sk-row' }, SK.button('🚀 Launch', launch, 'go'), SK.button('↺ Clear', function () { loop.stop(); S.sat = null; S.trail = []; S.result = ''; draw(); }, '')));
-      if (missions) missions.setActive('circle');
-      draw();
-    } else if (t === 'solar') {
-      help.textContent = 'The planets orbit the Sun. Planets further out move more slowly and have much longer orbits, so their year is longer. Tap a planet to see its data. (Distances are squashed to fit; sizes are not to scale.)';
-      rows.push(el('div', { class: 'sk-row' }, sYs));
-      if (missions) missions.setActive('speed');
-      loop.start();
-    } else {
-      help.textContent = 'Half of the Moon is always lit by the Sun. As the Moon orbits Earth (about 29.5 days), we see different amounts of the lit half: the phases. The picture on the right is what you see from Earth.';
-      rows.push(el('div', { class: 'sk-row' }, sDay, moonBtn));
-      if (missions) missions.setActive('phases');
-      loop.start();
-    }
-    controls.replaceChildren.apply(controls, rows);
-  }
-
-  stage.addEventListener('pointerdown', function (e) {
-    if (S.tab !== 'solar' || !S.pos) return;
-    var r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = -1, bd = 30;
-    S.pos.forEach(function (p, i) { var d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
-    if (best >= 0) { S.sel = best; SK.sound.click(); draw(); }
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var T = window.THREE, el = SK.el, GM = 398600, RE = 6371, U = RE / 2;
+  // Very rough coastlines: [longitude, latitude] in degrees
+  var LAND = [[[-168, 66], [-156, 71], [-128, 70], [-95, 72], [-82, 73], [-78, 62], [-65, 60], [-56, 52], [-70, 44], [-76, 35], [-81, 26], [-84, 30], [-97, 27], [-95, 18], [-88, 21], [-83, 9], [-92, 15], [-105, 20], [-112, 29], [-118, 34], [-124, 41], [-124, 49], [-135, 58], [-152, 59], [-165, 60]], [[-78, 8], [-60, 9], [-50, 0], [-35, -7], [-39, -17], [-48, -27], [-57, -36], [-66, -45], [-69, -54], [-74, -50], [-71, -30], [-70, -18], [-81, -5]], [[-17, 21], [-9, 32], [-1, 35], [10, 37], [20, 31], [32, 31], [43, 12], [51, 11], [40, -5], [40, -16], [33, -27], [26, -34], [18, -34], [12, -17], [9, 0], [8, 5], [-8, 5], [-16, 13]], [[-9, 38], [-2, 43], [-2, 48], [8, 54], [9, 57], [5, 60], [14, 68], [28, 71], [44, 67], [70, 72], [105, 77], [140, 73], [178, 68], [163, 60], [156, 52], [140, 53], [130, 42], [122, 39], [121, 30], [109, 20], [106, 10], [102, 13], [99, 8], [98, 16], [90, 22], [80, 13], [77, 8], [72, 20], [60, 25], [56, 26], [50, 30], [57, 23], [52, 16], [43, 13], [36, 27], [35, 36], [27, 37], [22, 38], [18, 41], [12, 45], [16, 39], [8, 44], [3, 42], [0, 38], [-6, 36]], [[114, -22], [122, -17], [131, -12], [136, -12], [142, -11], [146, -19], [153, -27], [150, -37], [140, -38], [129, -32], [115, -34]], [[-52, 61], [-42, 60], [-22, 71], [-20, 81], [-60, 82], [-55, 70]], [[-180, -78], [180, -78], [180, -90], [-180, -90]], [[-5, 50], [1, 52], [-3, 58], [-5, 56]], [[131, 32], [140, 36], [142, 44], [138, 38]], [[96, 5], [106, -6], [104, -3]], [[109, 1], [118, 6], [116, -4]], [[131, -1], [150, -9], [138, -8]], [[44, -16], [50, -16], [47, -25]], [[172, -42], [178, -38], [168, -46]]];
+  function earthTex() { return Lab3D.canvasTex(1024, 512, function (c, w, h) { var g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0d3e74'); g.addColorStop(0.5, '#1263a6'); g.addColorStop(1, '#0d3e74'); c.fillStyle = g; c.fillRect(0, 0, w, h); LAND.forEach(function (p, i) { c.beginPath(); p.forEach(function (q, k) { var x = (q[0] + 180) / 360 * w, y = (90 - q[1]) / 180 * h; k ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fillStyle = i === 5 || i === 6 ? '#eef4f8' : i === 2 || i === 4 ? '#a08a4e' : '#4d8b46'; c.fill(); c.strokeStyle = 'rgba(210,225,170,.35)'; c.lineWidth = 2; c.stroke(); }); c.fillStyle = 'rgba(245,250,255,.9)'; c.fillRect(0, 0, w, 14); for (var i = 0; i < 260; i++) { var x = Math.random() * w, y = 40 + Math.random() * (h - 80); c.fillStyle = 'rgba(255,255,255,' + (0.08 + Math.random() * 0.2) + ')'; c.beginPath(); c.ellipse(x, y, 12 + Math.random() * 40, 3 + Math.random() * 8, Math.random() * 0.5 - 0.25, 0, 7); c.fill(); } }); }
+  function rockTex(a, b, n) { return Lab3D.canvasTex(512, 256, function (c, w, h) { c.fillStyle = a; c.fillRect(0, 0, w, h); for (var i = 0; i < n; i++) { var r = 2 + Math.pow(Math.random(), 4) * 26, x = Math.random() * w, y = Math.random() * h; c.fillStyle = b; c.globalAlpha = 0.12 + Math.random() * 0.25; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.globalAlpha = 0.25; c.strokeStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 2.4, 4.6); c.stroke(); } c.globalAlpha = 1; }); }
+  function bandTex(cs) { return Lab3D.canvasTex(256, 256, function (c, w, h) { for (var y = 0; y < h; y++) { var u = y / h * cs.length * 2.3 + Math.sin(y * 0.21) * 0.35; c.fillStyle = cs[Math.floor(u) % cs.length]; c.fillRect(0, y, w, 1); } c.globalAlpha = 0.15; for (var i = 0; i < 160; i++) { c.fillStyle = i % 2 ? '#fff' : '#000'; c.fillRect(Math.random() * w, Math.random() * h, 40, 1.5); } }); }
+  function globe(L, r, tex, x, y, z, parent) { var s = L.mesh(new T.SphereGeometry(r, 48, 32), new T.MeshStandardMaterial({ map: tex, roughness: 0.8 }), x, y, z, parent); return s; }
+  function space(L) { L.stage.style.background = '#03050d'; L.scene.environmentIntensity = 0.12; var n = 1400, a = new Float32Array(n * 3); for (var i = 0; i < n; i++) { var v = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(130); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; } var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3)); L.root.add(new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, toneMapped: false }))); }
+  function craft(L) { var g = L.group(0, 0, 0); L.box(0.3, 0.26, 0.26, 'gold', 0, 0, 0, g, 0.03); [0.48, -0.48].forEach(function (z) { L.box(0.26, 0.02, 0.62, new T.MeshStandardMaterial({ color: 0x1b3a8f, metalness: 0.6, roughness: 0.25 }), 0, 0, z, g, 0); }); L.lathe([[0.001, 0], [0.1, 0.03], [0.15, 0.1]], 'white', 0, 0.13, 0, g); return g; }
+  Lab3D.run({
+    id: 'orbits', title: '🪐 Orbits lab', tabs: [['launch', 'Launch a satellite'], ['solar', 'Solar System'], ['moon', 'Moon phases'], ['golf', '🎮 Gravity golf']], active: { launch: 'circle', solar: 'speed', moon: 'phases', golf: 'circle' },
+    missions: [
+      { id: 'circle', title: 'Perfect circle', text: 'Launch the satellite at just the right speed so that it goes round in a circular orbit.', points: 10 },
+      { id: 'escape', title: 'Escape!', text: 'Launch fast enough to escape from Earth’s gravity completely.', points: 10 },
+      { id: 'speed', title: 'Earth’s orbital speed', text: 'Earth is 150 million km from the Sun and takes 365 days to go round once. Work out its orbital speed with v = 2πr ÷ T, in km/s.', points: 10, answer: { unit: 'km/s', check: function (v) { return SK.close(v, 2 * PI * 1.5e8 / (365 * 86400), 0.05) || 'Not quite. Turn the days into seconds (× 24 × 60 × 60) first.'; } } },
+      { id: 'phases', title: 'Phases of the Moon', text: 'Run a whole lunar month. See the new moon, first quarter, full moon and last quarter.', points: 10 }],
+    setup: function (L, tab) { space(L); ({ launch: launch, solar: solar, moon: moon, golf: golf })[tab](L); },
+    tile: function (L) { L.keepDraw = true; L.view([0.8, 3.6, 8.6], [0, 0, 0], 40); var S = L.S; return function (p) { S.tileP = p; }; }
   });
 
-  // ---------- Drawing ----------
-  function draw() {
-    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h;
-    ctx.clearRect(0, 0, w, h);
-    stars.forEach(function (s) { ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + s[2] * 0.4) + ')'; ctx.fillRect(s[0] * w, s[1] * h, s[2], s[2]); });
-    if (S.tab === 'launch') drawLaunch(ctx, w, h);
-    else if (S.tab === 'solar') drawSolar(ctx, w, h);
-    else drawMoon(ctx, w, h);
-    meterDraw();
-  }
-  function drawLaunch(ctx, w, h) {
-        var far = S.sat ? Math.max(S.far || 0, Math.hypot(S.sat.x, S.sat.y)) : 0; S.far = far;
-    var cx = w / 2, cy = h / 2, view = Math.min(8 * RE, Math.max(1.45 * (RE + S.alt), 1.12 * far)), sc = Math.min(w, h) / 2 / view;
-    var g = ctx.createRadialGradient(cx - RE * sc * 0.3, cy - RE * sc * 0.3, RE * sc * 0.1, cx, cy, RE * sc);
-    g.addColorStop(0, '#60a5fa'); g.addColorStop(0.7, '#1d4ed8'); g.addColorStop(1, '#1e3a8a');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, RE * sc, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(34,197,94,.6)'; ctx.beginPath(); ctx.ellipse(cx - RE * sc * 0.3, cy + RE * sc * 0.1, RE * sc * 0.35, RE * sc * 0.22, 0.5, 0, 7); ctx.fill();
-    // Mountain and cannon on top
-    var mh = S.alt * sc, mx = cx, my = cy - RE * sc;
-    ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.moveTo(mx - mh * 0.7 - 6, my + 2); ctx.lineTo(mx, my - mh); ctx.lineTo(mx + mh * 0.7 + 6, my + 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(mx - 3, my - mh - 4, 12, 5);
-    // Trail and satellite (y up in physics, down on screen)
-    ctx.strokeStyle = S.result === 'crash' ? '#f87171' : '#facc15'; ctx.lineWidth = 2; ctx.beginPath();
-    S.trail.forEach(function (p, i) { var X = cx + p[0] * sc, Y = cy - p[1] * sc; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
-    if (S.sat) { ctx.lineTo(cx + S.sat.x * sc, cy - S.sat.y * sc); }
-    ctx.stroke();
-    if (S.sat) { var X = cx + S.sat.x * sc, Y = cy - S.sat.y * sc; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, 4, 0, 7); ctx.fill(); }
-    if (S.result) {
-      var msg = { crash: '💥 It fell back to Earth', orbit: S.ecc < 0.03 ? '⭕ A circular orbit!' : '🥚 An elliptical orbit', escape: '🌌 It escaped from Earth’s gravity' }[S.result];
-      ctx.fillStyle = '#fff'; ctx.font = '800 16px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(msg, cx, 10);
-    }
-  }
-  function drawSolar(ctx, w, h) {
-    var cx = w / 2, cy = h / 2, maxR = Math.min(w, h) / 2 - 18, sq = function (r) { return Math.sqrt(r / 30.1) * maxR; };
-    var sun = ctx.createRadialGradient(cx, cy, 2, cx, cy, 18); sun.addColorStop(0, '#fff7ed'); sun.addColorStop(0.5, '#fbbf24'); sun.addColorStop(1, 'rgba(251,191,36,0)');
-    ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, 7); ctx.fill();
-    S.pos = [];
-    PLANETS.forEach(function (p, i) {
-      var R = sq(p.r), a = 2 * Math.PI * S.yrs / p.T + i;
-      ctx.strokeStyle = i === S.sel ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
-      var x = cx + Math.cos(a) * R, y = cy - Math.sin(a) * R; S.pos.push([x, y]);
-      ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(x, y, p.size, 0, 7); ctx.fill();
-      if (p.ring) { ctx.strokeStyle = p.col; ctx.beginPath(); ctx.ellipse(x, y, p.size * 1.8, p.size * 0.6, -0.3, 0, 7); ctx.stroke(); }
-      if (i === S.sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, p.size + 5, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(p.name, x + p.size + 8, y); }
-    });
-    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '600 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText('Earth years passed: ' + SK.fmt(S.yrs, 1), 10, 10);
-  }
-  function drawMoon(ctx, w, h) {
-    var cx = Math.min(w * 0.38, w / 2 - 60), cy = h / 2, R = Math.min(cx - 40, h / 2 - 30), a = S.day / 29.5 * 2 * Math.PI;
-    // Sunlight from the left
-    ctx.fillStyle = 'rgba(251,191,36,.9)'; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('☀ light from the Sun', 8, 8);
-    ctx.strokeStyle = 'rgba(251,191,36,.25)'; ctx.lineWidth = 1; for (var k = 0; k < 7; k++) { var yy = 40 + k * (h - 60) / 6; ctx.beginPath(); ctx.moveTo(8, yy); ctx.lineTo(36, yy); ctx.stroke(); ctx.beginPath(); ctx.moveTo(36, yy); ctx.lineTo(30, yy - 4); ctx.lineTo(30, yy + 4); ctx.fillStyle = 'rgba(251,191,36,.35)'; ctx.fill(); }
-    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    // Earth: day side faces the Sun (left)
-    ctx.fillStyle = '#1d4ed8'; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(cx, cy, 20, -Math.PI / 2, Math.PI / 2); ctx.fill();
-    // Moon: new moon is between Earth and Sun (left), going anticlockwise
-    var mx = cx - Math.cos(a) * R, my = cy + Math.sin(a) * R;
-    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.arc(mx, my, 11, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.beginPath(); ctx.arc(mx, my, 11, -Math.PI / 2, Math.PI / 2); ctx.fill();
-    // View from Earth
-    var vx = Math.max(cx + R + 90, w - 100), vy = cy, vr = Math.min(70, w - vx - 16);
-    ctx.fillStyle = '#fff'; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('Seen from Earth', vx, vy - vr - 10);
-    moonFace(ctx, vx, vy, vr, S.day / 29.5);
-    ctx.fillStyle = '#fff'; ctx.textBaseline = 'top'; ctx.fillText(phaseName(S.day), vx, vy + vr + 10);
-  }
-  // Draw the lit part of the Moon: f = 0 new, 0.5 full (lit on the right while waxing, as seen from the northern hemisphere)
-  function moonFace(ctx, x, y, r, f) {
-    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    var lit = (1 - Math.cos(2 * Math.PI * f)) / 2, waxing = f < 0.5, k = 1 - 2 * lit;   // k: terminator ellipse
-    ctx.fillStyle = '#f1f5f9'; ctx.beginPath();
-    if (waxing) { ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2, false); ctx.ellipse(x, y, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0); }
-    else { ctx.arc(x, y, r, Math.PI / 2, -Math.PI / 2, false); ctx.ellipse(x, y, Math.abs(k) * r, r, 0, -Math.PI / 2, Math.PI / 2, k > 0); }
-    ctx.fill();
-    ctx.fillStyle = 'rgba(148,163,184,.35)'; [[-0.3, -0.2, 0.18], [0.25, 0.3, 0.14], [0.1, -0.45, 0.1]].forEach(function (c) { ctx.beginPath(); ctx.arc(x + c[0] * r, y + c[1] * r, c[2] * r, 0, 7); ctx.fill(); });
-  }
-  function meterDraw() {
-    var parts = [];
-    if (S.tab === 'launch') {
-      var r = RE + S.alt, vc = Math.sqrt(GM / r);
-      if (S.sat) {
-        var rs = Math.hypot(S.sat.x, S.sat.y), vs = Math.hypot(S.sat.vx, S.sat.vy);
-        parts.push(el('span', null, 'speed ', el('span', { class: 'or-big' }, SK.fmt(vs, 2) + ' km/s')));
-        parts.push(el('span', null, 'height ', el('span', { class: 'or-big' }, SK.fmt(rs - RE, 0) + ' km')));
-        parts.push(el('span', null, 'time ', el('b', null, SK.fmt(S.sat.t / 60, 0) + ' min')));
-        if (S.result === 'orbit') parts.push(el('span', { class: 'or-tag' }, 'One orbit took ' + SK.fmt(S.sat.t / 60, 0) + ' minutes'));
-      } else parts.push(el('span', null, 'launch speed ', el('span', { class: 'or-big' }, SK.fmt(S.v, 2) + ' km/s')));
-      parts.push(el('span', { class: 'muted' }, 'Gravity at this height: ' + SK.fmt(GM / (r * r) * 1000, 1) + ' N/kg'));
-    } else if (S.tab === 'solar') {
-      var p = PLANETS[S.sel], v = 2 * Math.PI * p.r * AU / (p.T * 365.25 * 86400);
-      parts.push(el('span', null, el('span', { class: 'or-big' }, p.name)));
-      parts.push(el('span', null, 'distance from the Sun ', el('b', null, SK.fmt(p.r * 150, 0) + ' million km')));
-      parts.push(el('span', null, 'orbit time ', el('b', null, p.T < 2 ? SK.fmt(p.T * 365, 0) + ' days' : SK.fmt(p.T, 1) + ' years')));
-      parts.push(el('span', null, 'orbital speed ', el('b', null, p.name === 'Earth' ? '? (work it out)' : SK.fmt(v, 1) + ' km/s')));
-    } else {
-      parts.push(el('span', null, 'day ', el('span', { class: 'or-big' }, SK.fmt(S.day, 1))));
-      parts.push(el('span', { class: 'or-tag' }, phaseName(S.day)));
-    }
-    meters.replaceChildren.apply(meters, parts);
+  function launch(L) {
+    var S = L.S = { v: 7, alt: 500, sat: null, res: '', arrows: true };
+    L.view([3, 6.5, 17], [0, 0, 0], 38, 5.2); L.views([['3D', [3, 6.5, 17], [0, 0, 0]], ['Face on', [0, 0, 18], [0, 0, 0]], ['Near Earth', [3, 3, 7], [0, 1, 0], 2]]); L.light(12, -10, 7, 12);
+    var E = globe(L, 2, earthTex(), 0, 0, 0), air = new T.Mesh(new T.SphereGeometry(2.06, 48, 32), new T.MeshBasicMaterial({ color: 0x6db8ff, transparent: true, opacity: 0.14, blending: T.AdditiveBlending, side: T.BackSide })); air.scale.setScalar(1.03); L.root.add(air); E.rotation.z = 0.3; L.rod(V(0, 1.98, 0), V(0, 2.1, 0), 0.05, 'steel'); var c = craft(L), tr = L.line(0xffc531, 3000), old = L.line(0x8aa0c8, 3000, { opacity: 0.5 }), trail = [], av = L.arrow(0x34d399, 0.06), ag = L.arrow(0xff7a5a, 0.06), lv = L.label('', 0, 0, 0, { size: 0.42, color: '#9ff0c6' }), lg = L.label('gravity', 0, 0, 0, { size: 0.42, color: '#ffc0ae' });
+    function fire() { var r = RE + S.alt; if (trail.length) old.set(trail); trail = []; S.sat = { x: 0, y: r, vx: S.v, vy: 0, t: 0, a: 0, lo: r, hi: r, la: PI / 2 }; S.res = ''; SK.sound.tone(180, 0.5, 'sawtooth', 0.12, 520); }
+    L.step = function (dt) { var s = S.sat; if (!s || S.res === 'crash' || S.res === 'escape') return; var h = dt * 1200 / 4; for (var k = 0; k < 4; k++) { var a = acc(s); s.vx += a[0] * h / 2; s.vy += a[1] * h / 2; s.x += s.vx * h; s.y += s.vy * h; a = acc(s); s.vx += a[0] * h / 2; s.vy += a[1] * h / 2; s.t += h; if (Math.hypot(s.x, s.y) < RE) { S.res = 'crash'; SK.sound.tone(90, 0.5, 'sawtooth', 0.18, 40); break; } } var r = Math.hypot(s.x, s.y), g = Math.atan2(s.y, s.x), d = g - s.la; if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; s.a += Math.abs(d); s.la = g; s.lo = Math.min(s.lo, r); s.hi = Math.max(s.hi, r); var p = V(s.x / U, s.y / U, 0), l = trail[trail.length - 1]; if (!l || l.distanceTo(p) > 0.04) trail.push(p); if (trail.length > 3000) trail.shift(); if (0.5 * (s.vx * s.vx + s.vy * s.vy) - GM / r > 0 && r > 6 * RE) { S.res = 'escape'; SK.sound.chime(); L.done('escape'); } if (s.a >= 2 * PI && !S.res) { S.res = 'orbit'; S.ecc = (s.hi - s.lo) / (s.hi + s.lo); if (S.ecc < 0.03) { L.done('circle'); SK.sound.chime(); } } };
+    function acc(s) { var r = Math.hypot(s.x, s.y), a = -GM / (r * r * r); return [a * s.x, a * s.y]; }
+    L.draw = function (t) { E.rotation.y = t * 0.12; if (S.tileP !== undefined) { var w = S.tileP * 2 * PI; c.position.set(Math.cos(w) * 3.4, Math.sin(w) * 3.4 * 0.35, Math.sin(w) * 3.2); c.rotation.y = -w; av.visible = ag.visible = lv.visible = lg.visible = false; return; } var s = S.sat, p = s ? V(s.x / U, s.y / U, 0) : V(0, (RE + S.alt) / U, 0), v = s ? V(s.vx, s.vy, 0) : V(S.v, 0, 0), r = p.length() * U; c.position.copy(p); c.rotation.z = Math.atan2(v.y, v.x); c.visible = S.res !== 'crash'; tr.set(trail); av.set(p, v.clone().multiplyScalar(0.2)); ag.set(p, p.clone().normalize().multiplyScalar(-Math.max(0.35, Math.min(1.5, GM / r / r * 160)))); var on = S.arrows && c.visible; av.visible = ag.visible = lv.visible = lg.visible = on; lv.set(SK.fmt(v.length(), 1) + ' km/s'); lv.position.copy(p).addScaledVector(v, 0.2).add(V(0.3, 0.35, 0)); lg.position.copy(p).multiplyScalar(0.86).add(V(0.75, 0, 0.4)); };
+    L.slider('Launch speed', 4, 13, 0.05, 7, 'km/s', function (v) { S.v = v; }, 2); L.slider('Height above Earth', 200, 6000, 100, 500, 'km', function (v) { S.alt = v; if (S.res || !S.sat) S.sat = null; }); L.row(SK.button('🚀 Launch', fire, 'go'), SK.button('Clear', function () { S.sat = null; S.res = ''; trail = []; old.set([]); })); L.toggles('Show on the picture', [['arrows', 'Velocity and gravity arrows', true]], S);
+    L.help('Newton’s cannon: too slow and it falls back to Earth. Just right and it falls round the Earth in a circle. Faster gives a longer ellipse, and faster still, it never comes back. One second here is 20 minutes in space.'); L.readout(function () { var s = S.sat, r = s ? Math.hypot(s.x, s.y) : RE + S.alt; return [['Height', Math.round(r - RE) + ' km'], ['Speed', SK.fmt(s ? Math.hypot(s.vx, s.vy) : S.v, 2) + ' km/s'], ['Time', s ? SK.fmt(s.t / 3600, 1) + ' h' : '0 h'], ['Result', { '': s ? 'flying…' : 'ready', crash: '💥 it hit the Earth', escape: '✨ it escaped', orbit: S.ecc < 0.03 ? '⭕ a circular orbit' : 'an ellipse, not a circle' }[S.res]]]; });
   }
 
-  SK.host.connect('orbits').then(function () {
-    missions = SK.missions(MISSIONS);
-    app.append.apply(app, SK.layout({
-      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '🪐 Orbits lab'), tabs, SK.sound.button()),
-      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, help], foot: [missions.el] }));
-    var t = SK.host.preset.tab;
-    setTab(t === 'solar' || t === 'moon' ? t : 'launch');
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
-    document.addEventListener('sk-theme', draw);
-  });
+  var PL = [['Mercury', 0.39, 0.24, 0.16, '#a8a29e'], ['Venus', 0.72, 0.62, 0.26, '#e8c27a'], ['Earth', 1, 1, 0.28, ''], ['Mars', 1.52, 1.88, 0.2, '#c1562d'], ['Jupiter', 5.2, 11.9, 0.72, ''], ['Saturn', 9.5, 29.5, 0.6, ''], ['Uranus', 19.2, 84, 0.42, '#9adbe0'], ['Neptune', 30.1, 165, 0.42, '#4a6fe0']];
+  function solar(L) {
+    var S = L.S = { yrs: 0, ys: 0.25, sel: 2 }, sun = L.ball(0.75, Lab3D.glow(0xffc04a, 2.4), 0, 0, 0); L.view([0, 10, 17], [0, 0, 0], 38, 10.5); L.views([['3D', [0, 10, 17], [0, 0, 0]], ['Above', [0, 21, 0.1], [0, 0, 0]], ['Inner planets', [0, 5, 7.5], [0, 0, 0], 3]]); void sun; L.sun.intensity = 0.25; var lt = new T.PointLight(0xfff1d6, 60, 0, 1.1); L.root.add(lt); [[4, 0.8], [7, 0.35]].forEach(function (q) { var h = L.halo(0xffb84a, q[0], 0, 0, 0); h.material.opacity = q[1]; });
+    function R(r) { return 1.1 + Math.sqrt(r) * 1.58; } var ring = L.ring(1, 0.02, Lab3D.glow(0x38bdf8, 1.4), 0, 0, 0); ring.rotation.x = PI / 2;
+    var ps = PL.map(function (p, i) { var pts = []; for (var k = 0; k <= 128; k++) pts.push(V(Math.cos(k / 64 * PI) * R(p[1]), 0, Math.sin(k / 64 * PI) * R(p[1]))); L.line(0x5a6b94, 130, { opacity: 0.7 }).set(pts); var g = L.group(0, 0, 0), tx = i === 2 ? earthTex() : i === 4 ? bandTex(['#d8b28a', '#b98a5e', '#ecd9bd', '#a56f49']) : i === 5 ? bandTex(['#e6cf9c', '#d3b67c', '#f1e2bd']) : rockTex(p[4], '#3a2a20', i > 5 ? 0 : 160); var b = globe(L, p[3], tx, 0, 0, 0, g); b.castShadow = false; if (i === 5) { var q = new T.Mesh(new T.RingGeometry(0.78, 1.3, 64), new T.MeshStandardMaterial({ color: 0xd9c08a, side: T.DoubleSide, transparent: true, opacity: 0.8, emissive: 0x4a3a1c })); q.rotation.x = 1.25; g.add(q); } L.label(p[0], 0, p[3] + 0.35, 0, { parent: g, size: 0.42 }); L.grab(g, { tap: function () { S.sel = i; pk.pick.value = String(i); } }); return { g: g, b: b, p: p, o: i * 2.4 }; });
+    L.step = function (dt) { S.yrs += dt * S.ys; }; L.draw = function (t) { ps.forEach(function (q) { var a = -(q.o + S.yrs / q.p[2] * 2 * PI), r = R(q.p[1]); q.g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); q.b.rotation.y = t * 0.6; }); var s = ps[S.sel]; ring.position.copy(s.g.position); ring.scale.setScalar(s.p[3] + 0.2); };
+    var pk = L.pick('Planet', PL.map(function (p, i) { return [i, p[0]]; }), 2, function (v) { S.sel = +v; }); L.seg('Time', [[0.05, 'Slow'], [0.25, 'Normal'], [2, 'Fast'], [12, 'Very fast']], 0.25, function (v) { S.ys = v; }); L.help('Tap a planet to see its data. Planets further from the Sun move more slowly and have further to go, so their years are much longer. Distances and sizes are squeezed to fit on the screen.');
+    L.readout(function () { var p = PL[S.sel]; return [['Planet', p[0]], ['Distance from the Sun', Math.round(p[1] * 149.6) + ' million km'], ['One orbit takes', p[2] < 1.5 ? Math.round(p[2] * 365) + ' days' : p[2] + ' years'], ['Orbital speed', S.sel === 2 ? 'work it out!' : SK.fmt(2 * PI * p[1] * 1.496e8 / (p[2] * 3.156e7), 1) + ' km/s'], ['Time passed', SK.fmt(S.yrs, 1) + ' years']]; });
+  }
+
+  function moon(L) {
+    var S = L.S = { day: 0, sp: 1, seen: {}, run: true }, R = 4.4; L.view([0, 7.5, 13], [0, 0, 0], 38, 6); L.views([['3D', [0, 7.5, 13], [0, 0, 0]], ['Above', [0, 16, 0.1], [0, 0, 0]]]); L.scene.environmentIntensity = 0.05; L.sun.intensity = 3.4; L.light(9, -30, 0.01, 0.01); var E = globe(L, 1, earthTex(), 0, 0, 0), mt = rockTex('#b9b6ae', '#5e5a55', 260), M = globe(L, 0.42, mt, 0, 0, 0), pts = []; for (var k = 0; k <= 128; k++) pts.push(V(Math.cos(k / 64 * PI) * R, 0, Math.sin(k / 64 * PI) * R)); L.line(0x5a6b94, 130).set(pts); E.rotation.z = 0.4; L.label('Earth', 0, 1.45, 0, { size: 0.42 }); var ml = L.label('Moon', 0, 0, 0, { size: 0.42 }), sl = L.label('☀ sunlight', -6.2, 1, 0, { size: 0.5, color: '#ffe08a' }); void sl; for (k = -2; k <= 2; k++) L.note(L.arrow(0xffd23f, 0.05)).set(V(-7.4, 0, k * 1.3), V(1.7, 0, 0));
+    var cv = el('canvas', { role: 'img', 'aria-label': 'The Moon as seen from Earth' }); cv.style.cssText = 'width:150px;height:150px;border-radius:12px;background:#05070f;display:block;margin:6px auto'; cv.width = cv.height = 300; var nm = el('p', { class: 'sk-help', style: { textAlign: 'center', fontWeight: 700 } }); L.head('What we see from Earth'); L.add(cv, nm); var img = mt.image;
+    function phase(d) { var f = d / 29.5; return f < 0.03 || f > 0.97 ? 'New moon' : f < 0.22 ? 'Waxing crescent' : f < 0.28 ? 'First quarter' : f < 0.47 ? 'Waxing gibbous' : f < 0.53 ? 'Full moon' : f < 0.72 ? 'Waning gibbous' : f < 0.78 ? 'Last quarter' : 'Waning crescent'; }
+    function paint() { var c = cv.getContext('2d'), a = S.day / 29.5 * 2 * PI, k = Math.cos(a); c.clearRect(0, 0, 300, 300); c.save(); c.beginPath(); c.arc(150, 150, 120, 0, 7); c.clip(); c.drawImage(img, 0, 0, 256, 256, 30, 30, 240, 240); c.fillStyle = 'rgba(3,5,12,.93)'; c.beginPath(); var wax = S.day < 14.75; c.arc(150, 150, 122, PI / 2, -PI / 2, !wax); c.ellipse(150, 150, 122 * Math.abs(k), 122, 0, -PI / 2, PI / 2, wax ? k < 0 : k > 0); c.fill(); c.restore(); nm.textContent = phase(S.day); }
+    L.step = function (dt) { if (!S.run) return; S.day = (S.day + dt * 2 * S.sp) % 29.5; ds.set(S.day); S.seen[phase(S.day)] = 1; if (S.seen['New moon'] && S.seen['First quarter'] && S.seen['Full moon'] && S.seen['Last quarter']) L.done('phases'); };
+    L.draw = function () { var a = S.day / 29.5 * 2 * PI; E.rotation.y = S.day * 2 * PI * 0.25; M.position.set(-Math.cos(a) * R, 0, Math.sin(a) * R); M.rotation.y = a; ml.position.copy(M.position).add(V(0, 0.8, 0)); paint(); }; var ds = L.slider('Day of the month', 0, 29.5, 0.1, 0, '', function (v) { S.day = v; S.run = false; rb.set(false); }); var rb = L.seg('Moon', [[true, 'Moving'], [false, 'Stopped']], true, function (v) { S.run = v; }); L.seg('Speed', [[0.4, 'Slow'], [1, 'Normal'], [3, 'Fast']], 1, function (v) { S.sp = v; });
+    L.help('Sunlight comes from the left, so half of the Moon is always lit. The phase depends on how much of the lit half faces us. It is not the shadow of the Earth.'); L.readout(function () { return [['Day', SK.fmt(S.day, 1)], ['Phase', phase(S.day)], ['Lit part we see', Math.round((1 - Math.cos(S.day / 29.5 * 2 * PI)) * 50) + ' %']]; });
+  }
+
+  // Gravity golf: planets [x, y, mass, radius, colour], ring [x, y]
+  var HO = [{ n: 'Straight shot', p: [], g: [6, 1.5] }, { n: 'Bend it', p: [[0, 0, 30, 1, '#c1562d']], g: [6, 1] }, { n: 'Behind the giant', p: [[1, 0, 60, 1.5, '#d8a26a']], g: [5.2, 0] }, { n: 'Two worlds', p: [[-1.5, 1.6, 26, 0.9, '#9adbe0'], [2.6, -1.4, 34, 1.1, '#7a5fd0']], g: [6, 2.6] }], BEST = [0, 0, 0, 0];
+  function golf(L) {
+    var S = L.S = { h: 0, v: 3.2, a: 10, n: 0, run: false, won: false, tr: [], arrows: false, path: true }, X0 = -6.5; L.view([0, 5, 19], [0, 0, 0], 38, 8); L.views([['3D', [0, 5, 19], [0, 0, 0]], ['Face on', [0, 0, 20], [0, 0, 0]]]); L.light(12, -9, 8, 12); var home = L.group(X0, 0, 0); globe(L, 0.5, earthTex(), -0.7, 0, 0, home); var c = craft(L), ring = L.group(0, 0, 0), rm = L.ring(0.62, 0.1, Lab3D.glow(0x34d399, 1.6), 0, 0, 0, ring); rm.rotation.y = PI / 2.6; L.label('goal', 0, 1.05, 0, { parent: ring, size: 0.45, color: '#9ff0c6' }); var tr = L.line(0xffc531, 1500), old = L.line(0x8aa0c8, 1500, { opacity: 0.5 }), dots = L.swarm(24, 0.05, Lab3D.glow(0xffffff, 0.9)), av = L.arrow(0x34d399, 0.06), ag = L.arrow(0xff7a5a, 0.06), worlds = [], lv = L.label('', 0, 0, 0, { size: 0.4, color: '#9ff0c6' });
+    function set(i) { S.h = i; S.n = 0; worlds.forEach(function (w) { w.parent.remove(w); }); worlds = HO[i].p.map(function (p) { var g = L.group(p[0], p[1], 0); globe(L, p[3], p[2] > 50 ? bandTex(['#d8b28a', '#b98a5e', '#ecd9bd', '#a56f49']) : rockTex(p[4], '#2a201c', 200), 0, 0, 0, g); L.label('mass ' + p[2], 0, -p[3] - 0.4, 0, { parent: g, size: 0.36 }); return g; }); ring.position.set(HO[i].g[0], HO[i].g[1], 0); old.set([]); S.tr = []; tr.set([]); again(); lp(i); }
+    function again() { S.run = S.won = false; S.x = X0; S.y = 0; S.t = 0; aim(); } function aim() { if (S.run) return; S.vx = S.v * Math.cos(S.a * PI / 180); S.vy = S.v * Math.sin(S.a * PI / 180); } function pull(x, y) { var ax = 0, ay = 0; HO[S.h].p.forEach(function (p) { var dx = p[0] - x, dy = p[1] - y, r = Math.hypot(dx, dy), k = p[2] * 0.35 / (r * r * r); ax += k * dx; ay += k * dy; }); return [ax, ay]; }
+    function fire() { if (S.tr.length) old.set(S.tr); again(); S.tr = []; S.run = true; S.n++; S.msg = ''; SK.sound.tone(180, 0.4, 'sawtooth', 0.12, 520); } function stop(m) { S.run = false; S.msg = m; SK.toast(m); }
+    L.step = function (dt) { if (!S.run) return; for (var k = 0; k < 3; k++) { var h = dt / 3, a = pull(S.x, S.y); S.vx += a[0] * h; S.vy += a[1] * h; S.x += S.vx * h; S.y += S.vy * h; } S.t += dt; var l = S.tr[S.tr.length - 1]; if (!l || l.distanceTo(V(S.x, S.y, 0)) > 0.06) S.tr.push(V(S.x, S.y, 0)); var g = HO[S.h].g; if (Math.hypot(S.x - g[0], S.y - g[1]) < 0.6) { S.won = true; BEST[S.h] = BEST[S.h] ? Math.min(BEST[S.h], S.n) : S.n; SK.sound.chime(); stop('⛳ In the ring in ' + S.n + (S.n === 1 ? ' shot!' : ' shots!')); return; } HO[S.h].p.forEach(function (p) { if (S.run && Math.hypot(S.x - p[0], S.y - p[1]) < p[3]) stop('💥 Crashed. Aim a little wider or go faster.'); }); if (S.run && (Math.abs(S.x) > 12 || Math.abs(S.y) > 9 || S.t > 30)) stop('Lost in space. Try again.'); };
+    L.draw = function (t) { var p = V(S.x, S.y, 0); c.position.copy(p); c.rotation.z = Math.atan2(S.vy, S.vx); ring.rotation.y = Math.sin(t) * 0.3; worlds.forEach(function (w, i) { w.children[0].rotation.y = t * 0.3 + i; }); tr.set(S.tr); var x = X0, y = 0, vx = S.v * Math.cos(S.a * PI / 180), vy = S.v * Math.sin(S.a * PI / 180); for (var i = 0; i < 24; i++) { for (var k = 0; k < 6; k++) { var a = pull(x, y); vx += a[0] * 0.012; vy += a[1] * 0.012; x += vx * 0.012; y += vy * 0.012; } dots.put(i, x, y, 0, !S.run && S.path ? 1 : 0); } dots.done(); var g = pull(S.x, S.y); av.set(p, V(S.vx, S.vy, 0).multiplyScalar(0.4)); ag.set(p, V(g[0], g[1], 0).multiplyScalar(0.5)); av.visible = av.visible && S.arrows; ag.visible = ag.visible && S.arrows; lv.visible = S.arrows; lv.set('v = ' + SK.fmt(Math.hypot(S.vx, S.vy), 1)); lv.position.set(S.x, S.y + 0.7, 0); };
+    var lp = function (i) { var q = document.querySelector('select[aria-label="Hole"]'); if (q) q.value = String(i); }; L.pick('Hole', HO.map(function (h, i) { return [i, (i + 1) + '. ' + h.n]; }), 0, function (v) { set(+v); }); L.slider('Launch speed', 1, 6, 0.1, S.v, '', function (v) { S.v = v; aim(); }); L.slider('Launch angle', -80, 80, 1, S.a, '°', function (v) { S.a = v; aim(); }); L.row(SK.button('🚀 Launch', fire, 'go'), SK.button('Next hole ▶', function () { set((S.h + 1) % HO.length); })); L.toggles('Show on the picture', [['arrows', 'Velocity and gravity arrows', false], ['path', 'Aiming dots', true]], S);
+    L.help('Send the probe through the green ring in as few shots as you can. Gravity bends its path: closer to a planet and with a bigger mass, the pull is stronger. Real space probes use this trick to change direction.'); L.readout(function () { return [['Shots', String(S.n)], ['Best', BEST[S.h] ? String(BEST[S.h]) : '—'], ['Speed', SK.fmt(Math.hypot(S.vx, S.vy), 1)], ['Pull of gravity', SK.fmt(Math.hypot.apply(null, pull(S.x, S.y)), 2)], ['', S.msg || '']]; }); set(0);
+  }
 })();
 </script>
 </body>

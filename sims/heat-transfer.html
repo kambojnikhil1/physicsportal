@@ -11,6 +11,7 @@
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
 <script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
 <script src="kit3d.js"></script>
 <script>
 (function () {
@@ -18,7 +19,7 @@
   var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   Lab3D.run({
-    id: 'heat-transfer', title: '♨️ Heat transfer lab',
+    id: 'heat-transfer', title: '🔥 Heat transfer lab',
     tabs: [['cond', 'Conduction'], ['conv', 'Convection'], ['rad', 'Radiation']],
     active: { cond: 'cond', conv: 'conv', rad: 'rad' },
     missions: [

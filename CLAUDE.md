@@ -16,7 +16,7 @@ Static website (GitHub Pages) + Supabase backend. Plain HTML/CSS/JS modules, no 
 - `js/views/student/*.js`: student pages
 - `js/views/learn/*.js`: course learning pages and quizzes
 - `js/views/*.js`: shared public pages (home, practice, guest-practice, worksheet, sims, login, signup)
-- `sims/`: interactive simulators (standalone HTML, shared `kit.js`/`kit.css`, listed in `catalog.js`)
+- `sims/`: interactive simulators (standalone HTML, shared `kit.js`/`kit.css`, 3D scenes with `kit3d.js`, formulas in `theory.js`, falling blocks in `blocks2d.js`, listed in `catalog.js`)
 - `supabase/migrations/`: numbered SQL migrations. Add a new file with the next number; never edit an old one that has already been run.
 - `supabase/functions/`: Edge Functions (Deno/TypeScript)
 - `content/src/`: source pages of the course content (HTML with a JSON comment header)

@@ -11,6 +11,7 @@
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
 <script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
 <script src="kit3d.js"></script>
 <script>
 (function () {
@@ -35,7 +36,7 @@
     ],
     setup: function (L, tab) { L.close = function () { SK.sound.hum(null); }; L.light(10); if (tab === 'behave') behave(L); else travel(L); },
     tileTab: 'behave',
-    tile: function (L) { L.view([-3.5, 6.6, 9.4], [0.4, 0.2, 0.3], 42); return function (p) { L.S.ph = p * 2 * PI * 4; L.S.front = 99; }; }
+    tile: function (L) { L.keepDraw = true; L.view([-3.5, 6.6, 9.4], [0.4, 0.2, 0.3], 42); return function (p) { L.S.ph = p * 2 * PI * 4; L.S.front = 99; }; }
   });
 
   // ---------- Shared pieces ----------
@@ -105,13 +106,13 @@
     L.S.y = y;
 
     function pool() {
-      L.view([-1.5, 5.2, 12.5], [0, 0.9, 0], 36, 8.2); L.views([['3D', [-1.5, 5.2, 12.5], [0, 0.9, 0]], ['Side', [0, 1.4, 14], [0, 1.2, 0]], ['Along', [-13, 3.2, 1.5], [0, 1, 0], 3], ['Duck', [1.5, 2.6, 5], [1.5, 1.4, 0], 2]]); L.bench(34, 14);
+      L.view([-1.5, 5.2, 12.5], [0, 0.9, 0], 36, 9.3); L.views([['3D', [-1.5, 5.2, 12.5], [0, 0.9, 0]], ['Side', [0, 1.4, 14], [0, 1.2, 0]], ['Along', [-13, 3.2, 1.5], [0, 1, 0], 3], ['Duck', [1.5, 2.6, 5], [1.5, 1.4, 0], 2]]); L.bench(34, 14);
       var D = 3, B = 1.5, n = 240, g = new T.BufferGeometry(), a = new Float32Array((n + 1) * 4 * 3), nn = new Float32Array((n + 1) * 4 * 3), ix = [];
       for (var i = 0; i < n; i++) { var q = i * 4; ix.push(q, q + 1, q + 4, q + 1, q + 5, q + 4, q + 2, q + 3, q + 6, q + 3, q + 7, q + 6); }
       g.setAttribute('position', new T.BufferAttribute(a, 3)); g.setAttribute('normal', new T.BufferAttribute(nn, 3)); g.setIndex(ix);
-      var wm = new T.MeshPhysicalMaterial({ color: 0x1f86d6, transparent: true, opacity: 0.62, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.7, side: T.DoubleSide, depthWrite: false }); var sea = L.mesh(g, wm, 0, 0, 0); sea.frustumCulled = false; sea.renderOrder = 2;
+      var wm = new T.MeshPhysicalMaterial({ color: 0x1273c4, transparent: true, opacity: 0.74, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.7, side: T.DoubleSide, depthWrite: false }); var sea = L.mesh(g, wm, 0, 0, 0); sea.frustumCulled = false; sea.renderOrder = 2;
       [[W, 2.6, 0.06, 0, 1.3, D / 2], [W, 2.6, 0.06, 0, 1.3, -D / 2], [0.06, 2.6, D, W / 2, 1.3, 0], [0.06, 2.6, D, -W / 2, 1.3, 0]].forEach(function (b) { var o = L.box(b[0], b[1], b[2], 'glass', b[3], b[4], b[5], null, 0.01); o.renderOrder = 4; }); L.box(W + 0.2, 0.1, D + 0.2, 'alu', 0, 0.05, 0);
-      var back = L.box(W, 2.4, 0.03, new T.MeshStandardMaterial({ color: 0xcfe6fb, roughness: 0.9 }), 0, 1.25, -D / 2 - 0.08); back.castShadow = false;
+      var back = L.box(W, 2.4, 0.03, new T.MeshStandardMaterial({ color: 0x1d5a90, roughness: 0.9 }), 0, 1.25, -D / 2 - 0.08); back.castShadow = false;
       var pad = L.box(0.14, 1, D - 0.3, 'red', X0 + 0.15, B, 0); L.box(0.9, 0.7, 1.2, 'dark', X0 - 0.1, 3.6, 0); var rod = L.rod(V(X0 + 0.15, B, 0), V(X0 + 0.15, 3.4, 0), 0.07, 'steel');
       var duck = L.group(0, 0, 0), yl = new T.MeshStandardMaterial({ color: 0xffcf1f, roughness: 0.35 }); var bd = L.ball(0.36, yl, 0, 0.16, 0, duck); bd.scale.set(1.25, 0.8, 0.95); L.ball(0.22, yl, 0.26, 0.56, 0, duck); var bk = L.mesh(new T.ConeGeometry(0.09, 0.2, 14), new T.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5 }), 0.5, 0.54, 0, duck); bk.rotation.z = -PI / 2; [0.12, -0.12].forEach(function (z) { L.ball(0.035, 'black', 0.42, 0.63, z, duck); }); var tl = L.mesh(new T.ConeGeometry(0.13, 0.28, 12), yl, -0.44, 0.32, 0, duck); tl.rotation.z = 0.9;
       L.grab(duck, { plane: V(0, 0, 1), move: function (p) { S.xp = Math.max(-6, Math.min(6.2, p.x)); } }); var up = L.note(L.arrow(0xff4d4d, 0.05)), go = L.note(L.arrow(0xffffff, 0.07)), gl = L.label('energy travels this way →', 3.6, 3.5, 0, { size: 0.4 });
@@ -128,7 +129,7 @@
       };
     }
     function air() {
-      L.view([-1, 4.4, 13], [0, 1.5, 0], 36, 8.4); L.views([['3D', [-1, 4.4, 13], [0, 1.5, 0]], ['Side', [0, 1.7, 14], [0, 1.6, 0]], ['Speaker', [-3.4, 3, 6], [-6, 1.6, 0], 2]]); L.bench(34, 14);
+      L.view([-1, 4.4, 13], [0, 1.5, 0], 36, 9.5); L.views([['3D', [-1, 4.4, 13], [0, 1.5, 0]], ['Side', [0, 1.7, 14], [0, 1.6, 0]], ['Speaker', [-3.4, 3, 6], [-6, 1.6, 0], 2]]); L.bench(34, 14);
       var sp = speaker(L, X0 - 0.4, 1.6, 0, 1.15); L.box(1.2, 0.35, 2, 'iron', X0 - 1.1, 0.17, 0);
       var n = 1500, P = [], r = Math.random, o = L.swarm(n, 0.055, Lab3D.glow(0x7cc4ff, 0.5)), red = L.swarm(9, 0.13, Lab3D.glow(0xff3b30, 0.9)), i; for (i = 0; i < n; i++) P.push([X0 + 0.1 + r() * W, 0.35 + r() * 2.5, -1.3 + r() * 2.6]);
       var box = L.box(W, 2.7, 2.8, 'glass', 0, 1.6, 0, null, 0.02); box.material = box.material.clone(); box.material.opacity = 0.08; var cs = []; for (i = 0; i < 12; i++) cs.push(L.label('C', 0, 3.4, 0, { size: 0.42, color: '#ffd23f' }), L.label('R', 0, 3.4, 0, { size: 0.42 }));
@@ -142,7 +143,7 @@
       };
     }
     function beam() {
-      L.view([-3, 4.6, 12.5], [0, 1.7, 0], 36, 8.2); L.views([['3D', [-3, 4.6, 12.5], [0, 1.7, 0]], ['Side', [0, 1.8, 14], [0, 1.8, 0]], ['Head-on', [12.5, 2.6, 3], [2, 1.8, 0], 3]]); L.sun.intensity = 0.9; L.scene.environmentIntensity = 0.35; L.bench(34, 14);
+      L.view([-3, 4.6, 12.5], [0, 1.7, 0], 36, 9.3); L.views([['3D', [-3, 4.6, 12.5], [0, 1.7, 0]], ['Side', [0, 1.8, 14], [0, 1.8, 0]], ['Head-on', [12.5, 2.6, 3], [2, 1.8, 0], 3]]); L.sun.intensity = 0.9; L.scene.environmentIntensity = 0.35; L.bench(34, 14);
       var bx = L.group(X0 - 0.7, 1.8, 0); var b = L.cyl(0.55, 1.6, 'dark', -0.4, 0, 0, bx); b.rotation.z = PI / 2; var c = L.cyl(0.6, 0.2, 'steel', 0.4, 0, 0, bx); c.rotation.z = PI / 2; L.cyl(0.1, 1.4, 'steel', -0.4, -1.1, 0, bx); L.box(1, 0.2, 1, 'iron', -0.4, -1.7, 0, bx);
       var n = 113, em = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), bm = new T.MeshBasicMaterial({ color: 0xc9d6ee, transparent: true, opacity: 0.55, toneMapped: false }), cy = new T.CylinderGeometry(0.03, 0.03, 1, 8), E = new T.InstancedMesh(cy, em, n), M = new T.InstancedMesh(cy, bm, n), mx = new T.Matrix4(), qE = new T.Quaternion(), qB = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0, 0, 1)); L.root.add(E, M); E.frustumCulled = M.frustumCulled = false;
       var hE = L.hose(n - 1, 0.055, em), hB = L.hose(n - 1, 0.03, bm); L.rod(V(X0, 1.8, 0), V(7.3, 1.8, 0), 0.015, 'white'); var hl = L.halo(0xffffff, 2, X0 - 0.2, 1.8, 0), h2 = L.halo(0xffffff, 2, 7.2, 1.8, 0), scr = L.box(0.14, 3, 3, 'white', 7.5, 1.8, 0); void scr;
@@ -160,7 +161,7 @@
   function string(L, kind) {
     var N = 160, LEN = 2, DX = LEN / N, U = 7, X0 = -7, Y0 = 2, y = new Float64Array(N + 1), y0 = new Float64Array(N + 1), yn = new Float64Array(N + 1), osc = kind === 'free' || kind === 'stand';
     var S = L.S = { f: kind === 'stand' ? 0.5 : 1, A: 5, tension: kind === 'stand' ? 'low' : 'low', end: kind === 'heavy' ? 'none' : 'fixed', damp: kind === 'stand' ? 0.05 : 0.1, osc: osc, t: 0, since: 0, pt: -9, side: 1, slow: 1, hist: [] };
-    L.view([-1.2, 4.6, 13], [0, 1.7, 0], 36, 8.4); L.views([['3D', [-1.2, 4.6, 13], [0, 1.7, 0]], ['Side', [0, 2, 14], [0, 1.9, 0]], ['Along', [-12, 4, 3], [0, 1.8, 0], 3]]); L.bench(34, 14);
+    L.view([-1.2, 4.6, 13], [0, 1.7, 0], 36, 9.5); L.views([['3D', [-1.2, 4.6, 13], [0, 1.7, 0]], ['Side', [0, 2, 14], [0, 1.9, 0]], ['Along', [-12, 4, 3], [0, 1.8, 0], 3]]); L.bench(34, 14);
     var vib = L.group(X0 - 0.7, 0, 0); L.box(1.3, 1.1, 1.6, 'cream', 0, 0.55, 0, vib, 0.08); L.box(0.9, 0.16, 0.05, 'dark', 0, 0.75, 0.81, vib); var arm = L.rod(V(X0 - 0.35, 1, 0), V(X0 - 0.35, Y0, 0), 0.06, 'steel'), tip = L.ball(0.12, 'red', X0 - 0.35, Y0, 0); L.label('vibrator', -0.1, 1.5, 0.9, { parent: vib, size: 0.34 });
     if (kind === 'two') { L.box(1.3, 1.1, 1.6, 'cream', 7.7, 0.55, 0, null, 0.08); L.cyl(0.06, 1, 'steel', 7.05, 1.5, 0); }
     var post = L.group(7.05, 0, 0); L.box(1, 0.2, 1.2, 'iron', 0.2, 0.1, 0, post); L.cyl(0.08, 3.6, 'steel', 0, 1.8, 0, post); var clamp = L.box(0.4, 0.4, 0.4, 'iron', 0, Y0, 0, post, 0.05), ring = L.ring(0.16, 0.04, 'brass', 7.05, Y0, 0); ring.rotation.x = PI / 2; post.visible = kind !== 'two';
@@ -225,22 +226,22 @@
     var V0 = { water: 30, sound: 340, light: 3e8 }[m];                                      // cm/s, m/s, m/s
     function fr(l) { return m === 'water' ? SK.fmt(V0 / l, 1) + ' Hz' : m === 'sound' ? Math.round(V0 / (l * 0.25)) + ' Hz' : Math.round(3e8 / (l * 0.25e-6) / 1e12) + ' THz'; }
     var WX = function (x, z, y) { return V((x - 15) * K, y || 0, (z - 9) * K); };
-    L.view([-3.6, 8.4, 11], [0.5, 0, 0.4], 36, 8.3); L.views([['3D', [-3.6, 8.4, 11], [0.5, 0, 0.4]], ['Top', [0.3, 14.5, 0.02], [0.3, 0, 0]], ['Low', [-6, 2.6, 9], [0.5, 0.2, 0], 7]]);
+    L.view([-3.6, 8.4, 11], [0.5, 0, 0.4], 36, 9.2); L.views([['3D', [-3.6, 8.4, 11], [0.5, 0, 0.4]], ['Top', [0.3, 14.5, 0.02], [0.3, 0, 0]], ['Low', [-6, 2.6, 9], [0.5, 0.2, 0], 7]]);
     if (m === 'light') { L.sun.intensity = 0.7; L.scene.environmentIntensity = 0.3; }
     L.bench(34, 18); L.box(15.6, 0.3, 9.6, m === 'light' ? 'black' : 'dark', 0, 0.06, 0, null, 0.1); if (m === 'water') [[15.3, 0.7, 0.12, 0, 4.6], [15.3, 0.7, 0.12, 0, -4.6], [0.12, 0.7, 9.3, 7.62, 0], [0.12, 0.7, 9.3, -7.62, 0]].forEach(function (b) { L.box(b[0], b[1], b[2], 'glass', b[3], 0.5, b[4], null, 0.01); });
     var geo = new T.PlaneGeometry(W * K, D * K, GX, GY); geo.rotateX(-PI / 2); geo.setAttribute('wv', new T.BufferAttribute(wv, 4)); geo.setAttribute('gr', new T.BufferAttribute(gr, 4));
     var uni = { c: { value: 1 }, s: { value: 0 }, front: { value: 0 }, amp: { value: 1 }, H: { value: m === 'water' ? 0.2 : m === 'light' ? 0.05 : 0.02 }, col: { value: new T.Color(0x2f9bff) }, mode: { value: m === 'water' ? 0 : m === 'light' ? 1 : 2 }, sl: { value: 0 } };
-    var VS = 'attribute vec4 wv; attribute vec4 gr; uniform float c, s, front, amp, H; varying float h; varying vec3 nn; varying vec3 vp; varying vec2 px; varying float on;', EDGE = 'on = wv.w * smoothstep(0.0, 1.6, front - wv.z) * amp;';
+    var VS = 'attribute vec4 wv; attribute vec4 gr; uniform float c, s, front, amp, H; varying float h; varying vec3 nn; varying vec3 vp; varying vec2 px; varying float on; varying float al;', EDGE = 'on = wv.w * smoothstep(0.0, 1.6, front - wv.z) * amp;';
     var sea = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: uni, transparent: m === 'water',
-      vertexShader: VS + 'void main(){' + EDGE + 'h = (wv.x * c + wv.y * s) * on; vec2 g = (gr.xz * c + gr.yw * s) * on * H * 2.0; nn = normalize(vec3(-g.x, 1.0, -g.y)); vec3 p = position; p.y += h * H; px = position.xz; vec4 w = modelMatrix * vec4(p, 1.0); vp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform vec3 col; uniform int mode; uniform float sl; varying float h; varying vec3 nn; varying vec3 vp; varying vec2 px; varying float on; void main(){ vec3 N = normalize(nn), E = normalize(cameraPosition - vp), Lg = normalize(vec3(-0.45, 0.8, 0.35)); vec3 o; float a = 1.0;'
+      vertexShader: VS + 'void main(){' + EDGE + 'h = (wv.x * c + wv.y * s) * on; al = length(wv.xy) * on; vec2 g = (gr.xz * c + gr.yw * s) * on * H * 2.0; nn = normalize(vec3(-g.x, 1.0, -g.y)); vec3 p = position; p.y += h * H; px = position.xz; vec4 w = modelMatrix * vec4(p, 1.0); vp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 col; uniform int mode; uniform float sl; varying float h; varying vec3 nn; varying vec3 vp; varying vec2 px; varying float on; varying float al; void main(){ vec3 N = normalize(nn), E = normalize(cameraPosition - vp), Lg = normalize(vec3(-0.45, 0.8, 0.35)); vec3 o; float a = 1.0;'
         + 'if (mode == 0) { float d = max(dot(N, Lg), 0.0), f = pow(1.0 - max(dot(N, E), 0.0), 3.0); vec3 deep = mix(vec3(0.008, 0.075, 0.2), vec3(0.02, 0.2, 0.3), sl), hi = vec3(0.10, 0.50, 0.78); o = mix(deep, hi, clamp(0.36 + 0.42 * h, 0.0, 1.0)) * (0.35 + 0.95 * d * d); vec3 R = reflect(-E, N); o += mix(vec3(0.05, 0.1, 0.2), vec3(0.55, 0.72, 0.95), smoothstep(0.0, 0.9, R.y)) * (0.05 + 0.5 * f); o += vec3(1.0, 0.96, 0.85) * pow(max(dot(R, Lg), 0.0), 90.0) * 1.1; a = 0.96; }'
-        + 'else if (mode == 1) { float k = clamp(0.5 + 0.5 * h, 0.0, 1.6); float v = clamp(on, 0.0, 1.0); o = col * k * k * v * 1.1 + vec3(1.0) * pow(max(h, 0.0), 6.0) * 0.12 * v + vec3(0.004, 0.006, 0.016) + vec3(0.03, 0.05, 0.09) * sl; }'
+        + 'else if (mode == 1) { float k = clamp(0.5 + 0.5 * h, 0.0, 1.6); float v = smoothstep(0.02, 0.75, al); o = col * k * k * v * 1.1 + vec3(1.0) * pow(max(h, 0.0), 6.0) * 0.12 * v + vec3(0.004, 0.006, 0.016) + vec3(0.03, 0.05, 0.09) * sl; }'
         + 'else { float k = clamp(0.5 + 0.5 * h, 0.0, 1.0); o = mix(vec3(0.015, 0.03, 0.09), vec3(0.16, 0.42, 0.85), k) ; o = mix(vec3(0.045, 0.12, 0.27), o, clamp(on, 0.0, 1.0)); }'
         + 'gl_FragColor = vec4(o, a); gl_FragColor = linearToOutputTexel(gl_FragColor); }' })); sea.position.y = 0.42; L.root.add(sea);
     // Sound: air particles pushed to and fro by the pressure waves
     var dots = null, dn = 9000; if (m === 'sound') { var dg = new T.BufferGeometry(), dp = new Float32Array(dn * 3), dw = new Float32Array(dn * 4), dr = new Float32Array(dn * 4), di = []; for (var i = 0; i < dn; i++) { var u = Math.floor(Math.random() * (GX + 1)), w = Math.floor(Math.random() * (GY + 1)); di.push(w * (GX + 1) + u); dp[i * 3] = (u / GX * W - 15) * K; dp[i * 3 + 1] = 0.05 + Math.random() * 0.12; dp[i * 3 + 2] = (w / GY * D - 9) * K; } dg.setAttribute('position', new T.BufferAttribute(dp, 3)); dg.setAttribute('wv', new T.BufferAttribute(dw, 4)); dg.setAttribute('gr', new T.BufferAttribute(dr, 4)); uni.q = { value: 0.1 }; uni.pr = { value: Math.min(2, window.devicePixelRatio || 1) };
-      dots = new T.Points(dg, new T.ShaderMaterial({ uniforms: uni, transparent: true, vertexShader: VS + 'uniform float q, pr; void main(){' + EDGE + 'vec2 g = (gr.xz * c + gr.yw * s) * on * q; vec3 p = position; p.x += g.x; p.z += g.y; h = 0.0; vec4 v = modelViewMatrix * vec4(p, 1.0); gl_PointSize = pr * 34.0 / -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: 'void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard; gl_FragColor = vec4(vec3(0.75, 0.9, 1.0) * (1.2 - 2.2 * r), 0.95); }' })); dots.position.y = 0.42; dots.frustumCulled = false; L.root.add(dots); }
+      dots = new T.Points(dg, new T.ShaderMaterial({ uniforms: uni, transparent: true, vertexShader: VS + 'uniform float q, pr; void main(){' + EDGE + 'al = 0.0; vec2 g = (gr.xz * c + gr.yw * s) * on * q; vec3 p = position; p.x += g.x; p.z += g.y; h = 0.0; vec4 v = modelViewMatrix * vec4(p, 1.0); gl_PointSize = pr * 34.0 / -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: 'void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard; gl_FragColor = vec4(vec3(0.75, 0.9, 1.0) * (1.2 - 2.2 * r), 0.95); }' })); dots.position.y = 0.42; dots.frustumCulled = false; L.root.add(dots); }
 
     // ---------- The physics: complex amplitude at (x, z) ----------
     var amp = [0, 0], dist = 0, mask = 1;

@@ -5,242 +5,69 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Collisions lab</title>
 <link rel="stylesheet" href="kit.css">
-<style>
-  .co-stage { height: 330px; }
-  :root.fs .co-stage { height: 46vh; min-height: 330px; }
-  .co-meters { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; margin-top: 8px; }
-  .co-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .co-pick { display: flex; gap: 6px; align-items: center; }
-  .co-pick select { min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); padding: 0 8px; font-size: 15px; }
-  .co-tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--panel-2); font-weight: 700; }
-</style>
 </head>
 <body>
 <div id="app"></div>
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
+<script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
+<script src="kit3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var SK = window.SimKit, el = SK.el;
+  var SK = window.SimKit, PI = Math.PI, V = Lab3D.V;
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  var TRACK = 10, CW = 0.8;                       // track length and cart length (m)
-  var TARGET = pick([1.6, 2.0, 2.4, 3.0]);         // Target game: B's speed after an elastic hit
-  var MYST = pick([1.5, 2.5, 3.5]);                // mystery cart mass (kg)
-
-  var MISSIONS = [
-    { id: 'stop', title: 'Dead stop', text: 'Sticky carts: make two moving carts crash, stick together and stop dead. Total momentum before = 0.', points: 10 },
-    { id: 'target', title: 'Target game', text: 'Bouncy carts: cart B starts still. Choose cart A’s mass and velocity so B shoots off at exactly ' + TARGET.toFixed(1) + ' m/s.', points: 10 },
-    { id: 'explode', title: 'Mystery cart', text: 'Explosion: a spring pushes cart A (known mass) and the mystery cart apart. Momentum before = 0, so mA × vA = mB × vB. Find the mystery mass.', points: 10,
-      answer: { unit: 'kg', check: function (v) { return SK.close(v, MYST, 0.05) || 'Not quite. Use mA × vA = mB × vB, with the speeds after the explosion.'; } } }
-  ];
-
-  var S = { mode: 'elastic', mA: 2, mB: 2, uA: 2, uB: 0, E: 6, xA: 2, xB: 6, vA: 0, vB: 0, hit: false, t: 0, after: 0, before: null, done: false, run: false };
-
-  var app = document.getElementById('app');
-  var stage = el('canvas', { class: 'sk-stage co-stage', role: 'img', 'aria-label': 'Air track with two carts' });
-  var meters = el('div', { class: 'co-meters', 'aria-live': 'polite' });
-  var help = el('p', { class: 'sk-help' });
-  var controls = el('div');
-  var missions;
-
-  function massB() { return S.mode === 'explode' && S.mysteryB ? MYST : S.mB; }
-  function p(m, v) { return m * v; }
-  function ke(m, v) { return 0.5 * m * v * v; }
-
-  function reset() {
-    S.hit = false; S.t = 0; S.after = 0; S.done = false; S.before = null;
-    if (S.mode === 'explode') { S.xA = TRACK / 2 - CW / 2 - 0.02; S.xB = TRACK / 2 + CW / 2 + 0.02; S.vA = 0; S.vB = 0; }
-    else { S.xA = 2; S.xB = 6; S.vA = S.uA; S.vB = S.uB; }
-    draw();
-  }
-  function collide() {
-    var mA = S.mA, mB = massB(), uA = S.vA, uB = S.vB;
-    S.before = { pA: p(mA, uA), pB: p(mB, uB), kA: ke(mA, uA), kB: ke(mB, uB), uA: uA, uB: uB };
-    if (S.mode === 'sticky') { var v = (mA * uA + mB * uB) / (mA + mB); S.vA = v; S.vB = v; SK.sound.tone(160, 0.2, 'square', 0.12, 80); }
-    else if (S.mode === 'elastic') {
-      S.vA = ((mA - mB) * uA + 2 * mB * uB) / (mA + mB);
-      S.vB = ((mB - mA) * uB + 2 * mA * uA) / (mA + mB);
-      SK.sound.tone(700, 0.08, 'triangle', 0.2); SK.sound.tone(1000, 0.1, 'sine', 0.12, null, 0.02);
-    } else {
-      // Explosion: the spring's energy E is shared so that total momentum stays zero.
-      S.vA = -Math.sqrt(2 * S.E * mB / (mA * (mA + mB)));
-      S.vB = Math.sqrt(2 * S.E * mA / (mB * (mA + mB)));
-      SK.sound.tone(240, 0.25, 'sawtooth', 0.12, 900);
-    }
-    S.hit = true;
-    if (!missions) return;
-    if (S.mode === 'sticky' && Math.abs(S.before.uA) > 0.1 && Math.abs(S.before.uB) > 0.1 && Math.abs(S.vA) < 1e-6) missions.complete('stop', 100, stage);
-    if (S.mode === 'elastic' && Math.abs(S.before.uB) < 1e-9 && Math.abs(S.vB - TARGET) < 0.025) missions.complete('target', 100, stage);
-    else if (S.mode === 'elastic' && Math.abs(S.before.uB) < 1e-9) SK.toast('B left at ' + SK.fmt(S.vB, 2) + ' m/s. The target is ' + TARGET.toFixed(1) + ' m/s.');
-  }
-  var loop = SK.loop(function (dt) {
-    S.t += dt;
-    if (S.mode === 'explode' && !S.hit && S.t > 0.6) collide();
-    S.xA += S.vA * dt; S.xB += S.vB * dt;
-    if (!S.hit && S.mode !== 'explode' && S.xB - S.xA <= CW) { var o = CW - (S.xB - S.xA); S.xA -= o / 2; S.xB += o / 2; collide(); }
-    if (S.hit) S.after += dt;
-    // Buffers at each end stop the run
-    var out = S.xA < CW / 2 || S.xB > TRACK - CW / 2 || S.xA > TRACK - CW / 2 || S.xB < CW / 2;
-    if (out || S.after > 4 || (!S.hit && S.t > 12)) {
-      S.xA = Math.max(CW / 2, Math.min(TRACK - CW / 2, S.xA)); S.xB = Math.max(CW / 2, Math.min(TRACK - CW / 2, S.xB));
-      if (out) SK.sound.tone(120, 0.1, 'square', 0.08);
-      S.done = true; return false;
-    }
-  }, draw);
-  var goBtn = SK.button('▶ Go', function () { if (S.done || S.hit) reset(); loop.running ? loop.stop() : loop.start(); }, 'go');
-  loop.onchange = function (on) { goBtn.textContent = on ? '⏸ Pause' : '▶ Go'; };
-
-  // ---------- UI ----------
-  var tabs = SK.tabs([{ value: 'elastic', label: 'Bouncy' }, { value: 'sticky', label: 'Sticky' }, { value: 'explode', label: 'Explosion' }], 'elastic', function (t) { setMode(t); });
-  function sel(id, label, opts, value, onChange) {
-    var s = el('select', { id: id });
-    opts.forEach(function (o) { s.append(el('option', { value: o[0], selected: String(o[0]) === String(value) ? '' : null }, o[1])); });
-    s.addEventListener('change', function () { onChange(s.value); });
-    return el('span', { class: 'co-pick' }, el('label', { for: id }, label), s);
-  }
-  var masses = [1, 2, 3, 4].map(function (m) { return [m, m + ' kg']; });
-  var sUA = SK.slider({ label: 'Cart A velocity', min: -4, max: 4, step: 0.2, value: S.uA, decimals: 1, unit: 'm/s', onInput: function (v) { S.uA = v; loop.stop(); reset(); } });
-  var sUB = SK.slider({ label: 'Cart B velocity', min: -4, max: 4, step: 0.2, value: S.uB, decimals: 1, unit: 'm/s', onInput: function (v) { S.uB = v; loop.stop(); reset(); } });
-  var sE = SK.slider({ label: 'Spring energy', min: 1, max: 20, step: 1, value: S.E, decimals: 0, unit: 'J', onInput: function (v) { S.E = v; loop.stop(); reset(); } });
-
-  // Drag a cart sideways before the run to set its velocity (the arrow shows it)
-  SK.drag(stage, {
-    hit: function (x, y) {
-      var g = S.geoC; if (!g || S.mode === 'explode' || loop.running || S.hit) return null;
-      var cw = CW * g.sc;
-      if (Math.abs(x - (g.pad + S.xA * g.sc)) < cw / 2 && y > g.ty - 60 && y < g.ty) return 'A';
-      if (Math.abs(x - (g.pad + S.xB * g.sc)) < cw / 2 && y > g.ty - 60 && y < g.ty) return 'B';
-      return null;
-    },
-    move: function (c, x) {
-      var g = S.geoC, cx = g.pad + (c === 'A' ? S.xA : S.xB) * g.sc;
-      var v = Math.max(-4, Math.min(4, Math.round((x - cx) / 18 / 0.2) * 0.2));
-      v = Math.round(v * 10) / 10;
-      if (c === 'A') { if (v !== S.uA) { S.uA = v; sUA.set(v); reset(); } }
-      else if (v !== S.uB) { S.uB = v; sUB.set(v); reset(); }
-    }
+  var T = window.THREE, el = SK.el, TG = pick([1.2, 1.5, 1.8, 2.0, 2.4]), MM = pick([0.8, 1.2, 1.5, 2.4, 3.0]);
+  Lab3D.run({
+    id: 'collisions', title: '💥 Collisions lab', tabs: [['elastic', 'Bouncy'], ['sticky', 'Sticky'], ['explode', 'Explosion']], active: { elastic: 'target', sticky: 'stop', explode: 'explode' },
+    missions: [
+      { id: 'stop', title: 'Dead stop', text: 'Sticky carts: make two moving carts crash, stick together and stop dead. Total momentum before = 0.', points: 10 },
+      { id: 'target', title: 'Target game', text: 'Bouncy carts: cart B starts still. Choose cart A’s mass and velocity so B shoots off at exactly ' + TG.toFixed(1) + ' m/s.', points: 10 },
+      { id: 'explode', title: 'Mystery cart', text: 'Explosion: a spring pushes cart A (known mass) and the mystery cart apart. Momentum before = 0, so mA × vA = mB × vB. Find the mystery mass.', points: 10, answer: { unit: 'kg', check: function (v) { return SK.close(v, MM, 0.05) || 'Not quite. mB = mA × vA ÷ vB, using the speeds after the explosion.'; } } }],
+    setup: go, tile: function (L) { L.keepDraw = true; L.view([-2.6, 3.6, 9.5], [0, 0.9, 0], 38); var S = L.S; return function (p) { S.tile = true; var t = p < 0.5 ? p * 2 : 2 - p * 2; S.xA = -4.6 + 3.45 * Math.min(1, t * 2); S.xB = 1.15 - 0.0 + 3.4 * Math.max(0, t * 2 - 1); }; }
   });
-
-  function setMode(m) {
-    loop.stop(); S.mode = m; tabs.set(m);
-    var rows = [];
-    var pickA = sel('co-ma', 'Cart A', masses, S.mA, function (v) { S.mA = +v; loop.stop(); reset(); });
-    if (m === 'explode') {
-      S.mysteryB = S.mysteryB !== false;
-      help.textContent = 'The two carts start still, pressed together with a spring between them. When the spring is released they fly apart. Momentum before is zero, so afterwards the two momenta are equal and opposite.';
-      var pickB = sel('co-mb', 'Cart B', masses.concat([['x', 'Mystery cart']]), S.mysteryB ? 'x' : S.mB, function (v) { if (v === 'x') S.mysteryB = true; else { S.mysteryB = false; S.mB = +v; } loop.stop(); reset(); });
-      rows.push(el('div', { class: 'sk-row' }, pickA, pickB, sE));
-    } else {
-      help.textContent = m === 'elastic'
-        ? 'Bouncy (elastic) carts have springy bumpers: they bounce apart and no kinetic energy is lost. Momentum = mass × velocity; velocity to the right is positive. Drag a cart sideways to set its velocity.'
-        : 'Sticky carts have Velcro bumpers: they join and move off together. Total momentum is the same before and after, but kinetic energy is lost (to heat and sound). Drag a cart sideways to set its velocity.';
-      var pickB2 = sel('co-mb', 'Cart B', masses, S.mB, function (v) { S.mB = +v; loop.stop(); reset(); });
-      rows.push(el('div', { class: 'sk-row' }, pickA, sUA));
-      rows.push(el('div', { class: 'sk-row' }, pickB2, sUB));
+  // 1 unit = 20 cm
+  function go(L, tab) {
+    var U = 5, W = 0.21, S = L.S = { mA: 1, mB: tab === 'explode' ? MM : 1, uA: tab === 'explode' ? 0 : 1.5, uB: 0, e: 1, run: false, hit: false, E: 6, myst: tab === 'explode' }, B4 = null, Af = null;
+    L.view([-2.4, 4.3, 11.4], [0, 1, 0], 38, 8); L.views([['3D', [-2.4, 4.3, 11.4], [0, 1, 0]], ['Side', [0, 1.5, 13], [0, 1.1, 0]], ['Along', [-11, 2.8, 2], [0, 0.9, 0], 2], ['Close', [0, 2.4, 4.6], [0, 1, 0], 2]]); L.bench(34, 14); L.light(11);
+    // Air track
+    var sh = new T.Shape(); [[-0.75, 0], [0.75, 0], [0, 0.62]].forEach(function (p, i) { i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]); }); var tg = new T.ExtrudeGeometry(sh, { depth: 17, bevelEnabled: false }); tg.rotateY(PI / 2); tg.translate(-8.5, 0.35, 0); L.mesh(tg, 'alu'); L.box(17, 0.2, 1, 'dark', 0, 0.3, 0); [-7, 0, 7].forEach(function (x) { L.box(0.5, 0.3, 1.5, 'iron', x, 0.1, 0); }); L.ruler(16, -8, 0.06, 1.7); [-8.4, 8.4].forEach(function (x) { L.box(0.2, 0.9, 0.7, 'yellow', x, 0.8, 0); });
+    function cart(col, name) {
+      var g = L.group(0, 0, 0), sl = []; var c = new T.Shape(); [[-0.95, -0.05], [0, 0.75], [0.95, -0.05], [0.8, -0.05], [0, 0.6], [-0.8, -0.05]].forEach(function (p, i) { i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); var q = new T.ExtrudeGeometry(c, { depth: 2, bevelEnabled: false }); q.rotateY(PI / 2); q.translate(-1, 0.42, 0); L.mesh(q, col, 0, 0, 0, g); L.box(1.9, 0.12, 0.6, col, 0, 1.12, 0, g, 0.03);
+      for (var i = 0; i < 6; i++) sl.push(L.box(1.4, 0.15, 0.7, i % 2 ? 'steel' : 'brass', 0, 1.26 + i * 0.16, 0, g, 0.02)); var s = name === 'A' ? 1 : -1, bum; if (tab === 'elastic') { bum = L.group(s * 1.0, 0.95, 0, g); var m1 = L.box(0.12, 0.42, 0.5, name === 'A' ? 'red' : 'blue', s * 0.03, 0, 0, bum, 0.02); void m1; } else if (tab === 'sticky') { bum = L.box(0.1, 0.42, 0.5, 'rubber', s * 1.0, 0.95, 0, g, 0.03); }
+      var lb = L.label('', 0, 2.6, 0, { parent: g, size: 0.5, color: name === 'A' ? '#ff9a8f' : '#9cc7ff' }); g.set = function (m, my) { var n = Math.max(1, Math.round(m / 0.5)); sl.forEach(function (o, i) { o.visible = i < n; }); lb.position.y = 1.7 + Math.min(6, n) * 0.16; lb.set(name + ': ' + (my ? '? kg' : SK.fmt(m, 1) + ' kg')); }; return g;
     }
-    rows.push(el('div', { class: 'sk-row' }, goBtn, SK.button('↺ Reset', function () { loop.stop(); reset(); }, '')));
-    controls.replaceChildren.apply(controls, rows);
-    if (missions) missions.setActive(m === 'elastic' ? 'target' : m === 'sticky' ? 'stop' : 'explode');
-    reset();
+    var A = cart('red', 'A'), B = cart('blue', 'B'), sp = null; if (tab === 'explode') { sp = L.group(0, 0.95, 0); var co = L.coil(0.16, 1, 9, 0.03, 'steel', sp); void co; } L.grab(A, { plane: V(0, 0, 1), move: function (p) { if (!S.run && tab !== 'explode') { S.xA = Math.max(-7, Math.min(S.xB - 2.6, p.x)); S.a0 = S.xA; } } }); L.grab(B, { plane: V(0, 0, 1), move: function (p) { if (!S.run && tab !== 'explode') { S.xB = Math.max(S.xA + 2.6, Math.min(7, p.x)); S.b0 = S.xB; } } });
+    var vA = L.note(L.arrow(0xff6a5a, 0.08)), vB = L.note(L.arrow(0x5aa8ff, 0.08)), lA = L.label('', 0, 0, 0, { size: 0.4 }), lB = L.label('', 0, 0, 0, { size: 0.4 }), fl = L.halo(0xffe08a, 3, 0, 1, 0); fl.material.opacity = 0;
+    // Bars: momentum and kinetic energy, before and after
+    var cv = el('canvas', { class: 'sk-stage', role: 'img', 'aria-label': 'Momentum and kinetic energy before and after' }); cv.style.cssText = 'height:210px;width:100%'; L.under(el('div', { class: 'sk-card' }, cv));
+    function reset() { S.run = S.hit = false; S.a0 = S.a0 === undefined ? (tab === 'explode' ? -1.45 : -4.6) : S.a0; S.b0 = S.b0 === undefined ? (tab === 'explode' ? 1.45 : 1.2) : S.b0; S.xA = S.a0; S.xB = S.b0; S.vA = S.uA; S.vB = S.uB; Af = null; if (tab === 'explode') S.vA = S.vB = 0; S.t = 0; }
+    reset(); function val() { return { pA: S.mA * S.vA, pB: S.mB * S.vB, kA: 0.5 * S.mA * S.vA * S.vA, kB: 0.5 * S.mB * S.vB * S.vB }; }
+    L.step = function (dt) {
+      if (!S.run || S.tile) return; S.t += dt; S.xA += S.vA * U * dt; S.xB += S.vB * U * dt; var gap = S.xB - S.xA;
+      if (!S.hit && (tab === 'explode' || (gap <= 2.16 && S.vA > S.vB))) {
+        S.hit = true; SK.sound.click(); fl.position.x = (S.xA + S.xB) / 2; fl.material.opacity = 0.9; var M = S.mA + S.mB, P = S.mA * S.vA + S.mB * S.vB, c = P / M, d = S.vA - S.vB;
+        if (tab === 'elastic') { var e = S.e; S.vA = c - S.mB / M * e * d; S.vB = c + S.mA / M * e * d; if (S.uB === 0 && Math.abs(S.vB - TG) < 0.051 && e === 1) L.done('target'); } else if (tab === 'sticky') { S.vA = S.vB = c; if (Math.abs(c) < 0.011 && Math.abs(S.uA) > 0.05 && Math.abs(S.uB) > 0.05) { S.vA = S.vB = 0; L.done('stop'); } } else { S.vA = -Math.sqrt(2 * S.E * S.mB / (S.mA * M)); S.vB = -S.vA * S.mA / S.mB; }
+        Af = val(); }
+      if (S.xA < -7.2 || S.xB > 7.2 || S.xB < -7 || S.xA > 7 || S.t > 20) { S.run = false; }
+    };
+    L.draw = function (t, dt) {
+      A.position.x = S.xA; B.position.x = S.xB; A.set(S.mA); B.set(S.mB, S.myst); fl.material.opacity *= 0.9; var off = [2.2 + Math.max(S.mA, S.mB) * 0.22, 0]; [[vA, lA, S.xA, S.vA], [vB, lB, S.xB, S.vB]].forEach(function (q) { q[0].set(V(q[2], off[0] + 0.6, 0), V(q[3] * 0.9, 0, 0)); q[1].set(SK.fmt(q[3], 2) + ' m/s'); q[1].position.set(q[2], off[0] + 1.05, 0); });
+      if (sp) { var g = Math.min(1.6, Math.max(0.5, S.xB - S.xA - 2)); sp.scale.x = g; sp.position.x = S.hit ? S.xA + 1 + g / 2 : (S.xA + S.xB) / 2; }
+      if (!S.hit) B4 = val(); bars(); void dt;
+    };
+    var sg = 0; function bars() {
+      if (++sg % 4) return; var q = SK.fit(cv), g = q.ctx, w = q.w, h = q.h, ink = SK.color('--ink'), dim = SK.color('--dim'); g.clearRect(0, 0, w, h); var cols = [['Momentum before', B4, 'p'], ['Momentum after', Af, 'p'], ['Kinetic energy before', B4, 'k'], ['Kinetic energy after', Af, 'k']], pm = 0.5, km = 0.5; [B4, Af].forEach(function (v) { if (!v) return; pm = Math.max(pm, Math.abs(v.pA), Math.abs(v.pB), Math.abs(v.pA + v.pB)); km = Math.max(km, v.kA + v.kB); });
+      cols.forEach(function (c, i) { var x = i * w / 4 + 8, cw = w / 4 - 16, v = c[1], bw = Math.min(34, cw / 4.2), base = c[2] === 'p' ? h * 0.56 : h - 34, H = c[2] === 'p' ? h * 0.3 : h - 78; g.fillStyle = ink; g.font = '700 ' + (w < 520 ? 10 : 12.5) + 'px Inter, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(c[0], x, 8); g.strokeStyle = dim; g.beginPath(); g.moveTo(x, base); g.lineTo(x + cw, base); g.stroke(); if (!v) { g.fillStyle = dim; g.fillText('…', x + 4, base - 20); return; }
+        var L3 = c[2] === 'p' ? [v.pA, v.pB, v.pA + v.pB] : [v.kA, v.kB, v.kA + v.kB]; L3.forEach(function (n, k) { var y = n / (c[2] === 'p' ? pm : km) * H, bx = x + 4 + k * (bw + 10), hide = S.myst && k; g.fillStyle = ['#f05a4e', '#4f9bff', '#22b573'][k]; if (hide) g.globalAlpha = 0.35; g.fillRect(bx, y > 0 ? base - y : base, bw, Math.max(1, Math.abs(y))); g.globalAlpha = 1; g.fillStyle = ink; g.font = '700 11px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(hide ? '?' : SK.fmt(n, 2), bx + bw / 2, n >= 0 ? base - y - 15 : base - y + 4); g.fillStyle = dim; g.fillText(['A', 'B', 'total'][k], bx + bw / 2, h - 16); }); });
+    }
+    function ch(k) { return function (v) { S[k] = v; reset(); }; } L.slider('Mass of A', 0.5, 3, 0.1, S.mA, 'kg', ch('mA')); if (tab !== 'explode') { L.slider('Velocity of A', -2, 3, 0.1, S.uA, 'm/s', ch('uA')); L.slider('Mass of B', 0.5, 3, 0.1, S.mB, 'kg', ch('mB')); L.slider('Velocity of B', -3, 2, 0.1, S.uB, 'm/s', ch('uB')); } else { L.seg('Cart B', [[true, 'Mystery mass'], [false, 'Known mass']], true, function (v) { S.myst = v; mb.style.display = v ? 'none' : ''; S.mB = v ? MM : 1; if (!v) mb.set(1); reset(); }); var mb = L.slider('Mass of B', 0.5, 3, 0.1, 1, 'kg', ch('mB')); mb.style.display = 'none'; L.slider('Energy in the spring', 2, 12, 0.5, S.E, 'J', ch('E')); }
+    if (tab === 'elastic') L.slider('Bounciness', 0, 100, 5, 100, '%', function (v) { S.e = v / 100; reset(); });
+    L.row(SK.button(tab === 'explode' ? '💥 Release the spring' : '▶ Go', function () { reset(); S.run = true; }, 'go'), SK.button('↺ Reset', function () { S.a0 = S.b0 = undefined; reset(); }));
+    L.help({ elastic: 'The magnets on the carts repel, so they bounce. Total momentum is always the same before and after. With 100% bounciness, kinetic energy is conserved too: an elastic collision. Less bouncy means some energy goes to other stores.', sticky: 'The carts stick and move off together. Momentum is conserved, but kinetic energy is lost: an inelastic collision.', explode: 'Both carts start still, so the total momentum is zero. After the push it is still zero: equal and opposite momenta. The lighter cart moves faster.' }[tab] + ' Drag a cart to move its starting place.');
+    L.readout(function () { var a = [['vA', SK.fmt(S.vA, 2) + ' m/s'], ['vB', SK.fmt(S.vB, 2) + ' m/s']]; if (!S.myst) a.push(['Total momentum', SK.fmt(S.mA * S.vA + S.mB * S.vB, 2) + ' kg m/s'], ['Kinetic energy', SK.fmt(val().kA + val().kB, 2) + ' J']); if (tab === 'elastic') a.push(['Target for B', TG.toFixed(1) + ' m/s']); return a; }); void W;
   }
-
-  // ---------- Drawing ----------
-  function draw() {
-    var f = SK.fit(stage), ctx = f.ctx, w = f.w, h = f.h, ink = SK.color('--ink'), dim = SK.color('--dim');
-    ctx.clearRect(0, 0, w, h);
-    var pad = 16, sc = (w - pad * 2) / TRACK, ty = 100;
-    // Track with air holes, and buffers
-    SK.metal(ctx, pad, ty, w - pad * 2, 12, '#a7b0bc', false, 2);
-    ctx.fillStyle = 'rgba(30,41,59,.7)'; for (var i = 0; i < 60; i++) ctx.fillRect(pad + 6 + i * (w - pad * 2 - 12) / 60, ty + 4, 2, 2);
-    SK.metal(ctx, pad - 8, ty - 26, 8, 40, '#4b5563', true, 2); SK.metal(ctx, w - pad, ty - 26, 8, 40, '#4b5563', true, 2);
-    ctx.fillStyle = dim;
-    S.geoC = { pad: pad, sc: sc, ty: ty };
-    ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    for (var m = 0; m <= TRACK; m++) { ctx.fillRect(pad + m * sc, ty + 14, 1.5, 6); ctx.fillText(m + ' m', pad + m * sc, ty + 22); }
-    cart(ctx, pad + S.xA * sc, ty, CW * sc, S.mA, SK.color('--c1'), 'A', S.vA);
-    cart(ctx, pad + S.xB * sc, ty, CW * sc, massB(), SK.color('--c2'), 'B', S.vB, S.mode === 'explode' && S.mysteryB);
-    if (S.mode === 'explode' && !S.hit) {   // compressed spring
-      ctx.strokeStyle = SK.color('--c3'); ctx.lineWidth = 2; ctx.beginPath();
-      var x1 = pad + (S.xA + CW / 2) * sc, x2 = pad + (S.xB - CW / 2) * sc;
-      for (var k = 0; k <= 12; k++) ctx.lineTo(x1 + (x2 - x1) * k / 12, ty - 20 + (k % 2 ? -5 : 5));
-      ctx.stroke();
-    }
-    if (S.mode === 'elastic' && Math.abs(S.uB) < 1e-9) {
-      ctx.fillStyle = SK.color('--c3'); ctx.font = '700 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.fillText('🎯 Target for B: ' + TARGET.toFixed(1) + ' m/s', w - pad, 8);
-    }
-    bars(ctx, w, h, ink, dim);
-    meterDraw();
-  }
-  function cart(ctx, x, ty, cw, m, col, name, v, myst) {
-    var hgt = 18 + m * 7, y = ty - hgt;
-    var cg = ctx.createLinearGradient(0, y, 0, ty); cg.addColorStop(0, SK.shade(col, 0.3)); cg.addColorStop(0.5, col); cg.addColorStop(1, SK.shade(col, -0.35));
-    ctx.fillStyle = cg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - cw / 2, y, cw, hgt, 6) : ctx.rect(x - cw / 2, y, cw, hgt); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x - cw / 2 + 4, y + 2, cw - 8, 2);
-    SK.metal(ctx, x - cw / 2, ty - 6, cw, 6, '#6b7280', false, 1);
-    ctx.fillStyle = '#fff'; ctx.font = '800 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(cw < 70 ? name : name + ' · ' + (myst ? '?' : m + ' kg'), x, y + hgt / 2);
-    if (S.mode === 'sticky') { ctx.fillStyle = '#16a34a'; ctx.fillRect(name === 'A' ? x + cw / 2 - 4 : x - cw / 2, y + 4, 4, hgt - 10); }
-    if (Math.abs(v) > 0.01) {
-      var dx = Math.max(-80, Math.min(80, v * 18)), ay = y - 12;
-      ctx.strokeStyle = SK.color('--ink'); ctx.fillStyle = SK.color('--ink'); ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(x, ay); ctx.lineTo(x + dx, ay); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x + dx + Math.sign(dx) * 8, ay); ctx.lineTo(x + dx, ay - 6); ctx.lineTo(x + dx, ay + 6); ctx.fill();
-      ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textBaseline = 'bottom'; ctx.fillText(SK.fmt(v, 2) + ' m/s', x + dx / 2, ay - 6);
-    }
-  }
-  // Momentum bars: before and after
-  function bars(ctx, w, h, ink, dim) {
-    var mA = S.mA, mB = massB();
-    var now = { pA: p(mA, S.vA), pB: p(mB, S.vB) };
-    var bef = S.before || (S.mode === 'explode' ? { pA: 0, pB: 0 } : { pA: p(mA, S.uA), pB: p(mB, S.uB) });
-    var aft = S.hit ? now : null;
-    var top = 150, bh = h - top - 40, mid = top + bh / 2, colW = Math.min(46, (w - 120) / 8);
-    var maxP = Math.max(4, Math.abs(bef.pA), Math.abs(bef.pB), Math.abs(bef.pA + bef.pB), aft ? Math.abs(aft.pA) : 0, aft ? Math.abs(aft.pB) : 0) * 1.1, k = (bh / 2 - 6) / maxP;
-    ctx.strokeStyle = dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(60, mid); ctx.lineTo(w - 16, mid); ctx.stroke();
-    ctx.fillStyle = ink; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('momentum', 4, top + 4); ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.fillText('kg m/s', 4, top + 20);
-    function group(x0, label, d) {
-      ctx.fillStyle = ink; ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(label, x0 + colW * 1.6, h - 18);
-      ctx.fillStyle = dim; ctx.font = '600 11px Inter, system-ui, sans-serif';
-      ['A', 'B', 'total'].forEach(function (n, i) { ctx.fillText(n, x0 + i * colW * 1.1 + colW / 2, h - 34); });
-      if (!d) { ctx.fillStyle = dim; ctx.fillText('(after the crash)', x0 + colW * 1.6, mid - 8); return; }
-      [[d.pA, '--c1', 'A'], [d.pB, '--c2', 'B'], [d.pA + d.pB, '--c3', 'total']].forEach(function (b, i) {
-        var x = x0 + i * colW * 1.1, hh = b[0] * k;
-        ctx.fillStyle = SK.color(b[1]); ctx.fillRect(x, hh > 0 ? mid - hh : mid, colW, Math.abs(hh));
-        ctx.fillStyle = ink; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = hh >= 0 ? 'bottom' : 'top';
-        ctx.fillText(SK.fmt(b[0], 1), x + colW / 2, hh >= 0 ? mid - hh - 2 : mid - hh + 2);
-      });
-    }
-    group(70, 'before', bef);
-    group(Math.max(70 + colW * 4, w / 2 + 10), 'after', aft);
-  }
-  function meterDraw() {
-    var mA = S.mA, mB = massB(), parts = [];
-    var kb = S.before ? S.before.kA + S.before.kB : S.mode === 'explode' ? 0 : ke(mA, S.uA) + ke(mB, S.uB);
-    parts.push(el('span', null, 'total KE before ', el('span', { class: 'co-big' }, SK.fmt(kb, 2) + ' J')));
-    if (S.hit) {
-      var ka = ke(mA, S.vA) + ke(mB, S.vB);
-      parts.push(el('span', null, 'after ', el('span', { class: 'co-big' }, SK.fmt(ka, 2) + ' J')));
-      if (S.mode === 'sticky' && kb - ka > 0.01) parts.push(el('span', { class: 'co-tag' }, SK.fmt(kb - ka, 2) + ' J of kinetic energy lost'));
-      if (S.mode === 'elastic') parts.push(el('span', { class: 'co-tag' }, 'No kinetic energy lost'));
-      if (S.mode === 'explode') parts.push(el('span', { class: 'co-tag' }, 'Spring energy became kinetic energy'));
-      parts.push(el('span', null, 'vA ', el('b', null, SK.fmt(S.vA, 2) + ' m/s'), ' · vB ', el('b', null, SK.fmt(S.vB, 2) + ' m/s')));
-    }
-    meters.replaceChildren.apply(meters, parts);
-  }
-
-  SK.host.connect('collisions').then(function () {
-    missions = SK.missions(MISSIONS);
-    app.append.apply(app, SK.layout({
-      top: el('div', { class: 'sk-top' }, el('div', { class: 'sk-title' }, '💥 Collisions lab'), tabs, SK.sound.button()),
-      main: [el('div', { class: 'sk-card' }, stage, meters)], side: [controls, help], foot: [missions.el] }));
-    var t = SK.host.preset.tab;
-    setMode(t === 'sticky' || t === 'explode' ? t : 'elastic');
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(app);
-    document.addEventListener('sk-theme', draw);
-  });
 })();
 </script>
 </body>

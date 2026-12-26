@@ -11,6 +11,7 @@
 <noscript>This simulator needs JavaScript.</noscript>
 <script src="kit.js"></script>
 <script src="../vendor/three-0.188.0.js"></script>
+<script src="theory.js"></script>
 <script src="kit3d.js"></script>
 <script>
 (function () {
@@ -42,7 +43,7 @@
     var str = L.rod(V(0.3, 2.3, -2.4), V(0.3, 1, -2.4), 0.015, 'string'), ld = L.mass(0.34, 0.5, 0.3, 0.6, -2.4), hgt = 0.6;
     var F1 = L.arrow(0xffd23f, 0.08), F2 = L.arrow(0xffd23f, 0.08), I1 = L.arrow(0x34d399, 0.05), I2 = L.arrow(0x34d399, 0.05);
     L.step = function (dt) {
-      if (L.tile) return; var s = S.dir * S.pole, T = s * S.I * S.n * S.B * 0.0021 * Math.abs(Math.cos(S.ph)), drag = 0.0018 * S.w + 0.0001 * S.w * Math.abs(S.w) + 0.006 * Math.tanh(S.w * 3), g = 0;
+      if (L.tile) return; var s = S.dir * S.pole, T = s * S.I * S.n * S.B * 0.0021 * Math.abs(Math.cos(S.ph)), drag = 0.0018 * S.w + 0.006 * Math.tanh(S.w * 3), g = 0;
       if (S.load && hgt < 1.9) g = S.load / 1000 * 9.8 * 0.012 * Math.sign(S.w || s); var J = 0.0022; S.w += (T - drag - g * (Math.abs(S.w) > 0.2 || Math.abs(T) > Math.abs(g) ? 1 : 0)) / J * dt; if (S.I === 0 && Math.abs(S.w) < 0.1) S.w = 0; S.ph += S.w * dt; hgt += Math.abs(S.w) * 0.012 * dt; if (hgt >= 1.9) hgt = 0.6;
       S.avg = (S.avg || 0) + (S.w - (S.avg || 0)) * dt * 2; if (S.avg > 3) S.seen.a = 1; if (S.avg < -3) S.seen.b = 1; if (S.seen.a && S.seen.b) L.done('reverse'); if (Math.abs(S.avg) * 60 / 2 / PI >= 300 && S.load === 100) L.done('speed');
     };
