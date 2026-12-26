@@ -1,14 +1,15 @@
 # Physics Portal
 
-One place for physics classes: question bank, tests and quizzes, results, teacher comments,
-and student feedback / retest requests. For IGCSE 1 (Sec 3), IGCSE 2 (Sec 4), AS (Sec 5) and A Level (Sec 6).
+One place for physics classes: public homepage and sign-up, courses and notes, simulators,
+question bank, tests and quizzes, Practice zone, written work with teacher marking, results and reports,
+notices, teacher comments, and student feedback / retest requests. For IGCSE 1 (Sec 3), IGCSE 2 (Sec 4), AS (Sec 5) and A Level (Sec 6).
 
 - **Frontend:** plain HTML/CSS/JavaScript modules, no build step, hosted on GitHub Pages.
-- **Backend:** Supabase (Postgres with Row Level Security, Auth, Storage, one Edge Function).
+- **Backend:** Supabase (Postgres with Row Level Security, Auth, Storage, two Edge Functions).
 
 Setup steps: **[docs/SETUP.md](docs/SETUP.md)**.
 
-## Phase 1 (this version)
+## Accounts, tests and results (Phase 1)
 
 - Role-based login: Admin, Teacher, Student. Students can log in with a username (no email needed).
 - **Admin:** users (single or CSV bulk, reset passwords, disable, delete), classes/batches and their teachers,
@@ -67,7 +68,7 @@ the zip. Modules become chapters (mapped to past-paper topics P1–P25), items b
 replaced by the universal course style, and images are optimised (WebP up to 1800 px, GIF/SVG kept),
 framed, captioned, auto-sized and zoomable. No SQL needed.
 
-## Later phases (planned in the schema)
+## Later phases (planned)
 
 2. Offline gradebook: CA1–CA4, unit/term tests, workbook, projects, weightage engine.
 3. Revision hub: notes → simulation → video → practice → quiz, PWA, flashcards.
@@ -77,14 +78,26 @@ framed, captioned, auto-sized and zoomable. No SQL needed.
 ## Layout
 
 ```
-index.html              app shell (hash routes: #/staff/..., #/me/...)
-css/app.css             styles
-js/config.js            Supabase URL + publishable key (fill in)
+index.html              app shell (hash routes: #/staff/..., #/me/..., #/welcome)
+css/*.css               styles (app, homepage, courses, practice, reports, written work)
+js/config.js            Supabase URL, publishable key, Turnstile site key (all public)
 js/app.js               auth + router + navigation
-js/render.js            question rendering (figures, tables, KaTeX maths)
+js/supa.js              Supabase client and shared queries
+js/render.js            question rendering (figures, tables, KaTeX maths, shuffling)
+js/course/*.js          course pages: composer, sanitising, diagrams, export, written tasks
+js/views/home.js        public homepage (teacher bio, FAQ and puzzles are consts at the top)
 js/views/staff/*.js     admin & teacher pages
 js/views/student/*.js   student pages
-supabase/migrations/    database schema, security rules, test functions
-supabase/functions/     admin-users Edge Function (account management)
+js/views/learn/*.js     course reader, chapter practice and topic quizzes
+sims/                   simulators: one standalone HTML page each + kit.js/kit.css + catalog.js
+content/src/            source of the ready-made course packs (edit these)
+content/packs/          built packs (node tools/build-packs.mjs)
+img/figures/            question figures redrawn as SVG (see supabase/data/)
+vendor/                 self-hosted libraries (see vendor/README.md; no CDN scripts)
+tools/                  build-packs.mjs, canvas-export.js, figure redraw scripts
+supabase/migrations/    database schema and security rules; run in number order
+supabase/data/          optional data scripts (coded figures and their undo)
+supabase/functions/     admin-users (account management), public-signup (sign-up with Turnstile)
 supabase/seed/          make_admin.sql
+docs/SETUP.md           setup from scratch
 ```
