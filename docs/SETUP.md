@@ -135,8 +135,8 @@ matching website version goes live. It is safe to run twice and deletes nothing.
 
 ### Google (public pages)
 
-`node tools/build-site.mjs` builds `guide/`, `notes/`, `simulators/`, `papers/` and
-`sitemap.xml`. After the site is live, open Google Search Console, add the site
+`node tools/build-site.mjs` builds `guide/`, `notes/`, `simulators/`, `papers/`,
+`questions/` and `sitemap.xml`. After the site is live, open Google Search Console, add the site
 address as a "URL prefix" property, verify it, then submit `sitemap.xml` under Sitemaps.
 
 ## Forgot password (teachers and admins)

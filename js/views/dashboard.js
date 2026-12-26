@@ -16,6 +16,7 @@ export function featureTiles(mine) {
     mine ? ['#/me/courses', '📚', 'Courses', 'Notes, videos and quick checks for every level'] : ['notes/', '📚', 'Notes', 'IGCSE, AS and A Level, with diagrams and quick checks'],
     ['#/worksheet', '📄', 'Question papers', 'Make a paper with your own header: print, PDF or Word'],
     ['papers/', '🗂️', 'Past papers', 'Every paper in the portal, one page each'],
+    ['questions/', '🔍', 'Questions explained', 'By topic and by paper, with the mistakes to avoid'],
     ['guide/', '🧭', 'Exam guide', 'How Cambridge papers and mark schemes work'],
   ].map(([href, icon, title, sub]) => h('a', { class: 'quick-tile', href }, h('span', { class: 'quick-icon' }, icon), h('strong', title), h('span', { class: 'muted small' }, sub))));
 }

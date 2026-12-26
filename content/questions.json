@@ -1,0 +1,3289 @@
+{
+ "note": "Own explanations only, never the question text. Read by tools/build-site.mjs.",
+ "topics": {
+  "P1": {
+   "lead": "Rulers, stopwatches, measuring cylinders and density. These are quiet marks that decide grades, because every later topic uses them.",
+   "ideas": [
+    "Choose the right instrument and read it at eye level",
+    "Time many swings and divide, to find one period",
+    "Find density for a regular solid, an odd shape and a liquid",
+    "Decide what floats by comparing densities"
+   ],
+   "eq": [
+    "ρ = m ÷ V"
+   ],
+   "ex": [
+    "A stone has a mass of 180 g. It raises the water in a measuring cylinder from 50 cm³ to 122 cm³. Find its density.",
+    [
+     "Volume = 122 − 50 = 72 cm³",
+     "ρ = m ÷ V = 180 ÷ 72",
+     "ρ = 2.5 g/cm³"
+    ]
+   ],
+   "slips": [
+    "Using the final water level as the volume.",
+    "Mixing g/cm³ and kg/m³. 1 g/cm³ is 1000 kg/m³.",
+    "Counting swings wrongly: start with “zero”, not “one”."
+   ],
+   "quiz": [
+    "20 swings take 32 s. What is the period?",
+    [
+     "0.63 s",
+     "1.6 s",
+     "32 s",
+     "640 s"
+    ],
+    1,
+    "32 ÷ 20 = 1.6 s for one full swing."
+   ]
+  },
+  "P2": {
+   "lead": "Two kinds of graph and one definition carry most of this topic. Learn to ask one question first: is it distance or speed on the y-axis?",
+   "ideas": [
+    "Read distance–time and speed–time graphs",
+    "Find speed from a gradient and distance from an area",
+    "Find acceleration, including from a tangent",
+    "Tell average speed from speed at one moment"
+   ],
+   "eq": [
+    "v = s ÷ t",
+    "a = Δv ÷ Δt"
+   ],
+   "ex": [
+    "A bus speeds up from rest to 12 m/s in 8.0 s, then keeps that speed for 20 s. How far does it go?",
+    [
+     "Speeding up: ½ × 8.0 × 12 = 48 m (triangle)",
+     "Steady part: 20 × 12 = 240 m (rectangle)",
+     "Total = 288 m, about 290 m"
+    ]
+   ],
+   "slips": [
+    "Reading a flat line as “stopped” on a speed–time graph.",
+    "Averaging the start and end speeds when the acceleration is not constant.",
+    "Forgetting the minus sign, or the word deceleration, when slowing down."
+   ],
+   "quiz": [
+    "On a distance–time graph, the line gets steeper. The object is…",
+    [
+     "slowing down",
+     "speeding up",
+     "at rest",
+     "moving back"
+    ],
+    1,
+    "The gradient is the speed, and it is getting larger."
+   ]
+  },
+  "P3": {
+   "lead": "The most asked topic in our Paper 2 count. One idea runs through it: a resultant force changes motion.",
+   "ideas": [
+    "Add forces and find the resultant",
+    "Use F = ma, W = mg and momentum",
+    "Explain terminal velocity step by step",
+    "Explain circular motion and safety features such as seat belts"
+   ],
+   "eq": [
+    "F = ma",
+    "W = mg",
+    "p = mv",
+    "F = Δp ÷ Δt"
+   ],
+   "ex": [
+    "A 70 kg skydiver feels 280 N of air resistance. Find the acceleration (g = 9.8 N/kg).",
+    [
+     "Weight = 70 × 9.8 = 686 N",
+     "Resultant = 686 − 280 = 406 N down",
+     "a = 406 ÷ 70 = 5.8 m/s²"
+    ]
+   ],
+   "slips": [
+    "Using one force in F = ma. It must be the resultant.",
+    "Saying an object at constant speed must have a forward resultant force.",
+    "Forgetting that momentum has a direction."
+   ],
+   "quiz": [
+    "A car moves at a constant velocity. The resultant force on it is…",
+    [
+     "forwards",
+     "backwards",
+     "zero",
+     "equal to its weight"
+    ],
+    2,
+    "No change in velocity means the forces balance."
+   ]
+  },
+  "P4": {
+   "lead": "Levers, seesaws and cranes. The physics is one line long; the marks are in choosing the right distance.",
+   "ideas": [
+    "Find a moment about a pivot",
+    "Balance clockwise and anticlockwise moments",
+    "Use the centre of gravity of a uniform beam",
+    "Explain why wide, low objects are stable"
+   ],
+   "eq": [
+    "moment = F × d (perpendicular distance)"
+   ],
+   "ex": [
+    "A child of weight 300 N sits 1.6 m from the pivot of a seesaw. Where must a 400 N child sit to balance it?",
+    [
+     "Clockwise moment = anticlockwise moment",
+     "400 × d = 300 × 1.6 = 480",
+     "d = 1.2 m on the other side"
+    ]
+   ],
+   "slips": [
+    "Measuring from the end of the beam, not from the pivot.",
+    "Forgetting the weight of the beam, which acts at its centre of gravity.",
+    "Writing N/m. The unit is N m."
+   ],
+   "quiz": [
+    "You make a bus more stable by…",
+    [
+     "raising its centre of gravity",
+     "lowering its centre of gravity",
+     "making its wheels closer",
+     "adding load to the roof"
+    ],
+    1,
+    "A low centre of gravity and a wide base both help."
+   ]
+  },
+  "P5": {
+   "lead": "Springs stretch, and pressure pushes. Two small topics that love unit mistakes.",
+   "ideas": [
+    "Use F = kx and the limit of proportionality",
+    "Find pressure from force and area",
+    "Find pressure in a liquid from depth",
+    "Explain everyday examples such as snowshoes and dams"
+   ],
+   "eq": [
+    "k = F ÷ x",
+    "p = F ÷ A",
+    "Δp = ρgΔh"
+   ],
+   "ex": [
+    "Find the extra pressure 6.0 m below the surface of a lake (ρ = 1000 kg/m³, g = 9.8 N/kg).",
+    [
+     "Δp = ρgΔh",
+     "= 1000 × 9.8 × 6.0",
+     "= 59 000 Pa"
+    ]
+   ],
+   "slips": [
+    "Using the length of a spring in place of its extension.",
+    "Changing cm² to m² by dividing by 100. Divide by 10 000.",
+    "Thinking a wider lake gives more pressure. Only depth and density matter."
+   ],
+   "quiz": [
+    "A spring stretches 4 cm with a 10 N load. With 15 N it stretches (still proportional)…",
+    [
+     "5 cm",
+     "6 cm",
+     "9 cm",
+     "10 cm"
+    ],
+    1,
+    "1.5 times the load gives 1.5 times the extension."
+   ]
+  },
+  "P6": {
+   "lead": "Follow the energy. If you can say where it starts and where it ends, you can answer most of these.",
+   "ideas": [
+    "Name energy stores and transfers",
+    "Swap between gravitational potential and kinetic energy",
+    "Use conservation of energy",
+    "Read Sankey diagrams and find efficiency"
+   ],
+   "eq": [
+    "Eₖ = ½mv²",
+    "ΔEₚ = mgΔh"
+   ],
+   "ex": [
+    "A 0.50 kg ball falls 3.2 m. Ignore air resistance. How fast is it moving at the bottom (g = 9.8 N/kg)?",
+    [
+     "Energy lost = mgΔh = 0.50 × 9.8 × 3.2 = 15.7 J",
+     "½ × 0.50 × v² = 15.7, so v² = 62.7",
+     "v = 7.9 m/s"
+    ]
+   ],
+   "slips": [
+    "Saying energy is lost. It is transferred, often to the thermal store.",
+    "Forgetting to square v, or squaring the mass too.",
+    "Using the length of a slope in place of the height."
+   ],
+   "quiz": [
+    "A car doubles its speed. Its kinetic energy becomes…",
+    [
+     "the same",
+     "2 times",
+     "4 times",
+     "8 times"
+    ],
+    2,
+    "The speed is squared: 2² = 4."
+   ]
+  },
+  "P7": {
+   "lead": "Few questions, but easy marks. Know how each resource makes electricity and one good and one bad point about each.",
+   "ideas": [
+    "Describe how power stations use steam, turbines and generators",
+    "Compare renewable and non-renewable resources",
+    "Say which resources start with the Sun",
+    "Discuss cost, reliability and the environment"
+   ],
+   "eq": [
+    "efficiency = useful energy output ÷ total energy input × 100%"
+   ],
+   "ex": [
+    "A wind turbine takes in 5000 J from the wind and gives 2000 J of electrical energy. Find its efficiency.",
+    [
+     "efficiency = useful ÷ total × 100%",
+     "= 2000 ÷ 5000 × 100%",
+     "= 40%"
+    ]
+   ],
+   "slips": [
+    "Writing “it is cheap” with no detail. Say which cost.",
+    "Calling nuclear power renewable.",
+    "Forgetting that geothermal, nuclear and tidal energy do not come from the Sun’s radiation."
+   ],
+   "quiz": [
+    "Which resource does NOT depend on the Sun?",
+    [
+     "wind",
+     "waves",
+     "geothermal",
+     "fossil fuels"
+    ],
+    2,
+    "Geothermal energy comes from inside the Earth."
+   ]
+  },
+  "P8": {
+   "lead": "Work is force times distance. Power is how fast you do it. Questions often hide one inside the other.",
+   "ideas": [
+    "Find work done by a force",
+    "Link work to energy transferred",
+    "Find power and efficiency",
+    "Compare two machines that do the same job"
+   ],
+   "eq": [
+    "W = F × d",
+    "P = W ÷ t"
+   ],
+   "ex": [
+    "A motor lifts a 25 kg load by 8.0 m in 14 s (g = 9.8 N/kg). Find the useful power.",
+    [
+     "Force = 25 × 9.8 = 245 N",
+     "Work = 245 × 8.0 = 1960 J",
+     "P = 1960 ÷ 14 = 140 W"
+    ]
+   ],
+   "slips": [
+    "Using mass as the force when lifting.",
+    "Counting a distance that is not along the force.",
+    "Thinking a faster lift does more work. It needs more power."
+   ],
+   "quiz": [
+    "Two people climb the same stairs. They have equal weight. The faster one has…",
+    [
+     "more work done",
+     "more power",
+     "less energy",
+     "less work done"
+    ],
+    1,
+    "The work is the same, but it is done in less time."
+   ]
+  },
+  "P9": {
+   "lead": "One of the most asked topics of all. Picture tiny moving balls and most answers write themselves.",
+   "ideas": [
+    "Compare solids, liquids and gases",
+    "Explain Brownian motion and gas pressure",
+    "Explain evaporation and cooling",
+    "Use pV = constant and change °C to K"
+   ],
+   "eq": [
+    "p₁V₁ = p₂V₂",
+    "T (K) = θ (°C) + 273"
+   ],
+   "ex": [
+    "A syringe holds 60 cm³ of air at 100 kPa. The air is squeezed slowly to 24 cm³. Find the new pressure.",
+    [
+     "p₁V₁ = p₂V₂ at constant temperature",
+     "100 × 60 = p₂ × 24",
+     "p₂ = 250 kPa"
+    ]
+   ],
+   "slips": [
+    "Saying particles expand. They move further apart.",
+    "Leaving out the wall when explaining pressure.",
+    "Mixing up evaporation and boiling."
+   ],
+   "quiz": [
+    "A sealed can of gas is heated. The particles…",
+    [
+     "get larger",
+     "move faster and hit the walls harder",
+     "stop moving",
+     "become more in number"
+    ],
+    1,
+    "Faster particles hit harder and more often, so the pressure goes up."
+   ]
+  },
+  "P10": {
+   "lead": "Expansion, heating and changing state. The key equation is simple, so the marks hide in the temperature change.",
+   "ideas": [
+    "Explain thermal expansion and its uses",
+    "Use specific heat capacity",
+    "Explain why temperature stays constant during a change of state",
+    "Describe an experiment and where energy escapes"
+   ],
+   "eq": [
+    "ΔE = mcΔθ"
+   ],
+   "ex": [
+    "A 2.0 kW kettle heats 1.5 kg of water from 20 °C to 100 °C (c = 4200 J/(kg °C)). Find the shortest time.",
+    [
+     "ΔE = 1.5 × 4200 × 80 = 504 000 J",
+     "t = E ÷ P = 504 000 ÷ 2000",
+     "t = 250 s, a little over 4 minutes"
+    ]
+   ],
+   "slips": [
+    "Using the final temperature in place of the change.",
+    "Saying particles get faster while ice melts. The energy goes into separating them.",
+    "Mixing J/(g °C) with kilograms."
+   ],
+   "quiz": [
+    "While water boils, its temperature…",
+    [
+     "rises steadily",
+     "stays the same",
+     "falls",
+     "rises then falls"
+    ],
+    1,
+    "The energy is used to separate the particles, not to raise the temperature."
+   ]
+  },
+  "P11": {
+   "lead": "Conduction, convection, radiation. The skill is choosing the right one and then giving the reason.",
+   "ideas": [
+    "Explain conduction with vibrating particles and free electrons",
+    "Explain convection with density",
+    "Compare black, white, dull and shiny surfaces",
+    "Explain insulation in homes and flasks"
+   ],
+   "eq": [
+    "No equation: answers are in words"
+   ],
+   "ex": [
+    "Why does a vacuum flask keep tea hot?",
+    [
+     "The vacuum has no particles, so no conduction or convection across it",
+     "The silvered walls reflect infrared radiation back in",
+     "The stopper stops evaporation and convection at the top"
+    ]
+   ],
+   "slips": [
+    "Writing “heat rises”. Say the warm fluid expands, becomes less dense and rises.",
+    "Saying shiny surfaces are good emitters. They are poor emitters and good reflectors.",
+    "Forgetting that radiation needs no particles."
+   ],
+   "quiz": [
+    "Why are metals good conductors?",
+    [
+     "They are shiny",
+     "They have free electrons",
+     "They are dense",
+     "They are cold"
+    ],
+    1,
+    "Free electrons move through the metal and carry energy quickly."
+   ]
+  },
+  "P12": {
+   "lead": "Sound is a push that travels. Echoes are the favourite question, and the there-and-back trap is the favourite mistake.",
+   "ideas": [
+    "Describe sound as a longitudinal wave",
+    "Link pitch to frequency and loudness to amplitude",
+    "Use echoes to find distances",
+    "Give uses of ultrasound"
+   ],
+   "eq": [
+    "v = fλ",
+    "distance = v × t ÷ 2 (for an echo)"
+   ],
+   "ex": [
+    "A ship hears the echo of a pulse from the sea bed after 0.40 s. Sound travels at 1500 m/s in water. How deep is the sea?",
+    [
+     "Distance there and back = 1500 × 0.40 = 600 m",
+     "Depth = 600 ÷ 2",
+     "= 300 m"
+    ]
+   ],
+   "slips": [
+    "Forgetting to halve the distance.",
+    "Saying a louder sound has a higher pitch.",
+    "Saying sound can travel through a vacuum."
+   ],
+   "quiz": [
+    "A guitar string is tightened and its pitch goes up. What has increased?",
+    [
+     "amplitude",
+     "frequency",
+     "the speed of light",
+     "loudness"
+    ],
+    1,
+    "Higher pitch means higher frequency."
+   ]
+  },
+  "P13": {
+   "lead": "One of the three most asked topics in Paper 2. Take a ruler, draw the normal, and half the work is done.",
+   "ideas": [
+    "Reflect rays and place mirror images",
+    "Refract rays and use refractive index",
+    "Use the critical angle and total internal reflection",
+    "Draw lens diagrams and explain sight correction"
+   ],
+   "eq": [
+    "n = sin i ÷ sin r",
+    "n = 1 ÷ sin c"
+   ],
+   "ex": [
+    "Light goes from air into glass (n = 1.5) at 40° to the normal. Find the angle of refraction.",
+    [
+     "sin r = sin i ÷ n = sin 40° ÷ 1.5",
+     "= 0.643 ÷ 1.5 = 0.429",
+     "r = 25°"
+    ]
+   ],
+   "slips": [
+    "Measuring angles from the surface. Always use the normal.",
+    "Bending the ray the wrong way. Slower means towards the normal.",
+    "Leaving out arrows on rays."
+   ],
+   "quiz": [
+    "Total internal reflection can happen when light goes from…",
+    [
+     "air to glass",
+     "glass to air",
+     "air to water",
+     "vacuum to glass"
+    ],
+    1,
+    "The light must be in the denser material and hit at more than the critical angle."
+   ]
+  },
+  "P14": {
+   "lead": "Waves carry energy without carrying matter. Know four words well (amplitude, wavelength, frequency, speed) and the rest follows.",
+   "ideas": [
+    "Label a wave and count wavelengths",
+    "Compare transverse and longitudinal waves",
+    "Use v = fλ",
+    "Draw reflection, refraction and diffraction in a ripple tank"
+   ],
+   "eq": [
+    "v = fλ",
+    "f = 1 ÷ T"
+   ],
+   "ex": [
+    "Water waves travel 6.0 m in 4.0 s. Their crests are 0.30 m apart. Find the frequency.",
+    [
+     "v = 6.0 ÷ 4.0 = 1.5 m/s",
+     "f = v ÷ λ = 1.5 ÷ 0.30",
+     "f = 5.0 Hz"
+    ]
+   ],
+   "slips": [
+    "Measuring amplitude from crest to trough. It is from the middle to a crest.",
+    "Changing the frequency when a wave slows down. Only the speed and wavelength change.",
+    "Drawing no spreading at a narrow gap."
+   ],
+   "quiz": [
+    "A wave enters shallow water and slows down. Its wavelength…",
+    [
+     "increases",
+     "decreases",
+     "stays the same",
+     "becomes zero"
+    ],
+    1,
+    "The frequency stays the same, so a lower speed means a shorter wavelength."
+   ]
+  },
+  "P15": {
+   "lead": "Seven groups in order, one speed, and a use and a danger for each. This is a topic you can finish in an evening.",
+   "ideas": [
+    "Put the regions in order of wavelength or frequency",
+    "Give uses of each region",
+    "Explain harmful effects",
+    "Compare analogue and digital signals"
+   ],
+   "eq": [
+    "v = fλ, with v = 3.0 × 10⁸ m/s in a vacuum"
+   ],
+   "ex": [
+    "A radio station uses a frequency of 100 MHz. Find the wavelength.",
+    [
+     "f = 100 × 10⁶ Hz = 1.0 × 10⁸ Hz",
+     "λ = 3.0 × 10⁸ ÷ 1.0 × 10⁸",
+     "λ = 3.0 m"
+    ]
+   ],
+   "slips": [
+    "Putting radio waves at the high-frequency end. They have the lowest.",
+    "Saying X-rays travel faster than light. All have the same speed in a vacuum.",
+    "Mixing up microwaves and infrared in a list of uses."
+   ],
+   "quiz": [
+    "Which region has the highest frequency?",
+    [
+     "radio",
+     "infrared",
+     "visible light",
+     "gamma rays"
+    ],
+    3,
+    "Gamma rays have the shortest wavelength and the highest frequency."
+   ]
+  },
+  "P16": {
+   "lead": "Poles, field lines and the difference between iron and steel. Short questions, quick marks.",
+   "ideas": [
+    "Draw the field around a bar magnet",
+    "Plot a field with a compass",
+    "Compare soft iron and steel",
+    "Compare permanent magnets and electromagnets"
+   ],
+   "eq": [
+    "No equation: draw and describe"
+   ],
+   "ex": [
+    "How can you tell a magnet from a plain iron bar with a second magnet?",
+    [
+     "Bring one pole of the known magnet to each end in turn",
+     "A plain iron bar is attracted at both ends",
+     "A magnet is repelled at one end. Only repulsion proves it is a magnet"
+    ]
+   ],
+   "slips": [
+    "Using attraction as proof of a magnet.",
+    "Drawing field lines that cross.",
+    "Choosing steel for an electromagnet core. Soft iron loses its magnetism quickly."
+   ],
+   "quiz": [
+    "Which material is best for the core of an electromagnet?",
+    [
+     "steel",
+     "copper",
+     "soft iron",
+     "plastic"
+    ],
+    2,
+    "It is easy to magnetise and loses its magnetism when the current stops."
+   ]
+  },
+  "P17": {
+   "lead": "Rub, charge, attract, repel. Everything here comes from one fact: electrons move and protons do not.",
+   "ideas": [
+    "Explain charging by friction",
+    "Use attraction and repulsion",
+    "Draw fields around charges and between plates",
+    "Compare conductors and insulators"
+   ],
+   "eq": [
+    "Q in coulombs (C)"
+   ],
+   "ex": [
+    "A balloon rubbed on a jumper sticks to a wall. Explain why.",
+    [
+     "Electrons move from the jumper to the balloon, so it becomes negative",
+     "It repels electrons in the surface of the wall",
+     "The surface is left positive, so the balloon is attracted"
+    ]
+   ],
+   "slips": [
+    "Saying positive charge was rubbed off.",
+    "Drawing field arrows towards a positive charge. They point away from it.",
+    "Leaving “force” out of the definition of an electric field."
+   ],
+   "quiz": [
+    "A rod becomes positive when rubbed. It has…",
+    [
+     "gained protons",
+     "lost electrons",
+     "gained electrons",
+     "lost protons"
+    ],
+    1,
+    "Losing electrons leaves more positive charge than negative."
+   ]
+  },
+  "P18": {
+   "lead": "Current, voltage, resistance, power. Four quantities, a few equations, and a lot of marks.",
+   "ideas": [
+    "Define current, e.m.f. and p.d.",
+    "Use V = IR and explain wire length and thickness",
+    "Use power and energy equations",
+    "Work out the cost of electricity in kWh"
+   ],
+   "eq": [
+    "I = Q ÷ t",
+    "V = W ÷ Q",
+    "R = V ÷ I",
+    "P = IV",
+    "E = IVt"
+   ],
+   "ex": [
+    "A 12 V heater draws 3.5 A for 10 minutes. How much energy does it transfer?",
+    [
+     "t = 10 × 60 = 600 s",
+     "E = IVt = 3.5 × 12 × 600",
+     "E = 25 200 J, about 25 kJ"
+    ]
+   ],
+   "slips": [
+    "Leaving minutes or hours in the equation.",
+    "Saying current is used up in a lamp.",
+    "Halving the diameter and expecting double the resistance. The area is a quarter, so it is 4 times."
+   ],
+   "quiz": [
+    "A wire is replaced by one twice as long and the same thickness. Its resistance…",
+    [
+     "halves",
+     "stays the same",
+     "doubles",
+     "is 4 times as large"
+    ],
+    2,
+    "Resistance is proportional to length."
+   ]
+  },
+  "P19": {
+   "lead": "Series or parallel? Decide that first, then the rules tell you what is shared and what is the same.",
+   "ideas": [
+    "Use the current and p.d. rules",
+    "Add resistors in series and in parallel",
+    "Explain LDR, thermistor and diode circuits",
+    "Choose fuses and explain earthing"
+   ],
+   "eq": [
+    "Series: R = R₁ + R₂",
+    "Parallel: 1/R = 1/R₁ + 1/R₂"
+   ],
+   "ex": [
+    "A 6.0 Ω and a 3.0 Ω resistor are in parallel across 12 V. Find the total current.",
+    [
+     "1/R = 1/6.0 + 1/3.0 = 1/2.0, so R = 2.0 Ω",
+     "I = V ÷ R = 12 ÷ 2.0",
+     "I = 6.0 A. Check: 2.0 A + 4.0 A = 6.0 A"
+    ]
+   ],
+   "slips": [
+    "Expecting parallel resistance to be larger. It is smaller than the smallest branch.",
+    "Putting the voltmeter in series.",
+    "Choosing a fuse below the working current."
+   ],
+   "quiz": [
+    "A second lamp is added in parallel. The current from the battery…",
+    [
+     "falls",
+     "stays the same",
+     "rises",
+     "becomes zero"
+    ],
+    2,
+    "There is another path, so the total resistance falls and the current rises."
+   ]
+  },
+  "P20": {
+   "lead": "A current in a magnetic field feels a push. Give Fleming your left hand and the motor makes sense.",
+   "ideas": [
+    "Draw the field around a wire and a solenoid",
+    "Use Fleming’s left-hand rule",
+    "Explain the split-ring commutator",
+    "Say how to make a motor turn faster"
+   ],
+   "eq": [
+    "Left hand: thumb = force, first finger = field, second finger = current"
+   ],
+   "ex": [
+    "A d.c. motor turns too slowly. Give three ways to speed it up.",
+    [
+     "Increase the current",
+     "Use a stronger magnet",
+     "Put more turns on the coil"
+    ]
+   ],
+   "slips": [
+    "Using the right-hand rule for a motor.",
+    "Saying a “bigger magnet”. Say stronger.",
+    "Forgetting that current direction means positive to negative."
+   ],
+   "quiz": [
+    "You reverse both the current and the magnetic field. The force…",
+    [
+     "reverses",
+     "stays in the same direction",
+     "doubles",
+     "becomes zero"
+    ],
+    1,
+    "Each change reverses the force, so two changes cancel."
+   ]
+  },
+  "P21": {
+   "lead": "Move a magnet near a coil and a voltage appears. This idea runs generators, transformers and the whole power grid.",
+   "ideas": [
+    "Say what changes the size of an induced e.m.f.",
+    "Explain an a.c. generator",
+    "Use the transformer equation",
+    "Explain high-voltage transmission"
+   ],
+   "eq": [
+    "Vₚ ÷ Vₛ = Nₚ ÷ Nₛ",
+    "IₚVₚ = IₛVₛ (100% efficient)",
+    "P lost = I²R"
+   ],
+   "ex": [
+    "A transformer has 800 turns on the primary and 40 on the secondary. The input is 240 V. Find the output.",
+    [
+     "Vₛ = Vₚ × Nₛ ÷ Nₚ",
+     "= 240 × 40 ÷ 800",
+     "= 12 V (a step-down transformer)"
+    ]
+   ],
+   "slips": [
+    "Saying a transformer works with d.c. The field must change.",
+    "Saying the current flows through the core.",
+    "Explaining transmission with voltage alone. Mention the smaller current."
+   ],
+   "quiz": [
+    "A magnet rests inside a coil. The induced e.m.f. is…",
+    [
+     "large",
+     "small but steady",
+     "zero",
+     "growing"
+    ],
+    2,
+    "Nothing is changing, so nothing is induced."
+   ]
+  },
+  "P22": {
+   "lead": "What is an atom made of, and how do we know? Small numbers, careful notation, steady marks.",
+   "ideas": [
+    "Describe the nucleus and electrons",
+    "Explain what α-scattering showed",
+    "Read and write nuclide notation",
+    "Compare isotopes, fission and fusion"
+   ],
+   "eq": [
+    "nucleon number A = protons + neutrons"
+   ],
+   "ex": [
+    "How many neutrons are in a nucleus of ²³Na, which has a proton number of 11?",
+    [
+     "Nucleon number = 23",
+     "Neutrons = 23 − 11",
+     "= 12"
+    ]
+   ],
+   "slips": [
+    "Giving A as the number of neutrons.",
+    "Saying most α-particles bounce back. Most go straight through.",
+    "Mixing up fission (splitting) and fusion (joining)."
+   ],
+   "quiz": [
+    "Isotopes of an element have different numbers of…",
+    [
+     "protons",
+     "electrons in a neutral atom",
+     "neutrons",
+     "nuclei"
+    ],
+    2,
+    "The proton number is what makes it that element."
+   ]
+  },
+  "P23": {
+   "lead": "One of the three most asked topics in Paper 2. Learn one table (α, β, γ) and one skill (halving), and you are most of the way.",
+   "ideas": [
+    "Compare α, β and γ",
+    "Subtract background radiation",
+    "Find half-life from a table or graph",
+    "Write decay equations and explain safe uses"
+   ],
+   "eq": [
+    "α-decay: A − 4, Z − 2",
+    "β-decay: A same, Z + 1"
+   ],
+   "ex": [
+    "A source gives 340 counts/min. Background is 20 counts/min. The half-life is 3 hours. What will the detector read after 6 hours?",
+    [
+     "Source only = 340 − 20 = 320",
+     "6 hours is 2 half-lives: 320 → 160 → 80",
+     "Add background: 80 + 20 = 100 counts/min"
+    ]
+   ],
+   "slips": [
+    "Forgetting to take away the background, or to add it back.",
+    "Saying γ is the most ionising. α is.",
+    "Saying a source is finished after two half-lives. A quarter is left."
+   ],
+   "quiz": [
+    "Which radiation is stopped by a few millimetres of aluminium but not by paper?",
+    [
+     "α",
+     "β",
+     "γ",
+     "none"
+    ],
+    1,
+    "Paper stops α, aluminium stops β, and thick lead reduces γ."
+   ]
+  },
+  "P24": {
+   "lead": "Days, seasons, moons and orbits. Imagine the view from space and the explanations come easily.",
+   "ideas": [
+    "Explain day and night, seasons and phases of the Moon",
+    "Put the planets in order",
+    "Find orbital speed",
+    "Explain how gravity and distance change an orbit"
+   ],
+   "eq": [
+    "v = 2πr ÷ T"
+   ],
+   "ex": [
+    "A moon orbits at a radius of 4.2 × 10⁸ m in 1.5 × 10⁵ s. Find its speed.",
+    [
+     "v = 2πr ÷ T",
+     "= 2π × 4.2 × 10⁸ ÷ 1.5 × 10⁵",
+     "= 1.8 × 10⁴ m/s"
+    ]
+   ],
+   "slips": [
+    "Explaining seasons by distance from the Sun. It is the tilt of the axis.",
+    "Saying the Moon makes its own light.",
+    "Using the time in days in the speed equation."
+   ],
+   "quiz": [
+    "Planets further from the Sun…",
+    [
+     "orbit faster",
+     "orbit more slowly",
+     "do not orbit",
+     "have shorter years"
+    ],
+    1,
+    "The Sun’s gravitational field is weaker there, so they move more slowly."
+   ]
+  },
+  "P25": {
+   "lead": "From a cloud of gas to a black hole, and out to the edge of what we can see. Learn it as a story.",
+   "ideas": [
+    "Tell the life story of small and massive stars",
+    "Explain redshift and the Big Bang",
+    "Use light-years",
+    "Use the Hubble constant"
+   ],
+   "eq": [
+    "v = H₀d",
+    "1 light-year ≈ 9.5 × 10¹⁵ m"
+   ],
+   "ex": [
+    "A galaxy is 3.0 × 10²⁴ m away. H₀ = 2.2 × 10⁻¹⁸ per second. How fast is it moving away?",
+    [
+     "v = H₀d",
+     "= 2.2 × 10⁻¹⁸ × 3.0 × 10²⁴",
+     "= 6.6 × 10⁶ m/s"
+    ]
+   ],
+   "slips": [
+    "Using a light-year as a time.",
+    "Giving the Sun a supernova. It will become a red giant, then a white dwarf.",
+    "Saying redshift means the galaxy is red."
+   ],
+   "quiz": [
+    "What is left after a star like the Sun has died?",
+    [
+     "a black hole",
+     "a neutron star",
+     "a white dwarf",
+     "a supernova"
+    ],
+    2,
+    "Only much more massive stars leave a neutron star or a black hole."
+   ]
+  }
+ },
+ "questions": [
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 1,
+   "topic": "P6",
+   "marks": 10,
+   "title": "A bouncing ball: weight, energy and speed",
+   "about": "A ball is dropped onto a hard floor. You find its weight, the energy it loses in the fall and its speed at the floor, then think about velocity as a vector.",
+   "how": [
+    "(a) Mass is the amount of matter in an object. It does not depend on where the object is.",
+    "(b) Weight is the pull of gravity: W = mg = 0.18 × 9.8 = 1.8 N. Falling 1.4 m transfers mgΔh = 0.18 × 9.8 × 1.4 = 2.5 J. If all of this becomes kinetic energy, ½mv² = 2.5, so v = √(2 × 2.5 ÷ 0.18) = 5.3 m/s.",
+    "(c) Velocity is a vector. After the bounce the ball moves up, so the direction has changed as well as the size."
+   ],
+   "slips": [
+    "Writing “mass is how heavy it is”. Mass is the amount of matter; weight is a force.",
+    "Forgetting to take the square root at the end of ½mv²."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 2,
+   "topic": "P1",
+   "marks": 6,
+   "title": "Density of a metal sphere",
+   "about": "Find a density from mass and volume, then describe how to measure the volume of the sphere with water.",
+   "how": [
+    "(a) ρ = m ÷ V = 87 ÷ 31 = 2.8 g/cm³ (the same as 2800 kg/m³). The unit comes from the units you divide: g ÷ cm³.",
+    "(b) The sphere pushes aside its own volume of water. So the rise in the water level (reading with sphere − reading without) is the volume of the sphere."
+   ],
+   "slips": [
+    "Leaving out the unit. The question gives a mark for it.",
+    "Saying “read the water level” only once. You need the level before and after, then subtract."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 3,
+   "topic": "P14",
+   "marks": 9,
+   "title": "A wave on a rope and the frequency of red light",
+   "about": "Make and measure a transverse wave on a rope, then use the wave equation for light.",
+   "how": [
+    "(a) In a transverse wave the vibration is at right angles to the direction of travel. The wave travels towards the wall, so the hand must move side to side, parallel to the wall. The figure shows 1.5 wavelengths: 1.5 × 0.80 = 1.2 m.",
+    "(b) Light travels at 3.0 × 10⁸ m/s in air. 670 nm = 6.7 × 10⁻⁷ m, so f = v ÷ λ = 3.0 × 10⁸ ÷ 6.7 × 10⁻⁷ = 4.5 × 10¹⁴ Hz. Light of one frequency is monochromatic."
+   ],
+   "slips": [
+    "Using 670 as the wavelength. Change nanometres to metres first (× 10⁻⁹).",
+    "Counting a half wavelength as a whole one. Crest to next crest is one wavelength."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 4,
+   "topic": "P16",
+   "marks": 7,
+   "title": "Compasses, field lines and an induced current",
+   "about": "Follow the field of a bar magnet with compasses, then explain what happens when a magnet moves near a coil.",
+   "how": [
+    "(a) A magnetic field is a region where a magnetic pole feels a force.",
+    "(b) Field lines leave the N pole and enter the S pole. A compass needle points along the line, so it points away from N and towards S.",
+    "(c) Circle 3 is further from the poles, so the field there is weaker.",
+    "(d) A changing field induces an e.m.f., which drives a current in the coil. The field of this current always opposes the change that made it, here the movement of the magnet."
+   ],
+   "slips": [
+    "Drawing arrows from S to N. Outside the magnet they go from N to S.",
+    "Saying the current is caused by “the magnet”. It is caused by the changing field through the coil."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 5,
+   "topic": "P9",
+   "marks": 7,
+   "title": "Dust in air: Brownian motion and gas pressure",
+   "about": "Explain why dust jumps about at random and why a warmer gas has a higher pressure.",
+   "how": [
+    "(a) This is Brownian motion. Air molecules move fast and in all directions. They hit the dust particles unevenly, so the dust keeps changing direction.",
+    "(b) At a higher temperature the particles move faster. They hit the walls more often and harder, so the force on each unit of area (the pressure) increases.",
+    "(c) Temperature in °C = 296 − 273 = 23 °C."
+   ],
+   "slips": [
+    "Saying dust particles move “because they have energy”. They are pushed by uneven hits from air molecules.",
+    "Writing “particles hit each other more” for pressure. It is the hits on the walls that matter."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 6,
+   "topic": "P17",
+   "marks": 6,
+   "title": "A charged sphere on a thread",
+   "about": "Work out the sign of a charged sphere from how it moves near a charged rod, and explain what happens when they touch.",
+   "how": [
+    "(a) An electric field is a region where an electric charge experiences a force.",
+    "(b) The sphere is pulled towards the negative rod. Opposite charges attract, so the sphere is positive. When they touch, electrons move from the rod to the sphere and cancel its positive charge. The attraction ends and the sphere swings away. Only electrons move, never positive charge."
+   ],
+   "slips": [
+    "Saying positive charge moves. In these solids only electrons move.",
+    "Missing the word “force” in the definition of an electric field."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 7,
+   "topic": "P18",
+   "marks": 8,
+   "title": "A motor and resistor in series: e.m.f. and p.d.",
+   "about": "Use the definition of e.m.f. to find energy and current, then share the voltage around a series circuit.",
+   "how": [
+    "(a) e.m.f. is the work done by the source per unit charge: E = W ÷ Q.",
+    "(b) W = EQ = 6.5 × 4300 = 28 000 J. Current is charge per unit time: I = Q ÷ t = 4300 ÷ (1.8 × 3600) = 0.66 A. The resistor takes V = IR = 0.66 × 2.5 = 1.7 V. In series the p.d.s add up to the e.m.f., so the motor has 6.5 − 1.7 = 4.8 V."
+   ],
+   "slips": [
+    "Leaving the time in hours. Current needs seconds.",
+    "Giving the resistor’s p.d. as the motor’s. The motor gets what is left from the e.m.f."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 8,
+   "topic": "P18",
+   "marks": 9,
+   "title": "A lawnmower: current, trip switch and cost",
+   "about": "Find the current in a mains appliance, explain a trip switch, and work out the cost of using it.",
+   "how": [
+    "(a) I = P ÷ V = 1200 ÷ 230 = 5.2 A. A trip switch breaks the circuit when the current is too high, which protects the user and the wiring. Unlike a fuse, it acts faster and can be reset.",
+    "(b) For kWh, use kW and hours: 1.2 × 0.75 = 0.90 kWh. Cost = 0.90 × 0.34 = USD 0.31."
+   ],
+   "slips": [
+    "Using watts in a kWh calculation. Change to kW first.",
+    "Saying a trip switch “stops electricity”. Say it breaks the circuit when the current is too high."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 9,
+   "topic": "P25",
+   "marks": 9,
+   "title": "A prism, the Milky Way and redshift",
+   "about": "Put colours in order after a prism, then use redshift as evidence for the Big Bang.",
+   "how": [
+    "(a) Red light is refracted least and violet most. So the order from least bent is red, yellow, green, indigo: green is ray 3 and red is ray 1. Leaving the glass, light speeds up and bends away from the normal, so the rays spread out more.",
+    "(b) The Sun emits mostly infrared, visible and ultraviolet. The Milky Way is about 100 000 light-years across.",
+    "(c) Redshifted light has a longer wavelength than when it was emitted, because the galaxy is moving away. More distant galaxies move away faster, so the Universe is expanding and was once very small and dense."
+   ],
+   "slips": [
+    "Mixing up which colour bends most. Violet bends most, red least.",
+    "Saying galaxies “look red”. The wavelength is longer than when the light was emitted."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/26",
+   "n": 10,
+   "topic": "P22",
+   "marks": 9,
+   "title": "Uranium fuel and high-voltage transmission",
+   "about": "Write a nuclide symbol, describe fission, and explain why power is sent at high voltage.",
+   "how": [
+    "(a) Nucleon number = 92 + 143 = 235 (top). Proton number = 92 (bottom).",
+    "(b) A neutron splits the uranium nucleus into smaller nuclei: this is fission. The energy heats water, and the steam turns a turbine and generator.",
+    "(c) For the same power, a higher voltage means a smaller current (P = IV). The loss in the cables is I²R, so it falls sharply. Turns: Ns = Np × Vs ÷ Vp = 240 × 400 000 ÷ 25 000 = 3840, about 3800."
+   ],
+   "slips": [
+    "Putting the neutron number at the top. The top number is protons plus neutrons.",
+    "Saying high voltage “reduces resistance”. It reduces the current, so less energy is lost in the cables."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 1,
+   "topic": "P2",
+   "marks": 6,
+   "title": "Cycling to school: a distance–time graph",
+   "about": "Read distances and speeds from a journey graph and find the maximum speed.",
+   "how": [
+    "(a) Read the final distance on the graph: 1.7 km.",
+    "(b) The gradient of a distance–time graph is the speed. It gets steeper at B (accelerating) and less steep at C and D (decelerating).",
+    "(c) Maximum speed is the steepest gradient, from B to C: (1.25 − 0.40) ÷ (7.5 − 5.0) = 0.34 km/min. Multiply by 60 to change to km/h: 20 km/h."
+   ],
+   "slips": [
+    "Reading a flat line as constant speed. On a distance–time graph, flat means stopped.",
+    "Dividing distance by total time when the question asks for the maximum speed. Use the steepest part."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 2,
+   "topic": "P1",
+   "marks": 9,
+   "title": "Why a steel ship floats",
+   "about": "Compare a solid steel cube with a ship, then find the force needed to accelerate the ship.",
+   "how": [
+    "(a) ρ = m ÷ V, so V = 110 ÷ 7900 = 0.014 m³. The solid cube sinks because steel is denser than sea water. The ship floats because it contains a lot of air, so its average density (steel + air) is less than that of sea water.",
+    "(b) F = ma = 3.5 × 10⁷ × 0.75 = 2.6 × 10⁷ N. This is the resultant force. Water and air resistance act backwards, so the engine must provide the resultant force plus enough to balance the resistance."
+   ],
+   "slips": [
+    "Saying the ship floats “because it is light”. Talk about average density.",
+    "Forgetting that the engine must also balance the resistance of water and air."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 3,
+   "topic": "P5",
+   "marks": 7,
+   "title": "A polar bear on ice: pressure",
+   "about": "Compare the pressure under a bear and a person, then find the pressure change under water.",
+   "how": [
+    "(a) Weight = mg = 590 × 9.8 = 5800 N. Pressure = F ÷ A = 5800 ÷ 1.12 = 5200 Pa. Area ratio = 1.12 ÷ 0.020 = 56. The bear is 590 ÷ 84 = 7.0 times heavier, so the person's pressure is 56 ÷ 7.0 = 8.0 times the bear's. A small area gives a large pressure.",
+    "(b) Δp = ρgΔh = 1030 × 9.8 × 2.50 = 25 000 Pa."
+   ],
+   "slips": [
+    "Using mass in place of weight in p = F ÷ A.",
+    "Thinking the heavier animal always makes the bigger pressure. Area matters as much."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 4,
+   "topic": "P11",
+   "marks": 7,
+   "title": "An outdoor heater and radiation",
+   "about": "Follow energy from a heater to people and a table, and explain what a white cloth changes.",
+   "how": [
+    "(a) The energy reaches the people directly as infrared radiation.",
+    "(b) The table's thermal (internal) store gains energy. Its temperature rises while it absorbs energy faster than it emits it. White is a poor absorber and good reflector of radiation, so with the cloth the table absorbs less than it emits and it cools.",
+    "(c) E = Pt = 2.5 kW × 3 h = 7.5 kWh."
+   ],
+   "slips": [
+    "Answering “convection” outdoors. Warm air rises away; people are warmed by infrared radiation.",
+    "Saying white “absorbs the cold”. White is a poor absorber and a good reflector."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 5,
+   "topic": "P9",
+   "marks": 8,
+   "title": "Air in a car tyre",
+   "about": "Use pV = constant for air pumped into a tyre, then describe gas particles at a lower temperature.",
+   "how": [
+    "(a) At constant temperature pV is constant: V = (1.0 × 10⁵ × 1.02) ÷ (2.6 × 10⁵) = 0.39 m³. Higher pressure, smaller volume.",
+    "(b) Gas particles are far apart, have no regular arrangement, and move fast in random directions. At a lower temperature the particles move more slowly on average, so their kinetic energy, and therefore the internal energy, is less."
+   ],
+   "slips": [
+    "Getting a larger volume at a higher pressure. Check: more pressure, less space.",
+    "Saying the particles get smaller when cooled. They only move more slowly."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 6,
+   "topic": "P13",
+   "marks": 7,
+   "title": "A converging lens and a magnifying glass",
+   "about": "Find the focal length from a full-scale drawing, then place an object so the lens magnifies.",
+   "how": [
+    "(a) The line through the centre of the lens at right angles to it is the principal axis. A ray parallel to this axis passes through the principal focus, so the distance from the lens to where it crosses the axis is the focal length: 1.8 cm. The image is real (the rays really meet) and here the same size as the object.",
+    "(b) A magnifying glass needs the object closer than the focal length, between F and the lens. The image is then virtual: on the same side as the object and further from the lens."
+   ],
+   "slips": [
+    "Measuring to the image, not to the principal focus.",
+    "Putting the object beyond the focal point for a magnifying glass. It must be closer than the focal length."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 7,
+   "topic": "P19",
+   "marks": 7,
+   "title": "A thermistor circuit",
+   "about": "Share the e.m.f. between cells, find the resistance of a thermistor, and predict what cooling does.",
+   "how": [
+    "(a) The two identical cells in series share 9.0 V: 4.5 V each.",
+    "(b) Current is the charge passing a point per unit time.",
+    "(c) Total resistance = V ÷ I = 9.0 ÷ 0.0046 = 1960 Ω. In series resistances add, so the thermistor is 1960 − 480 = 1500 Ω (2 s.f.).",
+    "(d) A colder thermistor has more resistance, so the current falls. The voltmeter is across the cells, so its reading does not change."
+   ],
+   "slips": [
+    "Using 4.6 in place of 0.0046. The current is in milliamps.",
+    "Forgetting to subtract the fixed resistor from the total resistance."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 8,
+   "topic": "P21",
+   "marks": 8,
+   "title": "A step-down transformer and power loss",
+   "about": "Use the turns ratio, find the primary current, and explain why energy is sent at high voltage.",
+   "how": [
+    "(a) Vp = Vs × Np ÷ Ns = 230 × 6200 ÷ 43 = 33 000 V. With 100% efficiency the power in equals the power out, so Ip = P ÷ Vp = 2200 ÷ 33 000 = 0.067 A.",
+    "(b) Power loss = I²R. For the same power, a higher voltage means a smaller current (P = IV). The loss depends on the current squared, so it becomes much smaller."
+   ],
+   "slips": [
+    "Turning the ratio upside down. Check: the side with more turns has the higher voltage.",
+    "Writing that power loss depends on voltage. It is I²R."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 9,
+   "topic": "P23",
+   "marks": 8,
+   "title": "Radiation between charged plates",
+   "about": "Sketch the paths of α and γ between charged plates and say what paper and β-particles change.",
+   "how": [
+    "(a) α-particles are positive, so they curve towards the negative plate, starting where they enter the field. γ-radiation has no charge, so it goes straight on.",
+    "(b) Paper stops α-particles, so there is no α path in the field. γ-rays pass through paper, so their path does not change.",
+    "(c) β-particles are negative electrons. A charge in an electric field feels a force, so they curve towards the positive plate, the opposite way to α."
+   ],
+   "slips": [
+    "Bending the γ path. It has no charge, so it goes straight.",
+    "Starting the curve before the particle reaches the field."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 10,
+   "topic": "P25",
+   "marks": 5,
+   "title": "Planetary nebulae and the colour of light",
+   "about": "Describe the end of a Sun-like star, then link wavelength, colour and frequency.",
+   "how": [
+    "(a) When its hydrogen runs out, a star like the Sun swells into a red giant. It loses its outer layers as a planetary nebula, leaving a white dwarf at the centre.",
+    "(b) Blue light has a shorter wavelength than red light, so 5.0 × 10⁻⁷ m is the blue. f = c ÷ λ = 3.0 × 10⁸ ÷ 5.0 × 10⁻⁷ = 6.0 × 10¹⁴ Hz."
+   ],
+   "slips": [
+    "Sending a small star to a supernova. That is for massive stars.",
+    "Choosing the longer wavelength for blue. Blue is shorter than red."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/26",
+   "n": 11,
+   "topic": "P24",
+   "marks": 8,
+   "title": "The orbit and year of Saturn",
+   "about": "Explain the terms in the orbital speed equation and find how long Saturn takes to go round the Sun.",
+   "how": [
+    "(a) r is the (average) radius of the orbit. T is the orbital period, the time for one orbit. In one period the object travels one circumference, 2πr.",
+    "(b) The orbit is slightly elliptical, so the distance from the Sun and the speed both vary. T = 2πr ÷ v = 2π × 1.4 × 10¹² ÷ 9600 = 9.2 × 10⁸ s. One Earth year is 365 × 24 × 3600 = 3.15 × 10⁷ s, so T = 29 years, about 30."
+   ],
+   "slips": [
+    "Using diameter in place of radius in 2πr.",
+    "Forgetting to change seconds into years at the end."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 1,
+   "topic": "P2",
+   "marks": 8,
+   "title": "A car journey: a speed–time graph",
+   "about": "Describe motion from the shape of a speed–time graph, find the distance, and sort vectors from scalars.",
+   "how": [
+    "(a) On a speed–time graph a straight slope is constant acceleration and a flat line is constant speed. A downward curve that gets steeper is an increasing deceleration. Distance = area under the graph = ½ × 18 × 14 = 126 m, about 130 m.",
+    "(b) A vector has magnitude and direction. Acceleration, electric field strength and weight have a direction. Energy, mass and time do not."
+   ],
+   "slips": [
+    "Writing “the car stops” for a flat line. On a speed–time graph, flat means constant speed.",
+    "Using speed × time under a sloping line. It is a triangle, so take half."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 2,
+   "topic": "P3",
+   "marks": 8,
+   "title": "Satellite, rocket and balloon",
+   "about": "Find the acceleration of a rocket at lift-off and explain gas pressure inside a balloon.",
+   "how": [
+    "(a) The force on an orbiting satellite points to the centre of the orbit, at right angles to its motion. For the rocket, first find the resultant force: 1.9 × 10⁵ − (1.5 × 10⁴ × 9.8) = 43 000 N upwards. Then a = F ÷ m = 43 000 ÷ 1.5 × 10⁴ = 2.9 m/s². Forgetting the weight is the common mistake.",
+    "(b) Moving helium particles hit the balloon wall and bounce back. Their momentum changes, so they push on the wall. Pressure is this force per unit area. Temperature = 228 − 273 = −45 °C."
+   ],
+   "slips": [
+    "Using the thrust alone in F = ma. Subtract the weight first.",
+    "Saying the force on a satellite points along its path. It points to the centre of the orbit."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 3,
+   "topic": "P10",
+   "marks": 7,
+   "title": "The electric shower",
+   "about": "Find the mass of water heated each minute, the energy it gains and the power of the shower.",
+   "how": [
+    "(a) Volume in 4.0 min = 0.0045 × 4.0 = 0.018 m³, so m = ρV = 1000 × 0.018 = 18 kg. E = mcΔθ = 18 × 4200 × (38 − 15) = 1.7 × 10⁶ J. P = E ÷ t = 1.7 × 10⁶ ÷ 240 s = 7200 W.",
+    "(b) With the same power, the water leaves hotter if less water flows each minute, or if it enters warmer."
+   ],
+   "slips": [
+    "Using 38 °C in the equation. You need the temperature change, 23 °C.",
+    "Leaving the time in minutes when finding power."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 4,
+   "topic": "P3",
+   "marks": 8,
+   "title": "Landing safely: impulse",
+   "about": "Use the change in momentum to find the force of landing, and explain why bent knees help.",
+   "how": [
+    "(a) Impulse = force × time for which the force acts. It equals the change in momentum.",
+    "(b) F = Δp ÷ Δt = (55 × 4.6) ÷ 0.95 = 270 N. Bending the knees makes stopping take longer. The change in momentum is the same, so the force is smaller and injury is less likely. Pressure = F ÷ A = 530 ÷ 380 = 1.4 N/cm²."
+   ],
+   "slips": [
+    "Saying bent knees reduce the momentum change. It stays the same; the time gets longer.",
+    "Mixing units of area. Here cm² gives an answer in N/cm²."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 5,
+   "topic": "P9",
+   "marks": 5,
+   "title": "Evaporation, wet skin and washing",
+   "about": "Explain with particles why wet skin feels cold, and how to dry clothes faster.",
+   "how": [
+    "(a) The water takes thermal energy from the skin. The most energetic particles escape from the surface of the water. Those left have a lower average kinetic energy, so the water and the skin cool.",
+    "(b) Evaporation is faster when the air is warmer, when there is more wind, and when the wet surface area is larger. Any two are enough."
+   ],
+   "slips": [
+    "Saying “all the particles speed up and leave”. Only the most energetic ones escape.",
+    "Confusing evaporation with boiling. Evaporation happens at any temperature, from the surface."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 6,
+   "topic": "P13",
+   "marks": 6,
+   "title": "Principal focus and a ray diagram",
+   "about": "Define the principal focus and draw a ray diagram to find an image.",
+   "how": [
+    "(a) Rays parallel to the principal axis meet at the principal focus after passing through a converging lens.",
+    "(b) Use two rays from the top of the object: one through the centre of the lens, which goes straight on, and one parallel to the axis, which bends through F on the far side. The top of the image is where they cross.",
+    "(c) Radio waves have the longest wavelength, so they have the lowest frequency."
+   ],
+   "slips": [
+    "Forgetting “parallel to the principal axis” in the definition.",
+    "Bending the ray through the centre of the lens. It goes straight on."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 7,
+   "topic": "P12",
+   "marks": 6,
+   "title": "How a loudspeaker makes sound",
+   "about": "Explain the motor effect in a loudspeaker, find a wavelength, and define ultrasound.",
+   "how": [
+    "(a) The alternating current in the coil makes a changing magnetic field. This interacts with the field of the permanent magnet, giving a force that keeps reversing. The cone vibrates and makes the air vibrate, which is sound. λ = v ÷ f = 340 ÷ 440 = 0.77 m.",
+    "(b) Ultrasound is sound with a frequency above 20 kHz, too high for humans to hear."
+   ],
+   "slips": [
+    "Using a direct current in the explanation. The force must keep changing direction.",
+    "Dropping the 20 in 20 kHz, or writing 20 Hz."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 8,
+   "topic": "P19",
+   "marks": 10,
+   "title": "Electric field and a thermistor switch",
+   "about": "Draw the field between two plates, then explain how a warm thermistor switches a lamp on with a relay.",
+   "how": [
+    "(a) An electric field is a region where a charge experiences a force. Between parallel plates the field is uniform: straight, evenly spaced lines at right angles to the plates, with arrows from positive to negative.",
+    "(b) Component X is a fuse. When the thermistor warms up its resistance decreases, so it takes a smaller share of the p.d. and the relay coil gets a larger share. The coil's magnetic field gets stronger and closes the switch, so the lamp lights. Q = It = 3.2 × 120 = 380 C."
+   ],
+   "slips": [
+    "Saying the thermistor’s resistance rises when it warms. For this type it falls.",
+    "Jumping to “the lamp lights”. Give each step: resistance, p.d., coil, switch."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 9,
+   "topic": "P23",
+   "marks": 6,
+   "title": "Carbon-14 and background radiation",
+   "about": "Compare isotopes, draw a decay curve and name natural sources of radiation.",
+   "how": [
+    "(a) Isotopes have the same number of protons but different numbers of neutrons. The carbon-14 halves every 5700 years: 16 μg → 8 μg at 5700 years → 4 μg at 11 400 years. The curve gets less steep and never reaches zero.",
+    "(b) Radiation that is always present is background radiation.",
+    "(c) Natural sources include radon gas, rocks and buildings, food and drink, and cosmic rays."
+   ],
+   "slips": [
+    "Drawing the curve down to zero. It halves again and again but never touches the axis.",
+    "Halving the time, not the mass, when plotting points."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 10,
+   "topic": "P23",
+   "marks": 8,
+   "title": "Fission power and other energy resources",
+   "about": "Describe fission and a power station, then find energy resources that do not come from the Sun.",
+   "how": [
+    "(a) A neutron is absorbed by a heavy nucleus. The nucleus splits into two smaller nuclei and releases energy (and more neutrons). The energy heats water to make steam, which drives a turbine and generator. Unlike solar cells, a nuclear station works at night and in any weather. Its waste is radioactive and must be stored safely for a very long time.",
+    "(b) Geothermal energy comes from inside the Earth, and tidal energy comes mainly from the Moon's gravity. Neither has the Sun as its main source."
+   ],
+   "slips": [
+    "Writing “fusion” for a power station. Splitting is fission.",
+    "Saying nuclear power makes carbon dioxide as it runs. Its problem is radioactive waste."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/26",
+   "n": 11,
+   "topic": "P24",
+   "marks": 8,
+   "title": "Jupiter’s year and a distant galaxy",
+   "about": "Match times in the Solar System, find Jupiter’s orbital period and use the Hubble constant.",
+   "how": [
+    "(a) Earth orbits the Sun: 365 days. Earth spins once: 24 hours. Light from the Sun to Earth: 8.3 minutes. Moon orbits Earth: about 1 month.",
+    "(b) T = 2πr ÷ v = 2π × 7.78 × 10⁸ ÷ 4.70 × 10⁴ = 104 000 hours. Divide by 24 × 365 to get 11.9 years.",
+    "(c) A light-year is a distance: how far light travels in one year, 9.5 × 10¹⁵ m. v = H₀d = 2.2 × 10⁻¹⁸ × (1.6 × 10⁸ × 9.5 × 10¹⁵) = 3.3 × 10⁶ m/s. Change light-years to metres first."
+   ],
+   "slips": [
+    "Treating a light-year as a time. It is a distance.",
+    "Putting light-years straight into v = H₀d. Change to metres first."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 1,
+   "topic": "P2",
+   "marks": 9,
+   "title": "A toy aircraft: distance and acceleration",
+   "about": "Read a speed–time graph for distance and acceleration, then find a kinetic energy.",
+   "how": [
+    "(a) A flat line means constant speed. A straight downward slope means constant deceleration. Distance = area = (½ × 18 × 45) + (92 × 45) = 405 + 4140 = 4500 m. Acceleration = gradient = 45 ÷ 18 = 2.5 m/s².",
+    "(b) Ek = ½mv² = ½ × 820 × 60² = 1.5 × 10⁶ J. Square the speed only."
+   ],
+   "slips": [
+    "Taking the whole area as one rectangle. Split it into a triangle and a rectangle.",
+    "Squaring the mass as well as the speed."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 2,
+   "topic": "P4",
+   "marks": 5,
+   "title": "A car brake pedal: moments and pressure",
+   "about": "Balance the moments on a brake pedal and find the area of a piston.",
+   "how": [
+    "(a) Moment = force × perpendicular distance from the pivot = 14 × 19.6 = 274 N cm, about 270 N cm.",
+    "(b) The pedal is in equilibrium, so the moments balance: 72 × d = 274, and d = 3.8 cm.",
+    "(c) p = F ÷ A, so A = 72 ÷ 8.4 × 10⁴ = 8.6 × 10⁻⁴ m²."
+   ],
+   "slips": [
+    "Using a distance that is not measured from the pivot.",
+    "Mixing cm and m. Both sides of a moments equation must use the same unit."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 3,
+   "topic": "P9",
+   "marks": 8,
+   "title": "A rising helium balloon",
+   "about": "Explain gas pressure, find the new volume at a lower pressure, and find the height from an energy.",
+   "how": [
+    "(a) The helium particles move fast and hit the inside of the balloon. Each collision changes a particle's momentum, which gives a force on the wall. Pressure is the total force per unit area.",
+    "(b) Constant temperature, so p₁V₁ = p₂V₂: V = 110 × 12 ÷ 52 = 25 m³. ΔEp = mgΔh, so h = 120 000 ÷ (2.5 × 9.8) = 4900 m. Change kJ to J first."
+   ],
+   "slips": [
+    "Forgetting that pV = constant needs a constant temperature.",
+    "Leaving energy in kJ when the answer must be in metres."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 4,
+   "topic": "P10",
+   "marks": 7,
+   "title": "Heating a pan of water",
+   "about": "Find the energy and power needed to heat water, and compare liquid and gas particles.",
+   "how": [
+    "(a) ΔE = mcΔθ = 200 × 4.2 × (80 − 22) = 48 700 J, about 49 kJ. P = E ÷ t = 49 000 ÷ 41 = 1200 W. The real power must be greater because some energy goes to the pan, the air and the surroundings.",
+    "(b) Gas particles are much further apart than liquid particles, move freely and faster, and have almost no forces between them. Any two differences are enough."
+   ],
+   "slips": [
+    "Adding 273 to a temperature change. A change of 58 °C is also 58 K.",
+    "Saying the real power is lower. It must be higher, because some energy is wasted."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 5,
+   "topic": "P14",
+   "marks": 9,
+   "title": "Water waves and diffraction",
+   "about": "Describe a longitudinal wave, find a frequency, and explain what depth and gap size change.",
+   "how": [
+    "(a) In a longitudinal wave the vibration is parallel to the direction of travel. Sound is an example.",
+    "(b) f = v ÷ λ = 0.12 ÷ 0.016 = 7.5 Hz. In deeper water the wave speeds up. The frequency is set by the source, so it stays the same and the wavelength increases.",
+    "(c) Spreading through a gap is diffraction. Diffraction is greater when the gap is narrower or the wavelength is longer."
+   ],
+   "slips": [
+    "Changing the frequency in deeper water. The source sets it.",
+    "Drawing a new wavelength after a gap. Diffraction changes the shape, not the spacing."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 6,
+   "topic": "P13",
+   "marks": 7,
+   "title": "Mirror image and total internal reflection",
+   "about": "Place an image in a plane mirror, then use a glass block to find refractive index and the critical angle.",
+   "how": [
+    "(a) The image in a plane mirror is as far behind the mirror as the object is in front, directly opposite it. The real ray goes from O to the mirror and then to the eye, with angle of incidence = angle of reflection.",
+    "(b) n = sin i ÷ sin r = sin 25° ÷ sin 28° = 0.90. It is less than 1 because the light goes from glass into the less dense water. The critical angle is the angle of incidence for the ray that refracts along the boundary. Ray X hits at a larger angle, so it is totally internally reflected."
+   ],
+   "slips": [
+    "Drawing the image on the mirror surface. It is as far behind as the object is in front.",
+    "Expecting n to be more than 1 when light goes from glass to water. Here it is less."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 7,
+   "topic": "P19",
+   "marks": 7,
+   "title": "A light sensor circuit",
+   "about": "Find the current and voltmeter reading in an LDR circuit and predict what dim light does.",
+   "how": [
+    "(a) The current in a metal is a flow of electrons.",
+    "(b) X is a light-dependent resistor (LDR). Total resistance = 400 + 240 = 640 Ω, so I = 12 ÷ 640 = 0.019 A. The voltmeter reads IR = 0.01875 × 240 = 4.5 V.",
+    "(c) In dimmer light the LDR's resistance rises, so the current falls. The p.d. across the fixed resistor (V = IR) also falls."
+   ],
+   "slips": [
+    "Using one resistor to find the current. Add both resistances first.",
+    "Rounding the current too early. Keep 0.01875 A for the next step."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 8,
+   "topic": "P21",
+   "marks": 7,
+   "title": "An intruder alarm and a transformer",
+   "about": "Explain an alarm that uses an electromagnet, then a transformer that needs a.c.",
+   "how": [
+    "(a) With the door closed there is a current in the coil. This magnetises the soft-iron bar, which attracts the arm and holds the bell contacts apart. Opening the door stops the current. The soft iron loses its magnetism, the arm springs back and completes the bell circuit.",
+    "(b) Vs = Vp × Ns ÷ Np = 240 × 40 ÷ 360 = 27 V. A transformer needs a changing magnetic field. A direct current gives a steady field, so no e.m.f. is induced."
+   ],
+   "slips": [
+    "Calling the soft-iron bar a permanent magnet. It loses its magnetism when the current stops.",
+    "Saying a transformer “does not accept” d.c. Say that a steady field induces no e.m.f."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 9,
+   "topic": "P20",
+   "marks": 7,
+   "title": "A rolling cylinder and the d.c. motor",
+   "about": "Use Fleming’s left-hand rule for a current in a magnetic field, and explain the commutator.",
+   "how": [
+    "(a) Current flows from the positive terminal of the supply round to the negative, which is clockwise here. Fleming's left-hand rule (thumb = movement, first finger = field, second finger = current) then gives X as south and Y as north. A larger current or a stronger magnetic field gives a larger force.",
+    "(b) The commutator reverses the current in the coil every half turn, so the turning force always acts the same way. The brushes keep the fixed circuit in contact with the turning commutator."
+   ],
+   "slips": [
+    "Using the right hand. Left is for motors, right is for generators.",
+    "Saying the commutator reverses the coil. It reverses the current in the coil."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 10,
+   "topic": "P23",
+   "marks": 7,
+   "title": "Carbon isotopes and dating",
+   "about": "Compare two carbon isotopes, write a β-decay equation and find an age.",
+   "how": [
+    "(a) Both nuclei have 6 protons. Carbon-14 has 8 neutrons and carbon-11 has 5, so carbon-14 has 3 more.",
+    "(b) In β-decay a neutron changes into a proton and an electron. The nucleon number stays at 14 and the proton number goes up by 1 to 7: nitrogen-14 plus a β-particle (0 on top, −1 below).",
+    "(c) 8.0 → 4.0 → 2.0 → 1.0 is three half-lives, so the age is 3 × 5700 = 17 000 years."
+   ],
+   "slips": [
+    "Changing the nucleon number in β-decay. It stays the same.",
+    "Counting the starting value as a half-life. 8 → 4 → 2 → 1 is three steps."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/26",
+   "n": 11,
+   "topic": "P25",
+   "marks": 7,
+   "title": "Fusion in the Sun and a solar cell current",
+   "about": "Describe how the Sun releases energy and find a current from charge and time.",
+   "how": [
+    "(a) The Sun releases energy by nuclear fusion: hydrogen nuclei join to form helium.",
+    "(b) Most of the Sun's radiation is infrared, visible and ultraviolet. All are regions of the electromagnetic spectrum.",
+    "(c) I = Q ÷ t = 240 ÷ 180 = 1.3 A."
+   ],
+   "slips": [
+    "Mixing up fusion and fission. Fusion joins small nuclei.",
+    "Leaving the time in minutes in I = Q ÷ t."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 1,
+   "topic": "P2",
+   "marks": 8,
+   "title": "A train between two stations",
+   "about": "Pick out vectors, describe a journey from its graph and find the distance between stations.",
+   "how": [
+    "(a) Vectors have direction: acceleration and velocity.",
+    "(b) The maximum speed is the height of the flat part, 56 m/s. The train accelerates constantly, moves at constant speed, then decelerates constantly. Distance = area under the graph = (½ × 80 × 56) + (400 × 56) + (½ × 50 × 56) = 26 000 m. The journey takes longer if the maximum speed, the acceleration or the deceleration is lower."
+   ],
+   "slips": [
+    "Calling speed a vector. Velocity is the vector.",
+    "Leaving out one of the two triangles when finding the area."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 2,
+   "topic": "P4",
+   "marks": 7,
+   "title": "Balancing a ruler: the principle of moments",
+   "about": "Say what a resultant force can do, then describe an experiment on moments.",
+   "how": [
+    "(a) A resultant force changes an object's velocity, so it can change its speed or its direction. A force can also change an object's size or shape.",
+    "(b) Balance the ruler at its centre so that its own weight has no moment. Hang a mass on each side and move them until the ruler balances again. Work out force × perpendicular distance from the pivot on each side. The clockwise and anticlockwise moments are equal, so there is no resultant moment."
+   ],
+   "slips": [
+    "Measuring distances from the end of the ruler. Measure from the pivot.",
+    "Taking one set of readings. Repeat with other masses or distances."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 3,
+   "topic": "P6",
+   "marks": 6,
+   "title": "Energy on a skateboard track",
+   "about": "Follow energy down and up a curved track, then find the work done and explain a hard stop.",
+   "how": [
+    "(a) Gravitational potential energy changes to kinetic energy on the way down, then back to gravitational potential energy on the way up. Some is transferred to thermal energy by friction and air resistance.",
+    "(b) Work done = force × distance = mgh = 65 × 9.8 × 2.8 = 1800 J. Force is the change in momentum divided by the time taken: F = Δp ÷ Δt. A very short stopping time gives a large force."
+   ],
+   "slips": [
+    "Saying energy is “lost” or “used up”. Say where it is transferred.",
+    "Forgetting g in mgh."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 4,
+   "topic": "P11",
+   "marks": 8,
+   "title": "A room heater: convection and the right fuse",
+   "about": "Explain how a heater warms a whole room and choose a fuse.",
+   "how": [
+    "(a) Air near the heater warms up, expands and becomes less dense, so it rises. Cooler, denser air sinks to take its place and is heated in turn. This convection current warms the whole room.",
+    "(b) I = P ÷ V = 2000 ÷ 230 = 8.7 A. The fuse must be just above the normal current: 10 A. A 3 A or 5 A fuse would melt in normal use. A 13 A fuse might let too much current flow before it melts."
+   ],
+   "slips": [
+    "Saying “heat rises”. Warm air rises, because it is less dense.",
+    "Choosing the largest fuse to be safe. It should be just above the normal current."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 5,
+   "topic": "P13",
+   "marks": 9,
+   "title": "Light in a soap film",
+   "about": "Define refractive index with speeds, find an angle of refraction and a frequency.",
+   "how": [
+    "(a) Refractive index = speed of light in air ÷ speed of light in the soap film.",
+    "(b) sin r = sin i ÷ n = sin 60° ÷ 1.28 = 0.677, so r = 43°. The film is denser than air, so light slows down and the ray bends towards the normal.",
+    "(c) Monochromatic light has a single frequency. f = v ÷ λ = 3.0 × 10⁸ ÷ 680 × 10⁻⁹ = 4.4 × 10¹⁴ Hz."
+   ],
+   "slips": [
+    "Turning the speed ratio upside down. The refractive index of a soap film is more than 1.",
+    "Multiplying by n when you should divide: sin r = sin i ÷ n."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 6,
+   "topic": "P16",
+   "marks": 4,
+   "title": "A magnetic window cleaner",
+   "about": "Explain how magnets can hold through glass and what field lines tell you.",
+   "how": [
+    "(a) Magnetic materials are attracted to a magnet. Non-magnetic materials, such as glass, are not.",
+    "(b) Steel makes a permanent magnet: once magnetised, it stays magnetised.",
+    "(c) Field lines go from N to S, so the poles that face each other must be opposite. That is why the two parts attract through the glass.",
+    "(d) Where the field lines are closer together, the field is stronger."
+   ],
+   "slips": [
+    "Calling glass a magnetic insulator. It is simply non-magnetic.",
+    "Choosing soft iron for a permanent magnet. Steel keeps its magnetism."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 7,
+   "topic": "P19",
+   "marks": 10,
+   "title": "A diode and heaters in parallel",
+   "about": "Recognise a diode from its graph, then find resistance, energy and total current for two heaters.",
+   "how": [
+    "(a) The graph shows a current in one direction only, so the component is a diode. Its symbol is a triangle pointing to a line, in the direction of the current.",
+    "(b) R = V ÷ I = 230 ÷ 3.9 = 59 Ω. E = IVt = 3.9 × 230 × (5.0 × 60) = 270 000 J. The heaters are in parallel, so each has 230 V and takes 3.9 A. The ammeter reads 3.9 + 3.9 = 7.8 A."
+   ],
+   "slips": [
+    "Sharing 230 V between parallel heaters. Each one gets the full p.d.",
+    "Leaving minutes in E = IVt."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 8,
+   "topic": "P21",
+   "marks": 10,
+   "title": "An a.c. generator and its graph",
+   "about": "Name the parts of a generator, sketch the e.m.f. against time and use a transformer.",
+   "how": [
+    "(a) A is a carbon brush and B is a slip ring. Together they connect the turning coil to the circuit. The soft-iron core makes the magnetic field stronger, so the e.m.f. is larger.",
+    "(b) Two turns per second means one cycle takes 0.5 s. The coil starts where its sides cut the field fastest, so the sine-shaped graph starts at a maximum (or minimum) and is at the opposite peak at 0.25 s.",
+    "(c) High voltage means low current for the same power, so less power (I²R) is lost and thinner cables can be used. Ns = 450 × 300 000 ÷ 25 000 = 5400 turns."
+   ],
+   "slips": [
+    "Calling slip rings a split-ring commutator. That belongs to a d.c. motor.",
+    "Drawing the wrong period. Two turns each second means 0.5 s a turn."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 9,
+   "topic": "P23",
+   "marks": 10,
+   "title": "Strontium-90: decay and half-life",
+   "about": "Explain an unstable nucleus, follow a β-decay and find a half-life from a graph.",
+   "how": [
+    "(a) A stable strontium nucleus has fewer neutrons. Strontium-90 has too many, which makes it unstable. In β-decay a neutron becomes a proton, so the nucleon number stays at 90 and the proton number rises to 39. β-particles ionise atoms in living cells, which can cause harm, so less time near the source means a smaller dose.",
+    "(b) Find the time for the count rate on the graph to halve, for example from 48 to 24. This is about 74 hours. The table also includes background radiation. It has been subtracted for the graph."
+   ],
+   "slips": [
+    "Forgetting to subtract background radiation before finding the half-life.",
+    "Reading the half-life from one point only. Check a second halving."
+   ]
+  },
+  {
+   "paper": "0625/41/M/J/25",
+   "n": 10,
+   "topic": "P24",
+   "marks": 8,
+   "title": "Jupiter and the Earth",
+   "about": "Compare the two planets: what they are made of, their gravity and their speed.",
+   "how": [
+    "(a) Jupiter is a gas giant. The Earth is small and rocky.",
+    "(b) Gravitational field strength is the gravitational force per unit mass: g = W ÷ m. Jupiter has a much larger mass, so its field is stronger.",
+    "(c) Jupiter moves more slowly. It is further from the Sun, where the Sun's gravitational field is weaker."
+   ],
+   "slips": [
+    "Giving gravitational field strength as “the pull of gravity”. It is force per unit mass.",
+    "Thinking a bigger planet orbits faster. Distance from the Sun decides it."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 1,
+   "topic": "P5",
+   "marks": 6,
+   "title": "A stiff spring: the spring constant",
+   "about": "Use a force–extension graph to find a spring constant and a force for compression.",
+   "how": [
+    "(a) k = F ÷ x, the gradient of the line: 5.0 × 10⁴ N/m.",
+    "(b) The graph is still a straight line at 4500 N, so force is still proportional to extension.",
+    "(c) F = kx = 5.0 × 10⁴ × (−0.025) = −1300 N (2 s.f.). The minus sign shows a push, opposite to a stretching force.",
+    "(d) Force is a vector because it has direction as well as size."
+   ],
+   "slips": [
+    "Reading the extension in cm or mm and not changing it to metres.",
+    "Calling the limit of proportionality the breaking point. It is where the line stops being straight."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 2,
+   "topic": "P3",
+   "marks": 7,
+   "title": "Two trolleys that stick together",
+   "about": "Use conservation of momentum to find an unknown mass and a stopping force.",
+   "how": [
+    "(a) Momentum = mass × velocity. B is at rest, so its momentum is zero.",
+    "(b) Momentum is conserved: 0.75 × 0.44 = (0.75 + m) × 0.18. So 0.75 + m = 1.83 and m = 1.1 kg.",
+    "(c) F = Δp ÷ Δt = 0.33 ÷ 2.6 = 0.13 N. The change in momentum is the same, so a smaller force takes a longer time to stop the trolleys."
+   ],
+   "slips": [
+    "Using only the mass of B after the collision. They move together, so add the masses.",
+    "Adding velocities. It is momentum that is conserved."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 3,
+   "topic": "P18",
+   "marks": 11,
+   "title": "A mains heater: radiation, earthing and power",
+   "about": "Explain a shiny reflector and an earth wire, then find the useful energy from two elements.",
+   "how": [
+    "(a) Hot objects give out infrared radiation.",
+    "(b) A shiny surface is a good reflector of radiation, so energy going backwards is reflected into the room.",
+    "(c) If the live wire touches the metal case, a large current flows to earth and melts the fuse. Nobody gets a shock from the case.",
+    "(d) I = V ÷ R = 230 ÷ 89 = 2.6 A in each element. Two in parallel take 5.2 A, so P = IV = 5.2 × 230 = 1200 W. Energy supplied = 1200 × 60 = 72 000 J, and 95% of this is 68 000 J (2 s.f.)."
+   ],
+   "slips": [
+    "Saying the earth wire “takes the shock away” without the fuse. The large current melts the fuse.",
+    "Finding the power of only one element."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 4,
+   "topic": "P2",
+   "marks": 8,
+   "title": "A fast train: acceleration and force",
+   "about": "Define acceleration, change km/h to m/s, and find a time and a force.",
+   "how": [
+    "(a) Acceleration is the change in velocity per unit time. 200 km/h = 200 000 m ÷ 3600 s = 56 m/s. t = Δv ÷ a = 56 ÷ 0.70 = 80 s.",
+    "(b) F = ma = 440 000 × 0.70 = 310 000 N. A headwind acts against the motion, so the resultant force is smaller. The acceleration (or the maximum speed) is lower."
+   ],
+   "slips": [
+    "Dividing by 3600 without multiplying by 1000 first.",
+    "Defining acceleration as “speed ÷ time”. It is the change in velocity per unit time."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 5,
+   "topic": "P19",
+   "marks": 6,
+   "title": "A lamp that lights in the dark",
+   "about": "Sketch how an LDR behaves and explain a circuit that switches a lamp on at night.",
+   "how": [
+    "(a) Resistance falls as light intensity rises, so the graph slopes down from left to right.",
+    "(b) The LDR and the fixed resistor share the e.m.f. In the dark the LDR's resistance is high, so it takes a large share of the p.d. The lamp is in parallel with the LDR, gets the same p.d. and lights. In bright light the LDR's share is too small to light the lamp."
+   ],
+   "slips": [
+    "Drawing the graph going up. More light means less resistance.",
+    "Saying the LDR “sends” current to the lamp. Talk about its share of the p.d."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 6,
+   "topic": "P13",
+   "marks": 9,
+   "title": "Ray diagram for a converging lens",
+   "about": "Draw an image formed by a lens and say what changes when the object is very close.",
+   "how": [
+    "(a) Use two rays from the top of the object: one straight through the centre of the lens, and one parallel to the axis that bends through F. They cross to give the image. The object is between F and 2F (3.0 cm and 6.0 cm), so the image is enlarged, inverted and real.",
+    "(b) Closer than the focal length, the rays spread out after the lens and never meet. The image becomes virtual and upright, as in a magnifying glass."
+   ],
+   "slips": [
+    "Forgetting arrows and using a freehand line. Use a ruler.",
+    "Saying “bigger” only. Give all the features: enlarged, inverted and real."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 7,
+   "topic": "P14",
+   "marks": 10,
+   "title": "Light through a slit and the speed of sound",
+   "about": "Draw diffraction from a scale diagram, then find a wavelength and a time for sound.",
+   "how": [
+    "(a) Waves spreading through a gap is diffraction. Measure one wavelength on the drawing (1.2 cm) and use the scale: 4.8 × 10⁻⁷ m. After the slit the wavefronts are curved, centred on the gap, and the same distance apart, because the wavelength does not change.",
+    "(b) λ = v ÷ f = 330 ÷ 380 = 0.87 m, about 0.9 m. t = distance ÷ speed = 2500 ÷ 330 = 7.6 s."
+   ],
+   "slips": [
+    "Measuring one wavelength only. Measure several and divide.",
+    "Drawing curved waves closer together. The wavelength does not change."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 8,
+   "topic": "P20",
+   "marks": 8,
+   "title": "Force on a rod and parts of a motor",
+   "about": "Find the direction of a force in a magnetic field and explain each part of a d.c. motor.",
+   "how": [
+    "(a) Use Fleming's left-hand rule. The field goes from N to S and the current from + to −. The force is at right angles to both, so here it is downwards.",
+    "(b) Reversing the current reverses the force: it now acts upwards.",
+    "(c) J, the brushes, connect the circuit to the turning part. K, the coil, carries the current and turns. L, the axle, lets the coil turn. M, the split-ring commutator, reverses the current every half turn so the coil keeps turning the same way."
+   ],
+   "slips": [
+    "Mixing the fingers: first finger field, second finger current, thumb motion.",
+    "Writing only the names of parts when the job of each one is asked."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 9,
+   "topic": "P23",
+   "marks": 7,
+   "title": "Strontium-90 measures metal thickness",
+   "about": "Describe an isotope and explain how β-particles can control thickness in a factory.",
+   "how": [
+    "(a) Isotopes are atoms of the same element, with the same number of protons but different numbers of neutrons. Strontium-90 has 38 protons and 90 − 38 = 52 neutrons in the nucleus, and 38 electrons outside it.",
+    "(b) β-particles pass through thin metal, but fewer get through when it is thicker. So the count rate shows the thickness. After 15 years only about 70% of the source is left. The count rate is then lower, so small changes in thickness are harder to detect."
+   ],
+   "slips": [
+    "Saying α-particles would work. They cannot pass through metal.",
+    "Defining isotopes as “different elements”. They are the same element."
+   ]
+  },
+  {
+   "paper": "0625/42/F/M/25",
+   "n": 10,
+   "topic": "P24",
+   "marks": 8,
+   "title": "The Earth’s orbit and the seasons",
+   "about": "Find a time in the Earth’s orbit, explain summer and winter, and find the radius of the orbit.",
+   "how": [
+    "(a) F to G is a quarter of an orbit: 365 ÷ 4 = 91 days.",
+    "(b) It is summer at X when X's half of the Earth is tilted towards the Sun (F). It is winter when it is tilted away (H).",
+    "(c) v = 2πr ÷ T, so r = vT ÷ 2π = 3.0 × 10⁴ × (365 × 24 × 3600) ÷ 2π = 1.5 × 10¹¹ m.",
+    "(d) Moons, asteroids, comets and dwarf planets are also natural objects in the Solar System."
+   ],
+   "slips": [
+    "Explaining seasons by distance from the Sun. It is the tilt.",
+    "Using days in the orbital speed equation. Change to seconds."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 1,
+   "topic": "P2",
+   "marks": 7,
+   "title": "An ice skater slows down",
+   "about": "Read a speed–time graph, find a distance and use a tangent to find deceleration.",
+   "how": [
+    "(a) A flat line on a speed–time graph means constant speed.",
+    "(b) Distance = area under the graph = 11 × 3.0 = 33 m.",
+    "(c) Deceleration is a decrease in velocity per unit time. On a curve, draw a tangent at 9.0 s and find its gradient using two points far apart on the tangent. The size is about 0.6 m/s² (0.50 to 0.70 is accepted)."
+   ],
+   "slips": [
+    "Using a point on the curve ÷ time. The gradient needs a tangent.",
+    "Drawing a very small triangle on the tangent."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 2,
+   "topic": "P4",
+   "marks": 7,
+   "title": "Density of a wooden ruler",
+   "about": "Use the principle of moments to find the weight of a ruler, then its density.",
+   "how": [
+    "(a) Moment = force × perpendicular distance from the pivot.",
+    "(b) A uniform ruler has its centre of gravity at its middle, the 50 cm mark.",
+    "(c) The ruler balances, so the moments are equal: (mg × 8) + (0.12 × 38) = 0.34 × 32. This gives mg = 0.79 N and m = 0.79 ÷ 9.8 = 0.081 kg. Volume = 1.0 × 0.026 × 0.0060 = 1.56 × 10⁻⁴ m³, so ρ = 0.081 ÷ 1.56 × 10⁻⁴ = 520 kg/m³."
+   ],
+   "slips": [
+    "Forgetting the weight of the ruler. It acts at the middle.",
+    "Leaving one length in cm when finding the volume."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 3,
+   "topic": "P3",
+   "marks": 7,
+   "title": "Toy trains collide",
+   "about": "Use conservation of momentum for two trains moving towards each other, then find a force.",
+   "how": [
+    "(a) Momentum = mass × velocity.",
+    "(b) Take right as positive. Before: (0.45 × 0.34) − (0.21 × 0.12) = 0.128 kg m/s. After, the joined mass is 0.66 kg, so v = 0.128 ÷ 0.66 = 0.19 m/s to the right. The velocity of B is negative because it moves left.",
+    "(c) F = Δp ÷ Δt = 0.26 ÷ 2.1 = 0.12 N, against the motion."
+   ],
+   "slips": [
+    "Adding both momenta. They are in opposite directions, so one is negative.",
+    "Giving a speed without a direction when velocity is asked."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 4,
+   "topic": "P11",
+   "marks": 7,
+   "title": "Black and white containers",
+   "about": "Compare how two containers cool, and explain why metals conduct better than wood.",
+   "how": [
+    "(a) Dull black surfaces are better emitters of infrared radiation than shiny white ones, so A cools more. The temperature stays constant when the container gains energy from the surroundings as fast as it loses it. Without the lid, warm air above the water can rise, so energy is also lost by convection.",
+    "(b) Metals contain free electrons, which move through the metal and carry energy quickly. Wood has no free electrons. It passes energy on only by slow vibrations between neighbouring particles."
+   ],
+   "slips": [
+    "Saying black “attracts heat”. Here it is a better emitter.",
+    "Forgetting free electrons when explaining metals."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 5,
+   "topic": "P12",
+   "marks": 9,
+   "title": "Measuring the speed of sound",
+   "about": "Describe an echo experiment, then find the wavelength of a Bluetooth signal.",
+   "how": [
+    "(a) Stand a measured distance (such as 100 m) from a large wall. Clap, and time how long the echo takes with a stopwatch. The sound goes there and back, so speed = 2 × distance ÷ time. Repeat and take an average.",
+    "(b) Bluetooth uses radio waves. All electromagnetic waves travel at 3.0 × 10⁸ m/s in air. λ = v ÷ f = 3.0 × 10⁸ ÷ 2.48 × 10⁹ = 0.12 m (giga = 10⁹)."
+   ],
+   "slips": [
+    "Forgetting that the echo travels there and back.",
+    "Using the speed of sound for Bluetooth. It is a radio wave."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 6,
+   "topic": "P13",
+   "marks": 7,
+   "title": "Finding the object from its image",
+   "about": "Work backwards on a ray diagram, then explain how a lens corrects long sight.",
+   "how": [
+    "(a) Each focal point is 3.0 cm from the centre of the lens. Work backwards from the image: a ray through the centre goes straight on, and a ray that is parallel to the axis on one side passes through F on the other. The object is where the rays cross. An object 6 cm away (twice the focal length) gives an image that is real, inverted and the same size.",
+    "(b) In long sight, rays from a near object would meet behind the retina. A converging lens bends the rays inwards first, so they meet on the retina."
+   ],
+   "slips": [
+    "Placing both focal points on the same side. There is one on each side.",
+    "Choosing a diverging lens for long sight. That is for short sight."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 7,
+   "topic": "P17",
+   "marks": 10,
+   "title": "Static electricity and a kilowatt-hour",
+   "about": "Explain charging by rubbing and define the kilowatt-hour, then use it.",
+   "how": [
+    "(a) An electric field is a region where a charge experiences a force.",
+    "(b) Rubbing moves electrons from the cloth to the rod. The rod gains electrons (negative) and the cloth loses them (positive). Like charges repel, so the hanging rod moves away.",
+    "(c) One kilowatt-hour is the energy transferred in 1 hour at a power of 1 kW. E = Pt = 0.025 kW × 220 h = 5.5 kWh. I = P ÷ V = 25 ÷ 230 = 0.11 A."
+   ],
+   "slips": [
+    "Saying the cloth gains protons. It loses electrons.",
+    "Treating kWh as a unit of power. It is a unit of energy."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 8,
+   "topic": "P21",
+   "marks": 9,
+   "title": "An a.c. generator and a parallel circuit",
+   "about": "Name the generator parts, explain when an e.m.f. is induced, and share current between branches.",
+   "how": [
+    "(a) P and Q are slip rings, and X and Y are brushes. An e.m.f. is induced only while the coil cuts magnetic field lines, so the coil must be turning. A stronger magnet, faster turning or more turns gives a larger e.m.f.",
+    "(b) A and the other branches have the same p.d. B is in a branch with two identical resistors in series, so that branch has twice the resistance and half the current: 1.2 A. The currents in the branches add up to I = 6.0 A. R = V ÷ I = 5.0 ÷ 2.4 = 2.1 Ω."
+   ],
+   "slips": [
+    "Saying an e.m.f. is induced because there is a field. The coil must cut the field lines.",
+    "Assuming equal currents in every branch. More resistance means less current."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 9,
+   "topic": "P23",
+   "marks": 7,
+   "title": "Radiation in hospitals",
+   "about": "Give sources of background radiation and explain why certain isotopes suit certain treatments.",
+   "how": [
+    "(a) Background radiation is always present in the environment. Natural sources include radon gas, rocks and buildings, food and drink, and cosmic rays.",
+    "(b) An α-particle has 4 nucleons and 2 protons: 223 − 4 = 219 and 88 − 2 = 86. α-particles cannot pass through skin, so the source must be inside the body, next to the organ.",
+    "(c) γ-rays pass out of the body, so the detector can pick them up. A short half-life means that little radiation is left after a few days, so the patient's dose is small."
+   ],
+   "slips": [
+    "Choosing α to be detected outside the body. It cannot get out.",
+    "Saying a short half-life is “safer” without a reason. Little radiation is left after a few days."
+   ]
+  },
+  {
+   "paper": "0625/42/M/J/25",
+   "n": 10,
+   "topic": "P25",
+   "marks": 10,
+   "title": "Planet data and supernovae",
+   "about": "Use a table to compare planets, then describe the death of a massive star.",
+   "how": [
+    "(a) B is closest to the Sun because it has the highest surface temperature. D: 93 − 273 = −180 °C. A has the greatest gravitational field strength, so objects there accelerate fastest and fall 2 m in the shortest time.",
+    "(b) A massive star becomes a red supergiant and then explodes as a supernova. This leaves a neutron star or a black hole, and a nebula of hydrogen and new heavier elements that can form new stars. The brightness of a supernova is used to find the distance to its galaxy."
+   ],
+   "slips": [
+    "Adding 273 to go from K to °C. Subtract it.",
+    "Forgetting to quote the data when the question says “explain”."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 1,
+   "topic": "P2",
+   "marks": 7,
+   "title": "Stopping at a red light",
+   "about": "Use a braking graph to find a speed, a stopping distance and a deceleration.",
+   "how": [
+    "(a) Read the graph at 2.0 s: 11.5 m/s.",
+    "(b) Distance = area under the graph = (0.5 × 20) + (½ × 3.5 × 20) = 10 + 35 = 45 m. The first part is the driver's reaction time, when the speed has not changed yet.",
+    "(c) Deceleration = change in speed ÷ time = 20 ÷ (4.0 − 0.5) = 5.7 m/s²."
+   ],
+   "slips": [
+    "Leaving out the distance moved during the reaction time.",
+    "Dividing by 4.0 s. Braking starts at 0.5 s."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 2,
+   "topic": "P3",
+   "marks": 6,
+   "title": "A space capsule loses its nose cone",
+   "about": "Use momentum for a spacecraft that splits, then find its mass from terminal velocity.",
+   "how": [
+    "(a) p = mv = 840 × 7800 = 6.55 × 10⁶ kg m/s.",
+    "(b) Total momentum is conserved. The nose cone takes 120 × 7850 = 9.42 × 10⁵ kg m/s, so the capsule has 5.61 × 10⁶ kg m/s. v = 5.61 × 10⁶ ÷ 720 = 7790 m/s. The cone is pushed forwards, so the capsule slows down slightly.",
+    "(c) At terminal velocity the forces balance, so weight = 120 000 N. m = W ÷ g = 120 000 ÷ 9.8 = 12 000 kg."
+   ],
+   "slips": [
+    "Using the full mass after the split. The capsule is 120 kg lighter.",
+    "Thinking forces are zero at terminal velocity. They are balanced."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 3,
+   "topic": "P8",
+   "marks": 7,
+   "title": "An archer’s arrow",
+   "about": "Find an average force from work done, then the speed of the arrow.",
+   "how": [
+    "(a) Work done = force × distance, so F = 110 ÷ 0.45 = 244 N, about 240 N.",
+    "(b) All 110 J becomes kinetic energy: ½ × 0.030 × v² = 110, so v = √7333 = 86 m/s. In flight the arrow does work against air resistance. Some of its kinetic energy is transferred to thermal energy, so it slows down."
+   ],
+   "slips": [
+    "Using grams for the arrow. Change to kilograms.",
+    "Forgetting that the bow’s energy becomes kinetic energy."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 4,
+   "topic": "P10",
+   "marks": 8,
+   "title": "A copper pan and a hot metal",
+   "about": "Explain conduction in copper, then find a specific heat capacity by mixing.",
+   "how": [
+    "(a) At the hot side the copper ions vibrate more and pass energy to their neighbours. Copper also has free electrons. They gain energy, move through the metal and collide with ions further away, which transfers the energy quickly.",
+    "(b) Specific heat capacity is the energy needed per unit mass per unit temperature rise. Energy lost by the metal = energy gained by the water: 54 × c × (100 − 31) = 50 × 4.2 × (31 − 22) = 1890 J. So c = 1890 ÷ 3726 = 0.51 J/(g °C)."
+   ],
+   "slips": [
+    "Using the same temperature change for metal and water. Each has its own.",
+    "Forgetting “per unit mass” in the definition."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 5,
+   "topic": "P13",
+   "marks": 7,
+   "title": "Lights in a swimming pool",
+   "about": "Follow rays from water to air, use the critical angle and explain total internal reflection.",
+   "how": [
+    "(a) Refractive index is the ratio of the speed of light in air to its speed in water (or sin i ÷ sin r).",
+    "(b) P meets the surface along the normal, so it goes straight on. Q speeds up as it leaves the water, so it bends away from the normal.",
+    "(c) Ray R leaves along the surface, so 49° is the critical angle. n = 1 ÷ sin c = 1 ÷ sin 49° = 1.3.",
+    "(d) S travels from a denser to a less dense medium and its angle of incidence is greater than the critical angle. Both conditions are needed for total internal reflection."
+   ],
+   "slips": [
+    "Bending the ray towards the normal as it leaves the water. It bends away.",
+    "Giving one condition for total internal reflection. There are two."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 6,
+   "topic": "P12",
+   "marks": 6,
+   "title": "Ultrasound under the sea",
+   "about": "Define ultrasound and explain how a ship finds an object with echoes.",
+   "how": [
+    "(a) Ultrasound is sound with a frequency above 20 kHz.",
+    "(b) In a longitudinal wave the vibrations are parallel to the direction of travel.",
+    "(c) A ship sends a pulse of ultrasound down and measures the time until the echo returns. The pulse travels there and back, so depth = speed × time ÷ 2. Other uses are medical scans and finding cracks in materials."
+   ],
+   "slips": [
+    "Forgetting to halve the distance.",
+    "Describing a longitudinal wave as “side to side”. The vibration is along the direction of travel."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 7,
+   "topic": "P19",
+   "marks": 7,
+   "title": "A mixed series and parallel circuit",
+   "about": "Work step by step through a circuit to find a hidden resistance.",
+   "how": [
+    "(a) The ammeter reads 0.50 A.",
+    "(b) V = IR = 0.50 × 6.0 = 3.0 V.",
+    "(c) The p.d.s round the circuit add up to 12 V, so the parallel part has 12 − 3.0 = 9.0 V.",
+    "(d) The current in the 20 Ω resistor is 9.0 ÷ 20 = 0.45 A. The rest, 0.50 − 0.45 = 0.05 A, flows in R. R has the same 9.0 V across it, so R = 9.0 ÷ 0.05 = 180 Ω."
+   ],
+   "slips": [
+    "Giving each part the full 12 V. The 6.0 Ω resistor takes some first.",
+    "Using the total current in one branch. Subtract the other branch."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 8,
+   "topic": "P17",
+   "marks": 8,
+   "title": "Electric fields and lightning",
+   "about": "Draw the field of a negative charge, then use V = W ÷ Q with very large numbers.",
+   "how": [
+    "(a) An electric field is a region where a charge experiences a force. Field lines show the force on a positive charge, so for a negative point charge they are straight, evenly spread and point inwards.",
+    "(b) V = W ÷ Q, so Q = W ÷ V = 4.5 × 10¹¹ J ÷ 2.9 × 10⁸ V = 1600 C. Change MJ to J first (1 MJ = 10⁶ J).",
+    "(c) Q = It = 2.0 × 120 = 240 C."
+   ],
+   "slips": [
+    "Drawing arrows outwards. They point towards a negative charge.",
+    "Missing the powers of ten in MJ and MV."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 9,
+   "topic": "P21",
+   "marks": 9,
+   "title": "How a transformer works",
+   "about": "Explain a transformer step by step, then find a cable current from its power loss.",
+   "how": [
+    "(a) The alternating current in the primary coil makes a changing magnetic field. The iron core carries this field to the secondary coil, where it induces an alternating e.m.f. and so a current. With 20 times more turns the voltage is 20 times larger: 12 × 20 = 240 V.",
+    "(b) P = I²R, so I = √(P ÷ R) = √(1.25 × 10⁻³ ÷ 0.050) = 0.16 A.",
+    "(c) High voltage means low current for the same power. Less energy is wasted heating the cables, and the cables can be thinner and cheaper."
+   ],
+   "slips": [
+    "Saying current flows through the iron core. The core carries the magnetic field.",
+    "Forgetting the square root in I = √(P ÷ R)."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 10,
+   "topic": "P25",
+   "marks": 8,
+   "title": "Light-years and the Hubble constant",
+   "about": "Define a light-year, find the distance to the Sun and get the Hubble constant from a graph.",
+   "how": [
+    "(a) A light-year is the distance light travels in one year. It is a distance, not a time.",
+    "(b) Distance = speed × time = 3.0 × 10⁸ × 490 = 1.5 × 10¹¹ m.",
+    "(c) v = H₀d, so H₀ is the gradient of the best-fit line: 2.5 × 10⁴ ÷ (100 × 10²⁰) = 2.5 × 10⁻¹⁸ per second. Check the units and powers of ten on the axes.",
+    "(d) Light from a galaxy that is moving away reaches us with a longer wavelength than when it was emitted, shifted towards the red."
+   ],
+   "slips": [
+    "Ignoring the powers of ten on the graph axes.",
+    "Using one data point. Use the best-fit line."
+   ]
+  },
+  {
+   "paper": "0625/43/M/J/25",
+   "n": 11,
+   "topic": "P23",
+   "marks": 7,
+   "title": "Half-life and a β-decay equation",
+   "about": "Define half-life, complete a decay equation and compare ionising power.",
+   "how": [
+    "(a) Half-life is the time for half the nuclei in a sample to decay.",
+    "(b) In β-decay a neutron changes into a proton and an electron. The nucleon number stays at 234 and the proton number rises from 91 to 92: uranium-234 plus a β-particle (0 on top, −1 below).",
+    "(c) An α-particle has twice the charge of a β-particle and more kinetic energy, so it removes electrons from more of the atoms it passes."
+   ],
+   "slips": [
+    "Defining half-life as “half the time to decay”. It is the time for half the nuclei to decay.",
+    "Lowering the proton number in β-decay. It goes up by 1."
+   ]
+  }
+ ],
+ "mcq": {
+  "0625/21/M/J/25": [
+   "P2",
+   "P3",
+   "P1",
+   "P1",
+   "P5",
+   "P4",
+   "P3",
+   "P3",
+   "P5",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P9",
+   "P11",
+   "P11",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P17",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P20",
+   "P21",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/21/O/N/25": [
+   "P1",
+   "P2",
+   "P3",
+   "P1",
+   "P5",
+   "P4",
+   "P3",
+   "P6",
+   "P5",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P11",
+   "P11",
+   "P11",
+   "P13",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P20",
+   "P21",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P24",
+   "P25"
+  ],
+  "0625/22/F/M/25": [
+   "P3",
+   "P2",
+   "P2",
+   "P3",
+   "P5",
+   "P3",
+   "P5",
+   "P3",
+   "P6",
+   "P7",
+   "P11",
+   "P6",
+   "P9",
+   "P10",
+   "P10",
+   "P9",
+   "P9",
+   "P11",
+   "P14",
+   "P12",
+   "P13",
+   "P13",
+   "P13",
+   "P17",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P21",
+   "P21",
+   "P23",
+   "P23",
+   "P23",
+   "P23",
+   "P23",
+   "P3",
+   "P25"
+  ],
+  "0625/22/M/J/25": [
+   "P1",
+   "P2",
+   "P2",
+   "P3",
+   "P1",
+   "P5",
+   "P3",
+   "P6",
+   "P7",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P11",
+   "P11",
+   "P14",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P12",
+   "P17",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P20",
+   "P21",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/22/O/N/25": [
+   "P1",
+   "P2",
+   "P3",
+   "P1",
+   "P4",
+   "P3",
+   "P6",
+   "P7",
+   "P5",
+   "P9",
+   "P10",
+   "P10",
+   "P10",
+   "P10",
+   "P11",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P13",
+   "P12",
+   "P16",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P20",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/23/M/J/25": [
+   "P1",
+   "P2",
+   "P2",
+   "P3",
+   "P1",
+   "P3",
+   "P3",
+   "P3",
+   "P6",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P11",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P12",
+   "P16",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P20",
+   "P23",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P24"
+  ],
+  "0625/23/O/N/25": [
+   "P1",
+   "P2",
+   "P3",
+   "P1",
+   "P1",
+   "P3",
+   "P4",
+   "P3",
+   "P6",
+   "P7",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P11",
+   "P11",
+   "P11",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P20",
+   "P17",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P21",
+   "P23",
+   "P23",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/21/O/N/24": [
+   "P1",
+   "P2",
+   "P3",
+   "P2",
+   "P3",
+   "P4",
+   "P3",
+   "P7",
+   "P6",
+   "P6",
+   "P5",
+   "P9",
+   "P10",
+   "P9",
+   "P10",
+   "P10",
+   "P14",
+   "P13",
+   "P14",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P21",
+   "P20",
+   "P21",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/22/F/M/24": [
+   "P1",
+   "P3",
+   "P6",
+   "P1",
+   "P1",
+   "P4",
+   "P3",
+   "P5",
+   "P9",
+   "P11",
+   "P11",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P14",
+   "P13",
+   "P12",
+   "P13",
+   "P13",
+   "P13",
+   "P13",
+   "P17",
+   "P18",
+   "P21",
+   "P16",
+   "P18",
+   "P19",
+   "P19",
+   "P22",
+   "P23",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P24",
+   "P25",
+   "P24"
+  ],
+  "0625/22/M/J/24": [
+   "P1",
+   "P2",
+   "P3",
+   "P1",
+   "P4",
+   "P3",
+   "P7",
+   "P5",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P10",
+   "P11",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P15",
+   "P16",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/22/O/N/24": [
+   "P3",
+   "P2",
+   "P2",
+   "P3",
+   "P1",
+   "P4",
+   "P3",
+   "P7",
+   "P6",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P11",
+   "P14",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P20",
+   "P17",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P20",
+   "P20",
+   "P23",
+   "P23",
+   "P23",
+   "P25",
+   "P24",
+   "P25"
+  ],
+  "0625/23/M/J/24": [
+   "P1",
+   "P1",
+   "P2",
+   "P2",
+   "P3",
+   "P3",
+   "P3",
+   "P5",
+   "P9",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P9",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P16",
+   "P17",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P21",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/23/O/N/24": [
+   "P1",
+   "P2",
+   "P3",
+   "P1",
+   "P3",
+   "P4",
+   "P3",
+   "P7",
+   "P6",
+   "P6",
+   "P5",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P11",
+   "P14",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P17",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P20",
+   "P20",
+   "P21",
+   "P23",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/21/M/J/23": [
+   "P3",
+   "P2",
+   "P2",
+   "P3",
+   "P1",
+   "P1",
+   "P3",
+   "P4",
+   "P3",
+   "P6",
+   "P6",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P11",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P17",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P20",
+   "P21",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P24",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/21/O/N/23": [
+   "P3",
+   "P2",
+   "P2",
+   "P1",
+   "P3",
+   "P4",
+   "P3",
+   "P6",
+   "P6",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P17",
+   "P18",
+   "P18",
+   "P17",
+   "P19",
+   "P19",
+   "P20",
+   "P20",
+   "P21",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/22/F/M/23": [
+   "P3",
+   "P2",
+   "P2",
+   "P3",
+   "P1",
+   "P3",
+   "P4",
+   "P5",
+   "P3",
+   "P6",
+   "P6",
+   "P8",
+   "P5",
+   "P5",
+   "P9",
+   "P10",
+   "P11",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P17",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P21",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P24",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/22/M/J/23": [
+   "P3",
+   "P2",
+   "P2",
+   "P3",
+   "P3",
+   "P1",
+   "P3",
+   "P4",
+   "P3",
+   "P6",
+   "P6",
+   "P8",
+   "P5",
+   "P9",
+   "P10",
+   "P11",
+   "P14",
+   "P15",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P17",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P21",
+   "P20",
+   "P20",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P24",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/22/O/N/23": [
+   "P3",
+   "P2",
+   "P2",
+   "P1",
+   "P3",
+   "P4",
+   "P3",
+   "P6",
+   "P6",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P9",
+   "P10",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P18",
+   "P18",
+   "P18",
+   "P17",
+   "P19",
+   "P19",
+   "P21",
+   "P20",
+   "P21",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/23/M/J/23": [
+   "P2",
+   "P3",
+   "P3",
+   "P1",
+   "P3",
+   "P3",
+   "P5",
+   "P4",
+   "P3",
+   "P6",
+   "P7",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P11",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P16",
+   "P17",
+   "P18",
+   "P18",
+   "P18",
+   "P19",
+   "P20",
+   "P20",
+   "P20",
+   "P21",
+   "P22",
+   "P22",
+   "P23",
+   "P23",
+   "P24",
+   "P24",
+   "P25",
+   "P25"
+  ],
+  "0625/23/O/N/23": [
+   "P3",
+   "P2",
+   "P2",
+   "P6",
+   "P3",
+   "P4",
+   "P3",
+   "P6",
+   "P8",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P9",
+   "P9",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P13",
+   "P12",
+   "P16",
+   "P18",
+   "P18",
+   "P18",
+   "P17",
+   "P19",
+   "P19",
+   "P21",
+   "P20",
+   "P21",
+   "P22",
+   "P23",
+   "P23",
+   "P23",
+   "P24",
+   "P25",
+   "P24"
+  ],
+  "0625/22/F/M/22": [
+   "P1",
+   "P2",
+   "P2",
+   "P3",
+   "P1",
+   "P3",
+   "P5",
+   "P4",
+   "P3",
+   "P3",
+   "P6",
+   "P3",
+   "P6",
+   "P5",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P9",
+   "P11",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P15",
+   "P12",
+   "P17",
+   "P18",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P19",
+   "P19",
+   "P20",
+   "P20",
+   "P20",
+   "P22",
+   "P23",
+   "P23"
+  ],
+  "0625/23/M/J/22": [
+   "P1",
+   "P2",
+   "P2",
+   "P3",
+   "P1",
+   "P3",
+   "P4",
+   "P3",
+   "P3",
+   "P3",
+   "P6",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P9",
+   "P11",
+   "P11",
+   "P14",
+   "P15",
+   "P13",
+   "P13",
+   "P13",
+   "P18",
+   "P15",
+   "P16",
+   "P17",
+   "P15",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P21",
+   "P21",
+   "P20",
+   "P23",
+   "P23",
+   "P23"
+  ],
+  "0625/23/O/N/22": [
+   "P1",
+   "P2",
+   "P3",
+   "P1",
+   "P4",
+   "P3",
+   "P3",
+   "P6",
+   "P8",
+   "P8",
+   "P5",
+   "P9",
+   "P9",
+   "P10",
+   "P10",
+   "P15",
+   "P14",
+   "P14",
+   "P13",
+   "P13",
+   "P13",
+   "P12",
+   "P15",
+   "P12",
+   "P16",
+   "P18",
+   "P18",
+   "P17",
+   "P18",
+   "P19",
+   "P19",
+   "P19",
+   "P19",
+   "P20",
+   "P21",
+   "P21",
+   "P22",
+   "P23",
+   "P23",
+   "P23"
+  ]
+ }
+}

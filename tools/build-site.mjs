@@ -1,8 +1,8 @@
 // Builds the public pages that search engines can read (real addresses, no login):
-//   guide/  notes/  simulators/  papers/  css/content.css  sitemap.xml  404.html
+//   guide/  notes/  simulators/  papers/  questions/  css/content.css  sitemap.xml  404.html
 //   node tools/build-site.mjs
-// Sources: content/guide/*.html, content/src/**, content/papers.json (facts only,
-// no question text), sims/catalog.js, sims/theory.js. Run it again after changing
+// Sources: content/guide/*.html, content/src/**, content/papers.json (facts
+// only), content/questions.json (own explanations, never the question text), sims/catalog.js, sims/theory.js. Run it again after changing
 // any of them, or js/course/style.js. Never edit the generated folders by hand.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -29,7 +29,7 @@ const math = (html) => html.split(/(<script[\s\S]*?<\/script>|<[^>]+>)/).map((pa
 
 // ---------- Page shell ----------
 const urls = [];
-const NAV = [['', 'Home'], ['#/dashboard', 'Dashboard'], ['simulators/', 'Simulators'], ['#/practice', 'Practice'], ['#/worksheet', 'Question papers'], ['notes/', 'Notes'], ['papers/', 'Past papers'], ['guide/', 'Exam guide']];
+const NAV = [['', 'Home'], ['#/dashboard', 'Dashboard'], ['simulators/', 'Simulators'], ['#/practice', 'Practice'], ['#/worksheet', 'Question papers'], ['notes/', 'Notes'], ['papers/', 'Past papers'], ['questions/', 'Questions explained'], ['guide/', 'Exam guide']];
 const THEME = "try{var t=JSON.parse(localStorage.getItem('pp-theme')||'{}'),d=document.documentElement;['theme','accent','size'].forEach(function(k){if(t[k])d.dataset[k]=t[k]})}catch(e){}";
 const ICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚛</text></svg>";
 
@@ -84,7 +84,7 @@ const step = (prev, next) => `<nav class="st-step" aria-label="More pages">${pre
 const cta = (icon, title, line, buttons) => `<aside class="st-cta"><span class="ico">${icon}</span><div><strong>${title}</strong><p>${line}</p></div><p class="btns">${buttons.map(([href, l], i) => `<a class="btn${i ? ' ghost' : ''}" href="${href}">${l}</a>`).join('')}</p></aside>`;
 const meta = (raw) => { const m = raw.match(/^\s*<!--\s*(\{[\s\S]*?\})\s*-->/); return [JSON.parse(m[1]), raw.slice(m[0].length).trim()]; };
 
-for (const d of ['guide', 'notes', 'simulators', 'papers']) rmSync(join(root, d), { recursive: true, force: true });
+for (const d of ['guide', 'notes', 'simulators', 'papers', 'questions']) rmSync(join(root, d), { recursive: true, force: true });
 
 // ---------- How everything links together ----------
 // IGCSE chapter number -> the practice topics that belong to it
@@ -170,10 +170,20 @@ const P = JSON.parse(read('content', 'papers.json'));
 const KIND = { 2: { name: 'Multiple Choice (Extended)', time: '45 minutes', min: 45, marks: 40, weight: '30%', q: '40 multiple-choice questions', tip: ['Do the ones you can see at once. Come back for the long ones.', 'Cross out two wrong options before you guess. No marks are taken away for a wrong answer.', 'Leave five minutes to check units and the questions with the word NOT.'] },
   4: { name: 'Theory (Extended)', time: '1 hour 15 minutes', min: 75, marks: 80, weight: '50%', q: 'Short-answer and structured questions', tip: ['Write the equation, then the numbers, then the unit. The working can win marks by itself.', 'The number in brackets is the number of points to make.', 'If part (a) goes wrong, still do part (b). Your value can be carried forward.'] } };
 const MONTH = { 'May/June': 'May/June', 'Oct/Nov': 'October/November', 'Feb/Mar': 'February/March' };
+const Q = JSON.parse(read('content', 'questions.json'));
 const chapterNote = {}; for (const [num, codes] of Object.entries(PRACTICE)) for (const c of codes.split(',')) chapterNote[c] ||= notes.find((n) => n.out === 'igcse' && n.num === num);
-const paperPath = (p) => `${p.code.toLowerCase().replace(/\/([a-z])\/([a-z])\//, '-$1$2-').replace(/\//g, '-')}.html`;
+const paperFile = (code) => `${code.toLowerCase().replace(/\/([a-z])\/([a-z])\//, '-$1$2-').replace(/\//g, '-')}.html`;
+const paperPath = (p) => paperFile(p.code);
+const topicPath = (c) => `${slugOf(P.chapters[c])}.html`;
+const qPath = (q) => paperFile(q.paper).replace('.html', `-q${q.n}.html`);
 const bars = (topics, unit) => { const max = Math.max(...Object.values(topics)); return `<div class="st-bars">${Object.entries(topics).map(([c, n]) => `<div style="--v:${Math.round((100 * n) / max)}%"><span><a href="{{up}}${chapterNote[c].path}">${esc(P.chapters[c])}</a></span><b>${n}${unit || ''}</b></div>`).join('')}</div>`; };
 const words = (list) => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
+const questionList = (p) => {
+  const own = Q.questions.filter((q) => q.paper === p.code);
+  if (own.length) return `<h2>Every question, explained</h2><ol class="st-links">${own.map((q) => `<li><a href="{{up}}questions/${qPath(q)}">${esc(q.title)}</a> <small class="muted">${q.marks} marks</small></li>`).join('')}</ol>`;
+  if (!Q.mcq[p.code]) return '';
+  return `<h2>Question by question</h2><p>Got one wrong? Find its number and go to that topic.</p><ol class="st-qmap">${Q.mcq[p.code].map((c) => `<li><a href="{{up}}questions/${topicPath(c)}">${esc(P.chapters[c])}</a></li>`).join('')}</ol>`;
+};
 for (const p of P.papers) {
   if (!MONTH[p.series]) throw new Error(`Unknown exam series: ${p.series}`);
   const k = KIND[p.paper]; const when = `${MONTH[p.series]} ${p.year}`; const top = Object.entries(p.topics).filter(([, n]) => n >= (p.paper === 2 ? 3 : 2)).slice(0, 3).map(([c]) => P.chapters[c].toLowerCase()); const some = Object.keys(p.topics).slice(0, 3).map((c) => P.chapters[c].toLowerCase());
@@ -183,7 +193,8 @@ for (const p of P.papers) {
     body: `<h1>IGCSE Physics ${p.code}</h1><p class="st-lead">Paper ${p.paper}, variant ${p.variant[1]}, from the ${when} series. ${top.length > 1 ? `The topics that came up most were ${words(top)}.` : `Its questions covered ${Object.keys(p.topics).length} topics, such as ${words(some)}.`}</p>
 ${cta('🎯', 'Practise this paper', p.paper === 2 ? 'Answer the questions in order, up to 20 at a time without an account, with instant marking.' : 'Try the questions, then compare with the marking points.', [[`{{up}}#/practice?paper=${p.code}`, 'Start'], ['{{up}}#/worksheet', 'Make a printed paper']])}
 <h2>At a glance</h2><table class="st-facts"><tbody><tr><th>Style</th><td>${k.name}: ${k.q.toLowerCase()}</td></tr><tr><th>Time</th><td>${k.time}</td></tr><tr><th>Marks</th><td>${k.marks} (${k.weight} of the IGCSE)</td></tr><tr><th>Pace</th><td>About ${Math.round((k.min * 60) / k.marks)} seconds a mark. Aim for mark ${k.marks / 2} by ${Math.floor(k.min / 2)} minutes.</td></tr></tbody></table>
-${some.length ? `<h2>What it asked about</h2><p>Number of questions for each topic. Tap a topic to revise it.</p>${bars(p.topics)}` : ''}
+${some.length ? `<h2>What it asked about</h2><p>Number of questions for each topic. Tap a topic to revise it.${p.paper === 2 && !Q.mcq[p.code] ? ` This counts the ${Object.values(p.topics).reduce((a, b) => a + b, 0)} questions from this paper that are in our bank.` : ''}</p>${bars(p.topics)}` : ''}
+${questionList(p)}
 <h2>How to use this paper</h2><ol>${k.tip.map((t) => `<li>${t}</li>`).join('')}</ol>
 <p>After you finish, mark it strictly. Our guide shows <a href="{{up}}guide/mark-schemes.html">how to read a mark scheme</a>. The official papers and mark schemes are on the <a href="https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-physics-0625/past-papers/" rel="noopener">Cambridge website</a>.</p>
 <div class="st-two">${series.length ? `<section><h2>Same series</h2><ul class="st-links">${series.map(link).join('')}</ul></section>` : ''}${same.length ? `<section><h2>Other years</h2><ul class="st-links">${same.map(link).join('')}</ul></section>` : ''}</div>` });
@@ -195,6 +206,48 @@ page('papers/index.html', { active: 'papers/', wide: true, type: 'CollectionPage
   body: `<h1>IGCSE Physics past papers</h1><p class="st-lead">Open a paper to see what it asked about, how to pace it, and practise it free.</p>
 ${years.map((y) => `<section class="st-sec"><h2>${y}</h2>${['Feb/Mar', 'May/June', 'Oct/Nov'].map((s) => { const l = P.papers.filter((p) => p.year === y && p.series === s); return l.length ? `<h3>${MONTH[s]}</h3><p class="st-chips">${l.map((p) => `<a href="${paperPath(p)}"><b>Paper ${p.variant}</b> ${p.paper === 2 ? 'Multiple choice' : 'Theory'}</a>`).join('')}</p>` : ''; }).join('')}</section>`).join('')}
 <section class="st-sec st-narrow"><h2>Which topics come up most?</h2><p>We counted every multiple-choice question in ${n2} Paper 2 exams. Topics are not equal, so your revision time should not be either.</p>${bars(t2)}<p>Use this to order your revision, not to skip topics: any topic can appear. <a href="{{up}}guide/revision-plan.html">Build a plan</a>.</p></section>` });
+
+// ---------- Questions explained: one page per topic and one per theory question ----------
+const numOf = {}; for (const [num, codes] of Object.entries(PRACTICE)) for (const c of codes.split(',')) numOf[c] ||= num;
+const simsOf = (c) => SIMS.filter((s) => simChapters(s).includes(numOf[c]));
+const paperName = (code) => { const p = P.papers.find((x) => x.code === code); return `Paper ${p.variant}, ${MONTH[p.series]} ${p.year}`; };
+const official = '<a href="https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-physics-0625/past-papers/" rel="noopener">Cambridge website</a>';
+const qItem = (q) => `<li><a href="${qPath(q)}">${esc(q.title)}</a> <small class="muted">${q.paper} Q${q.n} · ${q.marks} marks</small></li>`;
+const codes = Object.keys(Q.topics);
+codes.forEach((c, i) => {
+  const t = Q.topics[c]; const name = P.chapters[c]; const mine = Q.questions.filter((q) => q.topic === c); const note = chapterNote[c]; const sims = simsOf(c);
+  const where = Object.entries(Q.mcq).map(([code, list]) => [code, list.flatMap((x, k) => (x === c ? [k + 1] : []))]).filter(([, l]) => l.length);
+  const at = (x) => x && { href: topicPath(x), title: `${P.chapters[x]} questions` };
+  page(`questions/${topicPath(c)}`, { active: 'questions/', type: 'LearningResource', title: `${name}: IGCSE Physics questions explained`, h1: `${name}: questions explained`, desc: cut(`IGCSE Physics 0625 ${name} questions: what examiners ask, a worked example, common mistakes, a quick check and every past paper question number.`), crumbs: [['questions/', 'Questions explained']],
+    body: `<div class="page-body"><article class="pp-content"><h1>${esc(name)}</h1><p class="st-lead">${esc(t.lead)}</p>
+<h2>What you will be asked to do</h2><ul>${t.ideas.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+<div class="pp-formula">${t.eq.map(esc).join('<br>')}</div>
+<h2>Watch one being solved</h2><div class="pp-example"><p class="pp-example-title">Our example</p><p><strong>${esc(t.ex[0])}</strong></p><ol>${t.ex[1].map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
+<h2>Where marks get lost</h2><ul>${t.slips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+<h2>Quick check</h2><div class="pp-quiz" data-answer="${t.quiz[2]}"><p class="pp-q">${esc(t.quiz[0])}</p><ol class="pp-options">${t.quiz[1].map((x) => `<li>${esc(x)}</li>`).join('')}</ol><p class="pp-explain">${esc(t.quiz[3])}</p></div></article></div>
+${cta('🎯', `Practise ${esc(name.toLowerCase())}`, 'Real past paper questions, marked at once. No account needed.', [[`{{up}}#/practice?chapter=${c}`, 'Start practising'], [`{{up}}${note.path}`, 'Revision cards']])}
+${mine.length ? `<section class="st-sec"><h2>Theory questions explained</h2><ul class="st-links">${mine.map(qItem).join('')}</ul></section>` : ''}
+${where.length ? `<section class="st-sec"><h2>Find it in past papers</h2><p>Multiple-choice question numbers on this topic.</p><table class="st-facts st-where"><tbody>${where.map(([code, l]) => `<tr><th><a href="{{up}}papers/${paperFile(code)}">${code}</a></th><td>${l.map((n) => `Q${n}`).join(', ')}</td></tr>`).join('')}</tbody></table></section>` : ''}
+${sims.length ? `<section class="st-sec"><h2>See it move</h2>${tiles(sims.map(simTile))}</section>` : ''}${step(at(codes[i - 1]), at(codes[i + 1]))}` });
+});
+Q.questions.forEach((q, i) => {
+  const name = P.chapters[q.topic]; const near = (x) => (x && x.paper === q.paper ? { href: qPath(x), title: `Q${x.n}: ${x.title}` } : null); const sims = simsOf(q.topic).slice(0, 3);
+  const like = Q.questions.filter((x) => x.topic === q.topic && x !== q);
+  const parts = q.how.map((line) => { const m = line.match(/^\(([a-z])\)\s*/); return m ? `<h3>Part (${m[1]})</h3><p>${esc(line.slice(m[0].length))}</p>` : `<p>${esc(line)}</p>`; }).join('');
+  page(`questions/${qPath(q)}`, { active: 'questions/', type: 'LearningResource', title: `${q.title} (${q.paper} Q${q.n} explained)`, h1: q.title, desc: cut(`${q.paper} question ${q.n} explained step by step. ${q.about} With the mistakes that lose marks.`), crumbs: [['questions/', 'Questions explained'], [`papers/${paperFile(q.paper)}`, q.paper]],
+    body: `<div class="page-body"><article class="pp-content"><p class="st-kicker">IGCSE Physics ${q.paper} · Question ${q.n} · ${q.marks} marks</p><h1>${esc(q.title)}</h1><p class="st-lead">${esc(q.about)}</p>
+<div class="pp-callout pp-tip"><p class="pp-callout-title">💡 Try it first</p><p>Open the question in <a href="{{up}}#/practice?paper=${q.paper}">Practice</a>, or find ${paperName(q.paper)} on the ${official}. Then come back and compare. You have about ${Math.round((q.marks * 75) / 80)} minutes for ${q.marks} marks.</p></div>
+<h2>How to think about it</h2>${parts}
+<div class="pp-callout pp-warn"><p class="pp-callout-title">⚠️ Where marks get lost</p><ul>${q.slips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+<p class="muted">This is our own explanation, not the official mark scheme. Main topic: <a href="${topicPath(q.topic)}">${esc(name)}</a>.</p></article></div>
+${cta('🎯', 'Do one more like this', `More ${esc(name.toLowerCase())} questions, marked at once.`, [[`{{up}}#/practice?chapter=${q.topic}`, 'Practise'], [topicPath(q.topic), 'Topic page']])}
+${like.length ? `<section class="st-sec"><h2>Similar questions</h2><ul class="st-links">${like.map(qItem).join('')}</ul></section>` : ''}
+${sims.length ? `<section class="st-sec"><h2>See it move</h2>${tiles(sims.map(simTile))}</section>` : ''}${step(near(Q.questions[i - 1]), near(Q.questions[i + 1]))}` });
+});
+page('questions/index.html', { active: 'questions/', wide: true, type: 'CollectionPage', title: 'IGCSE Physics questions explained, by topic and paper', h1: 'Questions explained', desc: `IGCSE Physics 0625 past paper questions explained in plain English: ${codes.length} topics and ${Q.questions.length} theory questions, with common mistakes and free practice.`,
+  body: `<h1>Questions explained</h1><p class="st-lead">Stuck on a question? Find it here, see how to think about it, and learn which mistakes cost marks.</p><label class="st-search">Find a question <input type="search" data-find=".st-find" placeholder="e.g. transformer"></label>
+<section class="st-sec"><h2>By topic</h2><p class="st-chips">${codes.map((c) => `<a class="st-find" href="${topicPath(c)}"><b>${esc(P.chapters[c])}</b></a>`).join('')}</p></section>
+<section class="st-sec"><h2>Theory questions by paper</h2>${[...new Set(Q.questions.map((q) => q.paper))].map((code) => `<h3><a href="{{up}}papers/${paperFile(code)}">${code}</a></h3><ul class="st-links">${Q.questions.filter((q) => q.paper === code).map((q) => `<li class="st-find">Q${q.n} <a href="${qPath(q)}">${esc(q.title)}</a></li>`).join('')}</ul>`).join('')}</section>` });
 
 // ---------- Guide ----------
 const guides = readdirSync(join(root, 'content', 'guide')).filter((f) => f.endsWith('.html')).sort().map((f) => { const [info, body] = meta(read('content', 'guide', f)); return { ...info, body }; });
@@ -233,5 +286,5 @@ for (const u of urls) {
     if (!existsSync(join(root, t))) { bad += 1; console.log(`Broken link in ${file}: ${href}`); }
   }
 }
-console.log(`${urls.length} pages: ${guides.length} guides, ${notes.length} notes, ${SIMS.length} simulators, ${P.papers.length} papers. Broken links: ${bad}`);
+console.log(`${urls.length} pages: ${guides.length} guides, ${notes.length} notes, ${SIMS.length} simulators, ${P.papers.length} papers, ${Q.questions.length + codes.length} question pages. Broken links: ${bad}`);
 if (bad) process.exitCode = 1;

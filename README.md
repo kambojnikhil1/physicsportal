@@ -41,7 +41,7 @@ The homepage links to pages anyone can use without signing up (migration `0020_g
   (hashed IP) and all guests together per hour and day (`portal_settings` key `guest`; `open: false` switches it off).
   A visitor's "Report a problem" goes to the Feedback inbox (question flags need a login).
 - **Question paper maker** (`#/worksheet`): topic-wise papers to print, save as PDF or Word; open to everyone
-- **Public pages for search engines** (`guide/`, `notes/`, `simulators/`, `papers/`): built by `node tools/build-site.mjs`
+- **Public pages for search engines** (`guide/`, `notes/`, `simulators/`, `papers/`, `questions/`): built by `node tools/build-site.mjs`
 
 ## Question insights
 

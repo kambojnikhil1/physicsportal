@@ -75,3 +75,6 @@
 @media (prefers-reduced-motion: reduce) { .st-tile { transition: none; } }
 /* Long formulas scroll inside their own box on phones */
 @media (max-width: 640px) { .st-main .katex-display, .st-main :is(p, li, div, dd):has(> .katex), .st-main .pp-content table { overflow-x: auto; overflow-y: hidden; } .st-main .pp-content table { display: block; } }
+/* Question lists */
+.st-qmap { columns: 3 210px; padding-left: 2.2em; line-height: 1.5; } .st-qmap li { break-inside: avoid; margin: .2em 0; } .st-where th { width: 11rem; white-space: nowrap; }
+.st-main [hidden] { display: none !important; }
