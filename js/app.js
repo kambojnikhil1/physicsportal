@@ -75,14 +75,14 @@ const routes = [
 const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/brainworks', 'Brainworks'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
-    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Question papers'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Past papers'], ['#/staff/tests', 'Tests & papers'],
+    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
-    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
-    ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Question papers'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
+    ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests & papers'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
+    ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
   ],
   student: [
     ['#/me', 'Dashboard'], ['#/me/practice', 'Practice'], ['#/me/sims', 'Simulators'], ['#/me/courses', 'Courses'], ['#/worksheet', 'Question papers'], ['#/me/history', 'My results'], ['#/me/notices', 'Notices'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
@@ -144,6 +144,7 @@ const NAV_ALIAS = [[/^\/staff\/(pages|learn|course-style)\b/, '/staff/courses'],
 
 function highlightNav(path) {
   for (const [re, to] of NAV_ALIAS) if (re.test(path)) path = to;
+  if (path === '/worksheet' && session.profile.role !== 'student') path = '/staff/tests';   // staff have one menu item for both
   let best = null;
   for (const a of document.querySelectorAll('#nav a')) {
     const href = a.dataset.href.slice(1);

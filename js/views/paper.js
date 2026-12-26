@@ -2,6 +2,9 @@
 // get 20 questions at a time and no answers (SQL 0024).
 // Left: choose questions, arrange, header and footer, format, save.
 // Right: the real pages. Print / PDF, Word file, class slides.
+// Staff can give a paper as an online test, or open a test here to print it
+// (js/paper/online.js). Addresses: ?new=1, ?open=<saved paper>, ?tab=save, and for
+// staff ?test=<test>, ?past=<past paper>.
 // Papers and school formats stay in this browser (js/paper/model.js); the
 // database only hands out questions (SQL 0023: paper_catalog, paper_questions).
 import { rpc } from '../supa.js';
@@ -9,7 +12,7 @@ import { h, add, clear, errorToast, toast, select, modal, confirmBox, debounce, 
 import { LEVELS } from '../config.js';
 import { renderQuestion, snippet, inlineHtml } from '../render.js';
 import { fileName } from '../course/export.js';
-import { FONTS, SIZES, FIELDS, PRESETS, newPaper, fixPaper, store, fromBank, questions, total, hasAnswers, versioned } from '../paper/model.js';
+import { FONTS, SIZES, FIELDS, PRESETS, newPaper, fixPaper, store, fromBank, questions, total, hasAnswers, versioned, mark } from '../paper/model.js';
 import { buildPages, printPages, richHtml, pageMm } from '../paper/pages.js';
 
 const blockName = (b) => String(b || 'Other').replace(/^Block \d+:\s*/, '');
@@ -65,10 +68,26 @@ export default async function paperMaker(root, { session, query }) {
 
   const start = () => { const last = db.formats()[0]; return newPaper(PRESETS[0], last ? { fmt: last.fmt, info: last.info } : {}); };
   let paper; try { paper = fixPaper(db.draft()); } catch { paper = start(); }
+  // Another paper is about to take the place of this one: keep unsaved work.
+  function keepOld() {
+    if (!paper.items.length || paper.seed === mark(paper)) return;
+    const was = db.papers().find((x) => x.id === paper.id); if (was && mark(was) === mark(paper)) return;
+    const n = paper.name || paper.info.title || 'Question paper';
+    db.save({ ...paper, id: was ? newPaper().id : paper.id, name: was ? `${n} (not saved)` : n }); toast(`“${n}” was kept under My papers.`);
+  }
+  async function arrive() {
+    const get = (k) => query?.get(k); let next = null;
+    if (get('open')) { if (get('open') !== paper.id) { next = db.papers().find((x) => x.id === get('open')); if (!next) throw new Error('This paper is not in this browser.'); next = fixPaper(next); } } else if (get('new')) next = start();
+    else if (staff && (get('test') || get('past'))) { const o = await import('../paper/online.js'); next = await (get('test') ? o.fromTest(get('test'), start()) : o.fromPast(get('past'), start())); } else return;
+    if (next) { keepOld(); paper = next; db.saveDraft(paper); if (paper.items.length) tab = 'head'; }
+  }
+  try { await arrive(); } catch (e) { errorToast(e); }
+  if (/\?/.test(location.hash)) history.replaceState(null, '', '#/worksheet');   // so a reload does not load it again
 
   const side = h('section', { class: 'card pm-side' }); const bar = h('div', { class: 'pm-bar' }); const view = h('div', { class: 'pm-view' }); const note = h('div');
   add(root, h('div', { class: 'page-head' }, h('div', h('h1', '📄 Question paper maker'),
-    h('p', { class: 'muted' }, 'Pick past paper questions or write your own, set your school’s header and footer, then print or save as PDF or Word.'))),
+    h('p', { class: 'muted' }, 'Pick past paper questions or write your own, set your school’s header and footer, then print or save as PDF or Word.')),
+    staff ? h('div', { class: 'actions' }, h('a', { class: 'btn ghost', href: '#/staff/tests' }, '← Tests & papers')) : null),
   guest ? h('div', { class: 'px-guest-nudge' }, h('span', '🔓 Free to use. Your paper stays in this browser only. A free account adds the answers and mark schemes, and more questions a day.'), h('a', { class: 'btn small', href: '#/signup' }, 'Create a free account')) : null,
   h('div', { class: 'pm' }, side, h('div', bar, note, view)));
 
@@ -140,6 +159,7 @@ export default async function paperMaker(root, { session, query }) {
       select([{ value: 0, label: 'Fit' }, { value: 0.6, label: '60%' }, { value: 0.8, label: '80%' }, { value: 1, label: '100%' }, { value: 1.4, label: '140%' }], zoom, { 'aria-label': 'Zoom', onchange: (e) => { zoom = Number(e.target.value); fit(); } }),
       select(['A', 'B', 'C', 'D'].map((v) => ({ value: v, label: `Version ${v}` })), paper.version, { title: 'Versions B to D: same questions, multiple choice in another order', onchange: (e) => { paper.version = e.target.value; changed({ now: true }); if (paper.version !== 'A') toast('Shuffled version. Go back to Version A to edit.'); } }),
       h('button', { type: 'button', class: 'btn ghost', onclick: slides, title: 'Show the questions one by one on a big screen' }, '🖥 Present'),
+      staff ? h('button', { type: 'button', class: 'btn ghost', title: 'Make an online test with these questions and assign it to a class', onclick: () => guard(async () => { await (await import('../paper/online.js')).giveOnline(paper, session); }) }, '💻 Give online') : null,
       h('button', { type: 'button', class: 'btn ghost', onclick: () => word(part === 'key') }, '⬇ Word'),
       h('button', { type: 'button', class: 'btn', onclick: () => print(part === 'key' ? ['key'] : paper.fmt.key && has ? ['paper', 'key'] : ['paper']) }, '🖨 Print / PDF'));
   }

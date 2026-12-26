@@ -1,6 +1,7 @@
 import { sb, q } from '../../supa.js';
 import { REPORT_RELEASE_OPTS, REPORT_DETAIL_OPTS, SOLUTIONS_OPTS } from '../../report.js';
-import { h, clear, card, pageHead, table, modal, field, select, formData, errorToast, levelLabel, levelOptions, fmtDate, debounce, add } from '../../ui.js';
+import { questions, total, store, mark } from '../../paper/model.js';
+import { h, clear, card, pageHead, modal, field, select, formData, errorToast, confirmBox, levelLabel, levelOptions, fmtDate, debounce, add } from '../../ui.js';
 
 export const REVEAL_OPTS = SOLUTIONS_OPTS;
 
@@ -34,23 +35,49 @@ export function readTestSettings(form) {
   };
 }
 
+// Everything a teacher gives to students, in one list: online tests (database)
+// and papers to print (kept in this browser by the paper maker, js/views/paper.js).
+let show = 'all';
 export default async function tests(root, { session }) {
-  const rows = await q(sb.from('tests')
+  const mine = store(session.user.id);
+  const online = (await q(sb.from('tests')
     .select('*, test_questions(count), assignments(count), owner:profiles!tests_created_by_fkey(full_name)')
-    .order('created_at', { ascending: false }));
-  const box = h('div');
-  const draw = (t = '') => {
-    const lc = t.toLowerCase();
-    clear(box).append(table([
-      { label: 'Test', render: (r) => h('div', h('strong', r.title), r.description ? h('div', { class: 'muted small' }, r.description.slice(0, 80)) : null) },
-      { label: 'Level', render: (r) => levelLabel(r.level) },
-      { label: 'Questions', render: (r) => r.test_questions?.[0]?.count ?? 0 },
-      { label: 'Assigned', render: (r) => `${r.assignments?.[0]?.count ?? 0}×` },
-      { label: 'Time', render: (r) => (r.time_limit_minutes ? `${r.time_limit_minutes} min` : '—') },
-      { label: 'By', render: (r) => r.owner?.full_name || '—' },
-      { label: 'Created', render: (r) => fmtDate(r.created_at, false) },
-    ], rows.filter((r) => !lc || r.title.toLowerCase().includes(lc)), { empty: 'No tests yet. Create one and add questions from the bank.', onRow: (r) => { location.hash = `#/staff/tests/${r.id}`; } }));
-  };
+    .order('created_at', { ascending: false }))).map((t) => ({ kind: 'online', t, title: t.title, at: +new Date(t.created_at), n: t.test_questions?.[0]?.count ?? 0, given: t.assignments?.[0]?.count ?? 0 }));
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const box = h('div'); const seg = h('div', { class: 'px-seg small' });
+  let text = '';
+
+  function prints() {
+    const saved = mine.papers(); const d = mine.draft();
+    const row = (p, draft) => ({ kind: 'print', p, draft, title: p.name || p.info?.title || 'Question paper', at: Number(p.updated) || 0, n: questions(p).length, marks: total(p) });
+    return [...(d?.items?.length && d.seed !== mark(d) && !saved.some((x) => x.id === d.id) ? [row(d, true)] : []), ...saved.map((p) => row(p))];
+  }
+  function draw() {
+    const all = [...online, ...prints()].sort((a, b) => Number(!!b.draft) - Number(!!a.draft) || b.at - a.at);
+    const count = (k) => all.filter((r) => k === 'all' || r.kind === k).length;
+    clear(seg).append(...[['all', 'All'], ['online', '💻 Online tests'], ['print', '🖨 Papers to print']].map(([k, l]) => h('button', { type: 'button', class: show === k ? 'on' : '', 'aria-pressed': String(show === k), onclick: () => { show = k; draw(); } }, `${l} (${count(k)})`)));
+    const list = all.filter((r) => (show === 'all' || r.kind === show) && r.title.toLowerCase().includes(text.trim().toLowerCase()));
+    clear(box).append(list.length ? h('div', { class: 'tp-grid' }, list.map((r) => (r.kind === 'online' ? onlineCard(r) : printCard(r))))
+      : h('div', { class: 'empty' }, all.length ? 'Nothing matches.' : 'Nothing here yet. Start with a paper to print or an online test.'));
+  }
+  const face = (r, href, facts, ...actions) => h('article', { class: `tp-card ${r.kind}` },
+    h('a', { class: 'tp-main', href }, h('span', { class: 'tp-kind' }, r.kind === 'online' ? '💻 Online test' : r.draft ? '🖨 Paper, not saved yet' : '🖨 Paper to print'), h('strong', r.title), h('span', { class: 'muted small' }, facts.filter(Boolean).join(' · '))),
+    h('div', { class: 'tp-actions' }, actions));
+  function onlineCard(r) {
+    const { t } = r; const href = `#/staff/tests/${t.id}`;
+    return face(r, href, [plural(r.n, 'question'), t.level ? levelLabel(t.level) : null, t.time_limit_minutes ? `${t.time_limit_minutes} min` : null, t.created_by !== session.user.id ? `by ${t.owner?.full_name || '—'}` : null, fmtDate(t.created_at, false)],
+      h('span', { class: `badge ${r.given ? 'good' : ''}` }, r.given ? `Assigned ${r.given}×` : 'Not assigned'), h('span', { class: 'grow' }),
+      r.n ? h('a', { class: 'btn ghost small', href: `#/worksheet?test=${t.id}`, title: 'Open these questions in the paper maker' }, 'Print / Word') : null,
+      r.n ? h('button', { type: 'button', class: 'btn small', onclick: async () => { try { const { assignDialog } = await import('./test-edit.js'); await assignDialog(t, () => { r.given += 1; draw(); }, session); } catch (e) { errorToast(e); } } }, 'Assign')
+        : h('a', { class: 'btn small', href }, 'Add questions'));
+  }
+  function printCard(r) {
+    const href = r.draft ? '#/worksheet' : `#/worksheet?open=${encodeURIComponent(r.p.id)}`;
+    return face(r, href, [plural(r.n, 'question'), plural(r.marks, 'mark'), fmtDate(r.at, false)],
+      h('span', { class: 'badge' }, 'In this browser'), h('span', { class: 'grow' }),
+      r.draft ? null : h('button', { type: 'button', class: 'btn ghost small danger-text', onclick: async () => { if (await confirmBox(`Delete “${r.title}”?`, { okText: 'Delete', danger: true })) { try { mine.remove(r.p.id); draw(); } catch (e) { errorToast(e); } } } }, 'Delete'),
+      h('a', { class: 'btn small', href }, r.draft ? 'Continue' : 'Open'));
+  }
 
   function newTest() {
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
@@ -61,12 +88,12 @@ export default async function tests(root, { session }) {
         location.hash = `#/staff/tests/${t.id}`;
       } catch (err) { errorToast(err); }
     } }, ...testSettingsFields(), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Create and add questions')));
-    const m = modal('New test', form, { wide: true });
+    const m = modal('New online test', form, { wide: true });
   }
 
-  add(root, 
-    pageHead('Tests', 'Build quizzes and tests from the question bank, then assign them to classes or students.',
-      h('button', { class: 'btn', onclick: newTest }, '+ New test')),
-    card(null, h('div', { class: 'filters' }, h('input', { type: 'search', placeholder: 'Search tests', oninput: debounce((e) => draw(e.target.value)) })), box));
+  add(root,
+    pageHead('Tests & papers', 'Choose questions once, then use them both ways: print the paper, or give it online and let the portal mark it.',
+      h('a', { class: 'btn ghost', href: '#/worksheet?new=1' }, '+ Paper to print'), h('button', { class: 'btn', onclick: newTest }, '+ Online test')),
+    card(null, h('div', { class: 'filters' }, seg, h('input', { type: 'search', placeholder: 'Search by name', 'aria-label': 'Search by name', oninput: debounce((e) => { text = e.target.value; draw(); }) })), box));
   draw();
 }

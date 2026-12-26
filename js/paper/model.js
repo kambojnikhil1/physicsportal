@@ -86,7 +86,14 @@ export function fixPaper(p) {
       options: (Array.isArray(q.options) ? q.options : []).slice(0, 8).map((o) => ({ label: str(o?.label, 3), text: str(o?.text, 3000) })),
       images: (Array.isArray(q.images) ? q.images : []).filter((i) => typeof i?.path === 'string'), mark_scheme: Array.isArray(q.mark_scheme) ? q.mark_scheme : [] } };
   }).filter(Boolean);
-  return { id: str(p.id, 40) || uid(), name: str(p.name, 120), updated: Number(p.updated) || Date.now(), version: /^[A-D]$/.test(p.version) ? p.version : 'A', info, fmt: f, items };
+  return { id: str(p.id, 40) || uid(), name: str(p.name, 120), updated: Number(p.updated) || Date.now(), version: /^[A-D]$/.test(p.version) ? p.version : 'A', seed: str(p.seed, 20), info, fmt: f, items };
+}
+// A short mark of what is in a paper. `seed` holds it as first opened, so an
+// untouched copy of a test is not kept when another paper is opened.
+export function mark(p) {
+  const f = fixPaper(p); const s = JSON.stringify([f.items, f.info, f.fmt]); let a = 0;
+  for (let i = 0; i < s.length; i += 1) a = (a * 31 + s.charCodeAt(i)) | 0;
+  return String(a);
 }
 
 // ---------- Kept in this browser ------------------------------------------

@@ -130,3 +130,35 @@ body.presenting { overflow: hidden; }
 .ps-inks { display: flex; gap: .3rem; align-items: center; } .ps-inks[hidden] { display: none; } .ps-ink-c { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .6); cursor: pointer; }
 .ps.black::before { content: ""; position: absolute; inset: 0; background: #000; z-index: 5; }
 @media (max-width: 700px) { .ps-name, .ps-clock, .ps-jump { display: none; } .ps-foot { padding: .3rem; gap: .1rem; } .ps-stage { padding: 1rem; } .ps-btn { min-width: 34px; } }
+
+/* Staff: Tests & papers (one list) */
+.tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: .8rem; }
+.tp-card { --c: var(--info); display: flex; flex-direction: column; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 14px; background: var(--raised); transition: transform .15s, border-color .15s; }
+.tp-card.print { --c: var(--warn); }
+.tp-card:hover { transform: translateY(-2px); border-color: var(--c); }
+.tp-main { flex: 1; display: flex; flex-direction: column; gap: .25rem; padding: .9rem 1rem .6rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.tp-main strong { font-size: 1.05rem; }
+.tp-kind { font-size: .78rem; font-weight: 700; color: var(--c); }
+.tp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: 0 1rem .9rem; } .tp-actions .badge { margin: 0; } .tp-actions .grow { flex: 1; }
+
+/* Staff: Past papers, year by year */
+.yp-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+.yp-years { display: flex; flex-wrap: wrap; gap: .5rem; }
+.yp-year { display: grid; gap: .1rem; justify-items: center; min-width: 88px; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--ink); font: inherit; cursor: pointer; transition: transform .15s; }
+.yp-year b { font-family: var(--font-display); font-size: 1.3rem; line-height: 1.1; } .yp-year small { color: var(--muted); font-size: .75rem; }
+.yp-year:hover { transform: translateY(-2px); border-color: var(--accent); }
+.yp-year.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } .yp-year.on small { color: inherit; } .yp-year.dim { opacity: .45; }
+.yp-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; } .yp-row > .small { min-width: 4.2rem; }
+.yp-sum { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-height: 2.2rem; margin: .9rem 0 .2rem; } .yp-sum .btn { margin-left: .5rem; }
+.yp-group h2 { display: flex; align-items: center; gap: .8rem; margin: 1.1rem 0 .8rem; } .yp-group h2::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.yp-group h2 span { font-family: var(--font-display); font-size: 1.5rem; padding: .1rem .8rem; border-radius: 10px; background: var(--accent-soft); color: var(--accent); transform: rotate(-2deg); }
+.yp-group h2 small { font-size: .85rem; font-weight: 500; color: var(--muted); }
+.yp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr)); gap: .8rem; }
+.yp-sticker { --c: #64748b; display: flex; flex-direction: column; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-solid); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); transition: transform .15s, box-shadow .15s; }
+.yp-sticker.fm { --c: #0f766e; } .yp-sticker.mj { --c: #b45309; } .yp-sticker.on { --c: #6d28d9; } .yp-sticker.sc { --c: #1d4ed8; }
+.yp-sticker:hover { transform: translateY(-3px) rotate(-.6deg); box-shadow: 0 10px 22px rgba(0, 0, 0, .25); border-color: var(--c); }
+.yp-top { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .55rem .8rem; background: var(--c); color: #fff; } .yp-top b { font-family: var(--font-display); font-size: 1.8rem; line-height: 1; } .yp-top span { font-size: .8rem; font-weight: 600; }
+.yp-body { display: grid; gap: .15rem; padding: .6rem .8rem .75rem; overflow-wrap: anywhere; } .yp-body strong { font-size: .92rem; } .yp-body small { color: var(--muted); }
+.yp-n { font-size: .82rem; font-weight: 600; } .yp-sticker.empty-paper { opacity: .65; border-style: dashed; }
+@media (max-width: 520px) { .yp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } .yp-years { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .3rem; } .yp-year { flex: none; } .yp-row > .small { min-width: 100%; } .yp-row .px-chips { flex-wrap: nowrap; overflow-x: auto; min-width: 0; } .yp-row .px-chip { flex: none; } }
+@media (prefers-reduced-motion: reduce) { .yp-sticker, .yp-year, .tp-card { transition: none; } .yp-sticker:hover, .yp-year:hover, .tp-card:hover { transform: none; } }
