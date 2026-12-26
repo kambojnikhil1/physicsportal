@@ -375,3 +375,4 @@ body.learn-focus .learn-top .ltool:last-child { display: none; }
 .module-export { display: flex; justify-content: flex-end; padding: 0 1rem .9rem; }
 .sim-page-head .xp-menu { margin-left: auto; align-self: center; }
 .module-export .xp-pop { top: auto; bottom: calc(100% + 6px); }
+.course-card[hidden] { display: none; } .course-chips { margin-bottom: 1rem; } .xp-offscreen { position: absolute; left: -20000px; top: 0; width: 760px; }

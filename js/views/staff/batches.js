@@ -15,7 +15,8 @@ export default async function batches(root, { session }) {
       q(sb.from('batches').select('*').order('academic_year', { ascending: false }).order('name')),
       q(sb.from('batch_students').select('batch_id, student_id')),
       q(sb.from('batch_teachers').select('batch_id, teacher_id')),
-      q(sb.from('profiles').select('id, full_name, role, student_code, username, is_active').order('full_name')).then(addEmails),
+      sb.from('profiles').select('id, full_name, role, student_code, username, is_active, kind').order('full_name')
+        .then((r) => (r.error ? q(sb.from('profiles').select('id, full_name, role, student_code, username, is_active').order('full_name')) : r.data)).then(addEmails),
     ]);
     data = { batches: b, students: s, teachers: t, people: p };
     draw();
@@ -111,12 +112,12 @@ export default async function batches(root, { session }) {
         h('div', h('strong', 'Join code '),
           b.join_code ? h('code', { class: 'join-code' }, b.join_code) : h('span', { class: 'muted' }, 'none'),
           h('div', { class: 'muted small' }, b.join_code
-            ? 'Students type this when they sign up (or on their Profile page). You still approve each one under Sign-ups.'
-            : 'Make a code if students should ask to join this class themselves. You approve each request.')),
+            ? 'Students type this when they sign up (or on their Profile page). The admin approves each one under Sign-ups.'
+            : 'Make a code if students should ask to join this class themselves. The admin approves each request.')),
         h('div', { class: 'row-actions' },
           b.join_code ? h('button', { class: 'btn ghost small', onclick: () => navigator.clipboard?.writeText(b.join_code).then(() => toast('Copied')) }, 'Copy') : null,
-          h('button', { class: 'btn ghost small', onclick: () => setCode(true) }, b.join_code ? 'New code' : 'Make code'),
-          b.join_code ? h('button', { class: 'btn ghost small danger-text', onclick: () => setCode(false) }, 'Turn off') : null));
+          !admin && b.cohort !== 'general' ? null : h('button', { class: 'btn ghost small', onclick: () => setCode(true) }, b.join_code ? 'New code' : 'Make code'),
+          b.join_code && (admin || b.cohort === 'general') ? h('button', { class: 'btn ghost small danger-text', onclick: () => setCode(false) }, 'Turn off') : null));
     }
 
     function adder(role) {
@@ -124,7 +125,7 @@ export default async function batches(root, { session }) {
       // A student who is in a class of the other group (BW vs General) cannot be added.
       const cohortOf = (id) => data.batches.find((x) => x.id === id)?.cohort || 'bw';
       const otherGroup = (pid) => data.students.some((x) => x.student_id === pid && cohortOf(x.batch_id) !== (b.cohort || 'bw'));
-      const pool = data.people.filter((p) => p.is_active && (role === 'teacher' ? ['teacher', 'admin'].includes(p.role) : p.role === 'student' && !otherGroup(p.id)) && !inClass.includes(p.id));
+      const pool = data.people.filter((p) => p.is_active && (role === 'teacher' ? ['teacher', 'admin'].includes(p.role) : p.role === 'student' && p.kind !== 'teacher' && !otherGroup(p.id)) && !inClass.includes(p.id));
       const list = h('div', { class: 'check-list tall' });
       const search = h('input', { type: 'search', placeholder: `Find ${role}s to add`, oninput: debounce(() => fill(search.value)) });
       const fill = (t = '') => {

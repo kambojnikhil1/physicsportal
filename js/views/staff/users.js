@@ -17,8 +17,8 @@ export default async function users(root, { session }) {
 
   async function load() {
     [people, batches, links.students, links.teachers] = await Promise.all([
-      sb.from('profiles').select(`${PROFILE_COLS}, self_signup`).order('role').order('full_name')
-        .then((r) => (r.error ? q(sb.from('profiles').select(PROFILE_COLS).order('role').order('full_name')) : r.data)).then(addEmails),
+      sb.from('profiles').select(`${PROFILE_COLS}, self_signup, kind`).order('role').order('full_name')
+        .then((r) => (r.error ? q(sb.from('profiles').select(`${PROFILE_COLS}, self_signup`).order('role').order('full_name')) : r.data)).then(addEmails),
       q(sb.from('batches').select('*').order('archived').order('name')),
       q(sb.from('batch_students').select('batch_id, student_id')),
       q(sb.from('batch_teachers').select('batch_id, teacher_id')),
@@ -32,13 +32,14 @@ export default async function users(root, { session }) {
       : links.students.filter((l) => l.student_id === p.id).map((l) => l.batch_id);
     return batches.filter((b) => ids.includes(b.id));
   };
+  const isGT = (p) => p.role === 'student' && p.kind === 'teacher';  // signed up as a teacher, not staff
   const loginOf = (p) => p.username || p.email || '—';
 
   function draw() {
     const t = filters.text.toLowerCase();
-    const rows = people.filter((p) => (!filters.role || p.role === filters.role)
+    const rows = people.filter((p) => (!filters.role || (filters.role === 'general_teacher' ? isGT(p) : p.role === filters.role && !isGT(p)))
       && (!filters.batch || batchesOf(p).some((b) => b.id === filters.batch))
-      && (!filters.group || (filters.group === 'none' ? p.role === 'student' && !batchesOf(p).length
+      && (!filters.group || (filters.group === 'none' ? p.role === 'student' && !isGT(p) && !batchesOf(p).length
         : filters.group === 'self' ? p.self_signup : p.role === 'student' && batchesOf(p).some((b) => (b.cohort || 'bw') === filters.group)))
       && (!t || [p.full_name, p.username, p.email, p.student_code].some((v) => (v || '').toLowerCase().includes(t))));
     clear(listBox).append(
@@ -47,7 +48,7 @@ export default async function users(root, { session }) {
         { label: 'Name', render: (p) => h('div', h('strong', p.full_name || '(no name)'), p.is_active ? null : badge('Disabled', 'bad'),
           p.self_signup ? badge('Signed up', 'info') : null) },
         { label: 'Login', render: loginOf },
-        { label: 'Role', render: (p) => h('span', { class: `role-tag ${p.role}` }, p.role) },
+        { label: 'Role', render: (p) => (isGT(p) ? h('span', { class: 'role-tag', title: 'Signed up as a teacher: own progress and the question paper maker, no staff rights' }, 'general teacher') : h('span', { class: `role-tag ${p.role}` }, p.role)) },
         { label: 'Code', key: 'student_code' },
         { label: 'Classes', render: (p) => (batchesOf(p).length ? h('span', batchesOf(p).map((b) => h('span', { class: 'nowrap' }, b.name, ' ', p.role === 'student' ? cohortBadge(b.cohort) : null, ' '))) : '—') },
         { label: '', class: 'right', render: (p) => h('div', { class: 'row-actions' },
@@ -233,7 +234,7 @@ export default async function users(root, { session }) {
   }
 
   // ---------- Page ----------
-  const roleSel = select([{ value: '', label: 'All roles' }, ...ROLE_OPTS], '', { onchange: (e) => { filters.role = e.target.value; draw(); } });
+  const roleSel = select([{ value: '', label: 'All roles' }, ...ROLE_OPTS, { value: 'general_teacher', label: 'General teacher (signed up)' }], '', { onchange: (e) => { filters.role = e.target.value; draw(); } });
   const batchSel = h('select', { onchange: (e) => { filters.batch = e.target.value; draw(); } });
   const groupSel = select([{ value: '', label: 'BW + General' }, { value: 'bw', label: 'BW students' }, { value: 'general', label: 'General students' },
     { value: 'self', label: 'Signed up themselves' }, { value: 'none', label: 'Students in no class' }], '', { onchange: (e) => { filters.group = e.target.value; draw(); } });

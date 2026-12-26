@@ -1,18 +1,21 @@
 // Edge Function: public-signup
-// Lets a visitor make their own student account. Everything that matters is
+// Lets a visitor make their own account, as a student or as a teacher. Everything that matters is
 // decided here, with the secret key, so the browser cannot skip a step:
 //   1. Cloudflare Turnstile captcha must pass (TURNSTILE_SECRET_KEY secret).
 //   2. Rate limits and the on/off switch (portal_settings 'signup', checked
 //      by public.signup_check in the database).
-//   3. The account is always a plain student (app_metadata.role = student).
+//   3. The account never gets staff rights (app_metadata.role is always
+//      student). Someone who signs up as a teacher is only marked so in their
+//      profile (kind = teacher): own progress and the question paper maker.
 //   4. The database puts them in the General class for their level, or, with a
-//      join code, files a request a teacher must approve. Never straight into BW.
+//      join code, files a request the admin must approve. Never straight into BW.
 //
 // Deploy with "Verify JWT" OFF (visitors are not logged in). Supabase's own
 // "Allow new users to sign up" setting stays OFF: this function uses the
 // admin API, which works with it off.
 //
-// POST JSON: { full_name, username, password, level, join_code?, captcha }
+// POST JSON: { account?: "student" | "teacher", full_name, username, password, level?, join_code?, captcha }
+// Needs SQL 0023.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -69,15 +72,16 @@ Deno.serve(async (req) => {
   const full_name = String(b.full_name ?? "").replace(/\s+/g, " ").trim();
   const username = String(b.username ?? "").trim().toLowerCase();
   const password = String(b.password ?? "");
-  const level = String(b.level ?? "");
-  const join_code = String(b.join_code ?? "").trim();
+  const teacher = b.account === "teacher";
+  const level = teacher ? "" : String(b.level ?? "");           // "" = all classes
+  const join_code = teacher ? "" : String(b.join_code ?? "").trim();
   if (full_name.length < 2 || full_name.length > 60) return json({ error: "Please give your name (2 to 60 letters)." }, 400);
   if (/[<>{}@\/\\]|https?:/i.test(full_name)) return json({ error: "Your name can only have letters, spaces and simple punctuation." }, 400);
   if (!USERNAME_RE.test(username)) return json({ error: "Username: 3-40 characters, a-z, 0-9, dot, dash or underscore, starting with a letter or number." }, 400);
   if (RESERVED.test(username)) return json({ error: "That username is not available. Please pick another." }, 400);
   if (password.length < MIN_PASSWORD || password.length > 72) return json({ error: `Password must be ${MIN_PASSWORD} to 72 characters.` }, 400);
   if (password.toLowerCase().includes(username)) return json({ error: "Your password must not contain your username." }, 400);
-  if (!LEVELS.includes(level)) return json({ error: "Choose your class level." }, 400);
+  if (level && !LEVELS.includes(level)) return json({ error: "Choose your class level." }, 400);
   if (join_code.length > 20) return json({ error: "That join code was not recognised." }, 400);
 
   // 1. Captcha
@@ -112,7 +116,7 @@ Deno.serve(async (req) => {
   if (chkErr) return json({ error: "Sign-up is not ready yet (database update missing)." }, 503);
   if (blocked) return json({ error: blocked }, 429);
 
-  // 3. Make the account: always a student.
+  // 3. Make the account: never staff.
   const email = `${username}@${USERNAME_EMAIL_DOMAIN}`;
   const { data: made, error: mkErr } = await admin.auth.admin.createUser({
     email,
@@ -129,9 +133,10 @@ Deno.serve(async (req) => {
   const id = made.user.id;
   await admin.from("profiles").update({ full_name, username }).eq("id", id);
 
-  // 4. Class placement (General, or a join request for a teacher to approve).
+  // 4. Class placement (General, or a join request for the admin to approve).
   const { data: placed, error: finErr } = await admin.rpc("signup_finish", {
     p_user: id, p_ip_hash: ipHash, p_level: level, p_code: join_code || null,
+    ...(teacher ? { p_kind: "teacher" } : {}),
   });
   if (finErr) {
     await admin.auth.admin.deleteUser(id);

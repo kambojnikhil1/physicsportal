@@ -25,9 +25,9 @@ export default async function account(root, { session }) {
       h('dl', { class: 'kv' },
         h('dt', 'Name'), h('dd', p.full_name || '—'),
         h('dt', 'Login'), h('dd', p.username || p.email || '—'),
-        h('dt', 'Role'), h('dd', p.role),
+        h('dt', 'Role'), h('dd', p.kind === 'teacher' ? 'teacher' : p.role),
         p.student_code ? [h('dt', 'Student code'), h('dd', p.student_code)] : null),
-      h('p', { class: 'muted small' }, 'To change these details, ask the admin.')),
+      h('p', { class: 'muted small' }, 'To change these details, write to us from About & help.')),
     card('Appearance', appearancePanel()),
     card('Change password', form));
 }

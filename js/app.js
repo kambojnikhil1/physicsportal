@@ -75,13 +75,17 @@ const NAV = {
   admin: [
     ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
-    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Worksheets'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
+    ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Question papers'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
   ],
   teacher: [
     ['#/staff', 'Dashboard'], ['#/staff/students', 'My students'], ['#/staff/batches', 'My classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
-    ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Worksheets'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
+    ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Question papers'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
+  ],
+  general_teacher: [
+    ['#/me', 'Home'], ['#/me/courses', 'Courses'], ['#/worksheet', 'Question papers'], ['#/me/sims', 'Simulators'], ['#/me/practice', 'Practice'], ['#/me/profile', 'Profile'],
+    ['#/welcome', 'About & help'],
   ],
   student: [
     ['#/me', 'Home'], ['#/me/practice', 'Practice'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
@@ -89,11 +93,15 @@ const NAV = {
   ],
 };
 
-// General students (signed up themselves) get courses, simulators, notices,
-// requests and profile, but not the test results area.
-const BW_ONLY = ['#/me/history'];
-const BW_ONLY_ROUTES = /^\/me\/(history|attempts|take)\b/;
+// General students (signed up themselves) get courses, simulators, practice,
+// notices and profile, but no tests, results or requests: nobody teaches them here.
+const BW_ONLY = ['#/me/history', '#/me/requests'];
+const BW_ONLY_ROUTES = /^\/me\/(history|attempts|take|requests)\b/;
 export const isGeneralStudent = () => session.profile?.role === 'student' && session.profile.cohort === 'general';
+// Signed up as a teacher: an independent user, not staff. The database role is
+// 'student' (SQL 0023), so the routes are the student ones with a teacher menu.
+export const isGeneralTeacher = () => session.profile?.role === 'student' && session.profile.kind === 'teacher';
+const navFor = () => (isGeneralTeacher() ? NAV.general_teacher : NAV[session.profile.role].filter(([href]) => !(isGeneralStudent() && BW_ONLY.includes(href))));
 
 function match(path) {
   for (const r of routes) {
@@ -118,23 +126,22 @@ export function go(hash) {
 function shell() {
   const role = session.profile.role;
   const nav = h('nav', { class: 'nav', id: 'nav' },
-    NAV[role].filter(([href]) => !(isGeneralStudent() && BW_ONLY.includes(href)))
-      .map(([href, label]) => (/\/practice$/.test(href)
+    navFor().map(([href, label]) => (/\/practice$/.test(href)
         ? h('a', { href, 'data-href': href, class: 'nav-hot' }, h('span', { class: 'nav-hot-icon', 'aria-hidden': 'true' }, '🎯'), label, h('span', { class: 'nav-hot-tag' }, 'New'))
         : h('a', { href, 'data-href': href }, label))));
   const menuBtn = h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('open') }, '☰');
   const userMenu = h('div', { class: 'user-chip' },
     h('a', { href: role === 'student' ? '#/me/account' : '#/staff/account', class: 'user-name', title: 'Account' },
       session.profile.full_name || session.user.email,
-      h('span', { class: `role-tag ${role}` }, role)),
+      h('span', { class: `role-tag ${isGeneralTeacher() ? 'teacher' : role}` }, isGeneralTeacher() ? 'teacher' : role)),
     role === 'student' ? null : flags.bell(),
     theme.toggleButton(),
     h('button', { class: 'btn ghost small', onclick: logout }, 'Log out'));
   const header = h('header', { class: 'topbar' },
     menuBtn, h('a', { class: 'brand', href: home() }, h('span', { class: 'logo' }, h('span', '⚛')), PORTAL_NAME), userMenu);
   const main = h('main', { class: 'main', id: 'main' });
-  clear(app).append(header, role === 'student' ? notices.tickerSlot() : null, h('div', { class: 'layout' }, nav, main));
-  if (role === 'student') notices.startStudent(session.user.id); else flags.startStaff();
+  clear(app).append(header, role === 'student' && !isGeneralTeacher() ? notices.tickerSlot() : null, h('div', { class: 'layout' }, nav, main));
+  if (role !== 'student') flags.startStaff(); else if (!isGeneralTeacher()) notices.startStudent(session.user.id);
   nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
 }
 
@@ -228,7 +235,10 @@ async function loadProfile(user) {
     const groups = (links || []).map((l) => l.batch?.cohort).filter(Boolean);
     const { data: me } = await sb.from('profiles').select('self_signup').eq('id', user.id).maybeSingle();
     profile.self_signup = !!me?.self_signup;
-    profile.cohort = groups.includes('bw') ? 'bw' : (groups.includes('general') || profile.self_signup) ? 'general' : 'bw';
+    // (separate query: the column arrives with SQL 0023)
+    const { data: k } = await sb.from('profiles').select('kind').eq('id', user.id).maybeSingle();
+    profile.kind = k?.kind === 'teacher' ? 'teacher' : 'student';
+    profile.cohort = profile.kind === 'teacher' ? 'general' : groups.includes('bw') ? 'bw' : (groups.includes('general') || profile.self_signup) ? 'general' : 'bw';
   }
   return profile;
 }

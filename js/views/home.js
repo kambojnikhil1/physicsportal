@@ -14,8 +14,9 @@ const TEACHER = {
   role: 'Physics teacher · M.Sc. Physics · forever a student',
   photo: 'img/nikhil.jpg',
   bio: [
-    'Before I am your teacher, I am a student of physics. I finished Grade 12 in 2013, went on to a B.Sc. in Physics, Chemistry and Maths, and then a Master\'s in Physics. Strangely, the more physics I learned, the more clearly I saw how little of it I know. Physics turns out to be an ocean with no far shore.',
-    'In all these years I have managed to scoop up a few drops of it (and spilled a couple on the way). This portal is me sharing those drops with you, so you can start filling your own bucket. With luck, one day you will come back and explain to me the parts I still don\'t understand.',
+    'Before I am a teacher, I am a student of physics. On paper, I hold a Master\'s in Physics—yet strangely, the more of it I learned, the more clearly I saw how little I truly know. Physics turns out to be an ocean with no far shore.',
+    'Over my years in the classroom, I have managed to scoop up a few drops (and spilled a couple along the way). My goal isn\'t to have you memorize equations, but to help you see how the universe actually works—one clear, intuitive concept at a time. This portal is where I share those drops with you through curated notes, targeted practice, and real-world examples, so you can start filling your own bucket.',
+    'Dive in, explore what you need, and with luck, one day you will come back and explain to me the parts I still don\'t understand.',
   ],
   classes: [
     ['IGCSE 1', 'Sec 3'], ['IGCSE 2', 'Sec 4'], ['AS Level', 'Sec 5'], ['A Level', 'Sec 6'],
@@ -54,30 +55,45 @@ const PUZZLES = [
 ];
 
 const STEPS = [
-  ['🔑', 'Get your login', 'Your teacher gives you a username (or email) and password, or you sign up free and join a class with its code.'],
-  ['🧭', 'Log in and look around', 'Your home page shows the tests set for your class, what is due and how you are doing.'],
-  ['📚', 'Learn from the notes', 'Open your class\'s chapters to read notes, watch videos and play with simulations.'],
-  ['📝', 'Take tests and practice', 'Multiple choice answers are marked instantly. Written answers are marked by your teacher.'],
+  ['🔑', 'Get your login', 'Sign up free as a student or a teacher. Brainworks students get a login from their teacher, or add their class code.'],
+  ['🧭', 'Log in and look around', 'Your home page has your courses, practice and progress. In a Brainworks class it also shows your tests and what is due.'],
+  ['📚', 'Learn from the notes', 'Open the courses to read notes, watch videos and play with simulations. General accounts can open every class.'],
+  ['📝', 'Take tests and practice', 'Multiple choice answers are marked instantly. Written answers come with a mark scheme.'],
   ['🔍', 'Review your mistakes', 'Open any finished attempt to see the correct answers, comments and where you lost marks.'],
   ['💬', 'Ask for help', 'Use Requests to ask for a retest, a re-mark or help with a question. You will get a reply in the portal.'],
 ];
 
 const FAQ = [
-  ['I forgot my password. What do I do?', 'Ask your teacher to reset it. For your safety, passwords can only be reset by staff.'],
-  ['I don\'t have an account yet.', `You can use the simulators and practice questions without one. For your own account, press Sign up, or send a message on Telegram or Viber to ${PHONE} with your name and class.`],
+  ['I forgot my password. What do I do?', `Ask your teacher to reset it. If you signed up on your own, write to ${PHONE} with your username.`],
+  ['I don\'t have an account yet.', `You can use the simulators and practice questions without one. For your own account, press Sign up and choose Student or Teacher. It is free.`],
+  ['I am a teacher. What can I do here?', 'Sign up as a teacher. You get every course as notes or full-screen slides, all simulators, and a question paper maker: your school\'s name, logo, header and footer, past paper questions or your own, answers and mark schemes, then print, PDF or Word. Your account is your own: it is not linked to any students.'],
   ['Can I use the portal without an account?', 'Yes. Every simulator and the past paper practice are free to use with no sign-up. Nothing is saved, so your score is gone when you close the tab. Log in to keep scores, streaks and mission points.'],
-  ['Who can see my marks?', 'Only you and your teachers. Other students can never see your results.'],
+  ['Who can see my marks?', 'Only you, and your teacher if you are in a Brainworks class. Other people can never see your results.'],
   ['Can I use the portal on my phone?', 'Yes. It works in any modern browser on phones, tablets and computers. Nothing to install.'],
   ['I think a question was marked wrong.', 'Open the attempt and raise a request (Score review). Your teacher will look at it and reply.'],
   ['Can I retake a test?', 'You can request a retest from the Requests page. Your teacher decides if it is allowed.'],
   ['How do I change the colours or make the text bigger?', 'Tap the sun / galaxy button for light or space mode. Under My account you can also choose an accent colour and text size.'],
-  ['Where do I find notes and videos?', 'After you log in, chapters for your class appear in the notes section as they are published.'],
+  ['Where do I find notes and videos?', 'After you log in, open Courses. Chapters appear there as they are published.'],
 ];
 
 // ---------- Small building blocks ---------------------------------------
 const motionOff = () => themePrefs().motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const section = (id, eyebrow, title, ...kids) => h('section', { class: 'hp-section', id: `hp-${id}` },
   h('div', { class: 'hp-eyebrow' }, eyebrow), h('h2', { class: 'hp-title' }, title), ...kids);
+
+// The teacher's photo, large, with the same moving border. Click or Esc closes it.
+function openPhoto(e) {
+  const from = e.currentTarget;
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); from.focus(); };
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  const x = h('button', { type: 'button', class: 'pp-zoom-x', 'aria-label': 'Close' }, '✕');
+  const box = h('div', { class: 'pp-zoom hp-photo', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Photo of ${TEACHER.name}`, onclick: close },
+    h('div', { class: 'hp-avatar big' }, h('img', { src: TEACHER.photo, alt: `Photo of ${TEACHER.name}` })),
+    h('div', { class: 'pp-zoom-cap' }, TEACHER.name), x);
+  document.body.append(box);
+  document.addEventListener('keydown', onKey);
+  x.focus();
+}
 
 function atom() {
   const NS = 'http://www.w3.org/2000/svg';
@@ -219,7 +235,8 @@ function page({ session, embedded }) {
       h('p', { class: 'hp-lead' }, 'Learn the rules, test yourself, and see how they explain everything from a falling apple to an exploding star.'),
       h('div', { class: 'hp-row' },
         h('a', { class: 'btn', href: portalHome }, ctaLabel),
-        !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup' }, 'Sign up free') : null,
+        !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup?as=student' }, 'Sign up as a student') : null,
+        !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup?as=teacher' }, 'Sign up as a teacher') : null,
         h('a', { class: 'btn ghost', href: '#hp-free', 'data-scroll': '' }, 'Try it free ↓'))),
     h('div', { class: 'hp-hero-art' }, atom(),
       ['F = ma', 'E = mc²', 'v = fλ', 'V = IR'].map((f, n) => h('span', { class: `hp-float f${n}` }, f))));
@@ -247,7 +264,8 @@ function page({ session, embedded }) {
   const about = section('about', '02 · Your teacher', `Meet ${TEACHER.name}`,
     h('div', { class: 'hp-about' },
       h('div', { class: 'hp-avatar' }, TEACHER.photo
-        ? h('img', { src: TEACHER.photo, alt: `Photo of ${TEACHER.name}`, onerror: (e) => e.target.replaceWith(TEACHER.name.split(' ').map((w) => w[0]).join('')) })
+        ? h('button', { type: 'button', class: 'hp-avatar-btn', title: 'See the photo larger', 'aria-label': 'See the photo larger', onclick: openPhoto },
+          h('img', { src: TEACHER.photo, alt: `Photo of ${TEACHER.name}`, onerror: (e) => e.target.parentElement.replaceWith(TEACHER.name.split(' ').map((w) => w[0]).join('')) }))
         : TEACHER.name.split(' ').map((w) => w[0]).join('')),
       h('div', { class: 'hp-about-text' },
         h('div', { class: 'hp-about-role' }, TEACHER.role),
@@ -270,7 +288,7 @@ function page({ session, embedded }) {
     h('div', { class: 'hp-grid-2 hp-feedback-wrap' },
       h('div',
         h('p', { class: 'hp-lead' }, 'Found a mistake in a question? Have an idea for a feature? Something you loved? Tell us. You can send this without logging in.'),
-        isStudent ? h('p', { class: 'muted' }, 'Need help with a specific test or mark? Use ', h('a', { href: '#/me/requests' }, 'Requests'), ' instead, so your teacher can reply to you in the portal.') : null),
+        isStudent && session.profile.cohort !== 'general' ? h('p', { class: 'muted' }, 'Need help with a specific test or mark? Use ', h('a', { href: '#/me/requests' }, 'Requests'), ' instead, so your teacher can reply to you in the portal.') : null),
       h('div', { class: 'hp-card' }, feedbackForm(session))));
 
   const contact = section('contact', '07 · Contact', 'Get in touch',

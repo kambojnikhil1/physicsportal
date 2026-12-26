@@ -343,8 +343,37 @@ function printDoc(title, doc) {
   printFrame = f;
 }
 
-// spec as for buildExport; how: 'html' | 'pdf'
+// Word: from the page as drawn. spec.root = a page already on screen; other pages
+// (a whole chapter) are drawn off screen first.
+async function runWord(spec) {
+  const { notesDocx } = await import('../paper/word.js');
+  const { renderContent } = await import('./content.js');
+  const box = h('div', { class: 'xp-offscreen', 'aria-hidden': 'true' });
+  const made = [];
+  try {
+    let root = spec.root;
+    if (!root) {
+      for (const p of spec.pages) {
+        // Pages with their own code: keep the words and pictures, leave the code out.
+        const html = needsSandbox(p.html) ? sanitize(p.html) : p.html;
+        const r = renderContent(html, { preview: true }); made.push(r);
+        box.append(...(spec.pages.length > 1 ? [h('h1', p.title)] : []), r.el);
+      }
+      document.body.append(box); root = box;
+      await new Promise((r) => setTimeout(r, 900));   // diagrams are drawn
+    }
+    const blob = await notesDocx({ title: spec.title, crumbs: spec.crumbs, root });
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: `${fileName(spec.title)}.docx`, style: { display: 'none' } });
+    document.body.append(a); a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
+    toast('Saved. Open it in Word or Google Docs to edit.');
+  } finally { box.remove(); made.forEach((r) => r.destroy()); }
+}
+
+// spec as for buildExport; how: 'html' | 'word' | 'pdf'
 export async function runExport(spec, how) {
+  if (how === 'word') { toast('Making the Word file…'); try { await runWord(spec); } catch (e) { errorToast(e); } return; }
   toast(how === 'pdf' ? 'Preparing the PDF…' : 'Building the HTML file…');
   try {
     const doc = await buildExport(spec, { print: how === 'pdf' });
@@ -362,9 +391,10 @@ export function exportMenu(getSpec, { label = 'Export', cls = 'btn ghost' } = {}
     try { await runExport(await getSpec(), how); } catch (err) { errorToast(err); }
   };
   box.append(
-    h('summary', { class: cls, title: 'Save as an HTML file or PDF' }, h('span', { class: 'ltool-icon' }, '⤓'), h('span', { class: 'ltool-text' }, label)),
+    h('summary', { class: cls, title: 'Save as HTML, Word or PDF' }, h('span', { class: 'ltool-icon' }, '⤓'), h('span', { class: 'ltool-text' }, label)),
     h('div', { class: 'xp-pop' },
       h('button', { type: 'button', onclick: go('html') }, h('strong', '🌐 HTML file'), h('small', 'One file, works offline, interactive')),
+      h('button', { type: 'button', onclick: go('word') }, h('strong', '📝 Word'), h('small', 'Edit it in Word or Google Docs')),
       h('button', { type: 'button', onclick: go('pdf') }, h('strong', '📄 PDF'), h('small', 'Print or “Save as PDF”'))));
   const outside = (e) => {
     if (!box.isConnected) { document.removeEventListener('click', outside); return; }

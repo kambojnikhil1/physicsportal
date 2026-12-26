@@ -41,6 +41,7 @@ export function assignmentCard(a) {
 }
 
 export default async function home(root, { session, query }) {
+  if (session.profile.kind === 'teacher') { await (await import('../teacher-home.js')).default(root, { session }); return; }
   const [list, comments, nst, cls] = await Promise.all([
     myAssignments(session.user.id),
     q(sb.from('comments').select('id, body, created_at, author:profiles!comments_author_id_fkey(full_name)').eq('student_id', session.user.id).order('created_at', { ascending: false }).limit(3)),
@@ -63,21 +64,21 @@ export default async function home(root, { session, query }) {
 
   const general = session.profile.cohort === 'general';
   const tiles = h('div', { class: 'quick-tiles' }, [
-    ['#/me/courses', '📚', 'Courses', 'Notes, videos and quick checks for your class'],
+    ['#/me/courses', '📚', 'Courses', 'Notes, videos and quick checks for every class'],
     ['#/me/sims', '🧪', 'Simulators', 'Play with forces, waves, circuits and more'],
     ['#/me/notices', '📣', 'Notices', 'News from your teacher'],
-    ['#/me/requests', '💬', 'Requests', 'Ask a question or report a problem'],
+    ['#/me/practice', '🎯', 'Practice', 'Past paper questions, marked at once'],
   ].map(([href, icon, title, sub]) => h('a', { class: 'quick-tile', href }, h('span', { class: 'quick-icon' }, icon), h('strong', title), h('span', { class: 'muted small' }, sub))));
 
   add(root,
     pageHead(`Hi ${session.profile.full_name?.split(' ')[0] || ''}`, general ? 'What would you like to explore today?' : 'Your tests and results'),
     placed ? h('div', { class: 'card welcome-card' }, h('h2', 'Welcome aboard! 🚀'),
-      placed.status === 'joined' ? h('p', 'Your account is ready and you are in ', h('strong', placed.class), '. Open ', h('a', { href: '#/me/courses' }, 'Courses'), ' to start learning.')
-        : placed.status === 'pending' ? h('p', 'Your account is ready. Your teacher has been asked to add you to ', h('strong', placed.class), '. You will see its tests and notes once they approve.')
-          : h('p', 'Your account is ready.'),
+      placed.status === 'joined' ? h('p', 'Your account is ready and you are in ', h('strong', placed.class), '. Open ', h('a', { href: '#/me/courses' }, 'Courses'), ' to start learning. The courses of the other classes are open to you too.')
+        : placed.status === 'pending' ? h('p', 'Your account is ready. We have asked for you to be added to ', h('strong', placed.class), '. Its tests and notices appear once that is approved. Until then, all courses are open to you.')
+          : h('p', 'Your account is ready. All courses are open to you: pick any class under ', h('a', { href: '#/me/courses' }, 'Courses'), '.'),
       h('p', { class: 'muted small' }, `Your username is ${session.profile.username || ''}. Keep your password safe: there is no email reset.`)) : null,
     practiceCard(),
-    noClass ? joinCodeCard(cls, () => window.dispatchEvent(new HashChangeEvent('hashchange'))) : null,
+    noClass && (!general || cls.requests.some((r) => r.status === 'pending')) ? joinCodeCard(cls, () => window.dispatchEvent(new HashChangeEvent('hashchange'))) : null,
     general ? card('Start learning', tiles) : h('div', { class: 'stats' },
       stat('To do', todo.length), stat('Tests completed', finished.length), stat('Average score', avg === null ? '—' : pct(avg, 1), '#/me/history')),
     topNotices.length ? card(unread.length ? `New notices (${unread.length})` : 'Notices',

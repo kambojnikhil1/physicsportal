@@ -56,15 +56,15 @@ export function joinCodeCard(status, onDone) {
     try {
       const r = await rpc('request_class_join', { p_code: input.value.trim() });
       if (r?.status === 'member') toast(`You are already in ${r.class}`);
-      else toast(`Request sent to join ${r?.class}. Your teacher will approve it.`);
+      else toast(`Request sent to join ${r?.class}. You will see the class once it is approved.`);
       input.value = '';
       onDone?.();
     } catch (ex) { msg.textContent = ex.message; msg.className = 'small form-error'; }
     btn.disabled = false;
   } }, input, btn);
-  return card('Join a school class',
-    pending.length ? h('div', { class: 'join-pending' }, pending.map((r) => h('p', '⏳ Waiting for your teacher to approve you joining ',
+  return card('Brainworks class',
+    pending.length ? h('div', { class: 'join-pending' }, pending.map((r) => h('p', '⏳ Waiting for approval to join ',
       h('strong', r.batch?.name || 'a class'), h('span', { class: 'muted small' }, ` · asked ${fmtDate(r.created_at, false)}`)))) : null,
-    h('p', { class: 'muted small' }, 'If your teacher gave you a class join code, type it here. Your teacher approves it, then the class tests and notices appear.'),
+    h('p', { class: 'muted small' }, 'Brainworks student with a class code? Type it here. Once it is approved, the class tests and notices appear.'),
     form, msg);
 }

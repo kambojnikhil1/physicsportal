@@ -116,8 +116,32 @@ Sign-up stays **off** until you do these steps once:
 Turn sign-up off at any time with the switch on the **Sign-ups** page, and
 change the hourly/daily limits there. Courses have a "Which groups see it"
 setting: existing courses are open to both; untick General to keep one for BW.
-General students see courses, simulators, notices, requests, profile and help,
-but not the test results area (that is for BW classes).
+General students see every published course that is open to General (all
+classes), simulators, practice, profile and help, but not the test results or
+requests area (those are for BW classes).
+
+### Teacher accounts (SQL 0023)
+
+1. Run `supabase/migrations/0023_general_accounts.sql` in the SQL Editor.
+2. Deploy `public-signup` again with the new code from
+   `supabase/functions/public-signup/index.ts` (Verify JWT stays OFF).
+
+People can now sign up as a **Student** or a **Teacher**. A teacher who signs up
+is not staff: they never see students, tests or results. They get all courses,
+slides, simulators and the question paper maker. Papers and school formats are
+saved in their own browser, not in the database. Only the admin approves
+Brainworks join requests and makes Brainworks join codes.
+
+Anyone can sign up as a teacher, students too, and the paper maker shows
+answers. Questions in a running test are never shown, and each teacher can load
+500 questions a day. To change this, run one of these in the SQL Editor:
+
+```sql
+-- hide all answers and mark schemes from signed-up teachers
+update public.portal_settings set value = value || '{"answers": false}' where key = 'papers';
+-- close the paper maker for them
+update public.portal_settings set value = value || '{"open": false}' where key = 'papers';
+```
 
 ## Forgot password (teachers and admins)
 

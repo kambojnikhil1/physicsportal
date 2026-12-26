@@ -5,6 +5,7 @@ import { paths, loadCourseTree, progressBar, stats, statusIcon, setProgress, KIN
 import { renderContent } from '../../course/content.js';
 import { confetti } from '../../course/widgets.js';
 import { exportMenu } from '../../course/export.js';
+import { present, toSlides } from '../../present.js';
 
 export default async function page(root, { params, session }) {
   const P = paths(session);
@@ -78,6 +79,13 @@ export default async function page(root, { params, session }) {
   const menuBtn = tool('', '', '', () => { layout.menu = !layout.menu; saveLayout(); });
   const outBtn = tool('', '', '', () => { layout.outline = !layout.outline; saveLayout(); });
   const fsBtn = tool('⛶', 'Full screen', 'Full screen reading (Esc to exit)', () => setFocus(!focus));
+  // Slides: the page itself is cut at its headings and moved into a full-screen
+  // show; closing it draws the page again (same place, votes and progress kept).
+  const slideBtn = tool('🖥', 'Present', 'Show this page as slides, full screen', () => {
+    const slides = content.mode === 'standard' ? toSlides(content.el, pg.title) : [content.el];
+    slides.unshift(h('div', { class: 'ps-title', 'data-name': pg.title }, h('h1', `${KINDS[pg.kind]?.icon || ''} ${pg.title}`), h('p', { class: 'muted' }, [c.title, chapter?.title].filter(Boolean).join(' › '))));
+    present({ title: pg.title, slides, onClose: () => window.dispatchEvent(new HashChangeEvent('hashchange')) });
+  });
   const exitBtn = h('button', { type: 'button', class: 'focus-exit', title: 'Exit full screen (Esc)', onclick: () => setFocus(false) }, '✕ Exit full screen');
   function applyLayout() {
     body.classList.toggle('learn-hide-nav', !layout.menu);
@@ -142,8 +150,8 @@ export default async function page(root, { params, session }) {
       h('article', { class: 'learn-main' },
         h('div', { class: 'learn-top' },
           h('div', { class: 'crumbs' }, h('a', { href: P.course(c.id) }, c.title), ' › ', chapter?.title || ''),
-          h('div', { class: 'learn-tools' }, menuBtn, outBtn, fsBtn, exportMenu(() => ({
-            title: pg.title,
+          h('div', { class: 'learn-tools' }, menuBtn, outBtn, fsBtn, slideBtn, exportMenu(() => ({
+            title: pg.title, root: content.mode === 'standard' ? content.el : null,
             crumbs: [c.title, chapter?.title].filter(Boolean).join(' › '),
             subtitle: [KINDS[pg.kind] ? `${KINDS[pg.kind].icon} ${KINDS[pg.kind].label}` : '', pg.minutes ? `⏱ ${pg.minutes} min` : ''].filter(Boolean).join(' · '),
             pages: [{ title: pg.title, html: pg.content }],
