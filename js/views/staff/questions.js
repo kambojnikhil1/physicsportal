@@ -76,11 +76,27 @@ export function questionBrowser(look, opts = {}) {
         }, `⚑ ${c.open ? c.open : c.total}${c.open ? ' open' : ''}`));
       }
     });
+    markRepeats(data, nodes);
     clear(pager).append(
       h('span', { class: 'muted small' }, `${count} question${count === 1 ? '' : 's'}`),
       h('button', { class: 'btn ghost small', disabled: page === 0 || null, onclick: () => { page--; run(); } }, '‹ Prev'),
       h('span', { class: 'small' }, `Page ${page + 1} of ${Math.max(1, Math.ceil(count / PAGE))}`),
       h('button', { class: 'btn ghost small', disabled: (page + 1) * PAGE >= count || null, onclick: () => { page++; run(); } }, 'Next ›'));
+  }
+
+  // The same question printed in another paper has the same dup_key. It is kept in
+  // both papers, but a test, worksheet or practice set never uses both copies.
+  async function markRepeats(rows, nodes) {
+    const keys = [...new Set(rows.map((r) => r.dup_key).filter(Boolean))];
+    if (!keys.length) return;
+    const { data: copies } = await sb.from('questions').select('id, dup_key, source_ref, paper:papers(code)').in('dup_key', keys);
+    for (const row of rows) {
+      const others = (copies || []).filter((c) => c.dup_key === row.dup_key && c.id !== row.id).map((c) => c.source_ref || c.paper?.code || 'another question');
+      if (others.length) {
+        nodes.get(row.id)?.querySelector('.q-row-meta')?.append(h('span', { class: 'badge info', title: `Same question as ${others.join(', ')}. Only one copy is used in a test, worksheet or practice set.` },
+          `Repeated: also in ${others.join(', ')}`));
+      }
+    }
   }
 
   function rowNode(row) {

@@ -89,12 +89,22 @@ export default async function testEdit(root, { params, session }) {
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault();
       const codes = [...chosen.querySelectorAll('input:checked')].map((i) => i.value);
-      let qry = sb.from('questions').select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, shuffle_choices, dup_key').eq('is_active', true).limit(2000);
-      if (codes.length) qry = qry.in('chapter_code', codes);
-      if (type.value) qry = qry.eq('type', type.value);
-      if (diff.value) qry = qry.eq('difficulty', Number(diff.value));
+      const matching = () => {
+        let qry = sb.from('questions').select('id, source_ref, type, stem, options, answer, marks, chapter_code, difficulty, images, mark_scheme, shuffle_choices, dup_key').eq('is_active', true).order('id');
+        if (codes.length) qry = qry.in('chapter_code', codes);
+        if (type.value) qry = qry.eq('type', type.value);
+        if (diff.value) qry = qry.eq('difficulty', Number(diff.value));
+        return qry;
+      };
       try {
-        const pool = (await q(qry)).filter((x) => !items.some((it) => sameAs(it.question, x)));
+        // The server returns at most 1000 rows at a time, so read the whole bank page by page.
+        const found = [];
+        for (let from = 0; ; from += 1000) {
+          const rows = await q(matching().range(from, from + 999));
+          found.push(...rows);
+          if (rows.length < 1000) break;
+        }
+        const pool = found.filter((x) => !items.some((it) => sameAs(it.question, x)));
         for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
         // Never the same question twice (a question reprinted in another paper counts as the same).
         const pick = [];
@@ -130,9 +140,7 @@ export default async function testEdit(root, { params, session }) {
     pageHead(test.title, [levelLabel(test.level), test.time_limit_minutes ? `${test.time_limit_minutes} min` : 'No time limit',
       `Report: ${lcFirst(optLabel(REPORT_RELEASE_OPTS, test.report_release || 'after_submit'))}${test.report_detail === 'score_only' ? ' (score only)' : ''}`,
       `Solutions: ${lcFirst(optLabel(REVEAL_OPTS, test.reveal_answers))}`, `by ${test.owner?.full_name || '—'}`].join(' · '),
-    h('a', { class: 'btn ghost', href: '#/staff/tests' }, '← All'),
     h('button', { class: 'btn ghost', onclick: () => previewAll() }, 'Preview'),
-    h('a', { class: 'btn ghost', href: `#/worksheet?test=${id}`, title: 'Open these questions in the paper maker' }, '🖨 Print / Word'),
     canEdit ? h('button', { class: 'btn ghost', onclick: () => editSettings() }, 'Settings') : null,
     h('button', { class: 'btn', onclick: () => assignDialog(test, () => loadAssign(), session) }, 'Assign')),
     card(h('span', 'Questions ', totalBox), itemsBox),
