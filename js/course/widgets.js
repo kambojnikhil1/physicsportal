@@ -226,7 +226,7 @@ export function enhance(root, bridge) {
     try { preset = JSON.parse(lab.getAttribute('data-preset') || '{}') || {}; } catch (e) { preset = {}; }
     var missions = String(lab.getAttribute('data-missions') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     var title = lab.getAttribute('data-title') || 'Simulator';
-    var url = new URL('sims/' + sim + '.html', document.baseURI);
+    var url = new URL((document.documentElement.getAttribute('data-root') || '') + 'sims/' + sim + '.html', document.baseURI);
     Object.keys(preset).forEach(function (k) { url.searchParams.set(k, preset[k]); });
     var frame = document.createElement('iframe');
     frame.className = 'pp-lab-frame';

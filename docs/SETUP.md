@@ -120,28 +120,24 @@ General students see every published course that is open to General (all
 classes), simulators, practice, profile and help, but not the test results or
 requests area (those are for BW classes).
 
-### Teacher accounts (SQL 0023)
+### One learner account (SQL 0024)
 
-1. Run `supabase/migrations/0023_general_accounts.sql` in the SQL Editor.
-2. Deploy `public-signup` again with the new code from
-   `supabase/functions/public-signup/index.ts` (Verify JWT stays OFF).
+Run `supabase/migrations/0024_one_learner.sql` in the SQL Editor **before** the
+matching website version goes live. It is safe to run twice and deletes nothing.
 
-People can now sign up as a **Student** or a **Teacher**. A teacher who signs up
-is not staff: they never see students, tests or results. They get all courses,
-slides, simulators and the question paper maker. Papers and school formats are
-saved in their own browser, not in the database. Only the admin approves
-Brainworks join requests and makes Brainworks join codes.
+- Everyone who signs up is a **learner**. Practice, simulators, courses, notes and
+  the question paper maker (with answers) are open to every learner. Visitors can
+  use them too, without saving, and without answers in the paper maker.
+- Only the admin controls stay closed.
+- **Brainworks** page (admin menu): add any learner to a Brainworks class, follow
+  their tests, written work, pages and simulators, and print class or learner
+  reports. Practice scores are not shown, because learners are told they are private.
 
-Anyone can sign up as a teacher, students too, and the paper maker shows
-answers. Questions in a running test are never shown, and each teacher can load
-500 questions a day. To change this, run one of these in the SQL Editor:
+### Google (public pages)
 
-```sql
--- hide all answers and mark schemes from signed-up teachers
-update public.portal_settings set value = value || '{"answers": false}' where key = 'papers';
--- close the paper maker for them
-update public.portal_settings set value = value || '{"open": false}' where key = 'papers';
-```
+`node tools/build-site.mjs` builds `guide/`, `notes/`, `simulators/`, `papers/` and
+`sitemap.xml`. After the site is live, open Google Search Console, add the site
+address as a "URL prefix" property, verify it, then submit `sitemap.xml` under Sitemaps.
 
 ## Forgot password (teachers and admins)
 

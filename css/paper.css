@@ -111,7 +111,6 @@
 @media (hover: none) { .pm-tools { display: flex; opacity: .92; } }
 @media (max-width: 1050px) { .pm { grid-template-columns: minmax(0, 1fr); } .pm-side { position: static; max-height: none; } }
 
-/* Sign-up / log in: student or teacher */
 .who-note { margin: 0; } .who-note { margin-bottom: .8rem; } .who-more summary { cursor: pointer; font-size: .9rem; color: var(--muted); padding: .2rem 0 .5rem; }
 
 /* ---------- Slides (js/present.js) ---------- */
