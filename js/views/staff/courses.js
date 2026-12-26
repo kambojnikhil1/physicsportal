@@ -24,7 +24,7 @@ export function courseForm(c = {}, onSave) {
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Which groups see it'),
       h('div', { class: 'chips-select' }, COHORTS.map((g) => h('label', { class: 'check inline' },
         h('input', { type: 'checkbox', name: `grp_${g.value}`, checked: (c.cohorts || ['bw', 'general']).includes(g.value) }),
-        g.value === 'bw' ? 'BW (school classes)' : 'General (people who signed up)')))),
+        g.value === 'bw' ? 'Brainworks classes' : 'Everyone (every learner)')))),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Icon'), iconRow),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Cover colour'), colorRow),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'published', checked: !!c.published }), 'Published (students in those classes can see it)'),

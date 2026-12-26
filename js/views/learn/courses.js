@@ -17,7 +17,6 @@ export default async function courses(root, { session }) {
   // General users see every class: chips to show one level (remembered on this device).
   const LVL = 'pp-course-level';
   const levels = LEVELS.filter((l) => list.some((c) => (c.levels || []).includes(l.value)));
-  const general = session.profile.cohort === 'general';
   let level = ''; try { level = localStorage.getItem(LVL) || ''; } catch { /* ignore */ }
   if (!levels.some((l) => l.value === level)) level = '';
   const chips = h('div', { class: 'px-chips course-chips', role: 'group', 'aria-label': 'Class' });
@@ -32,7 +31,7 @@ export default async function courses(root, { session }) {
   const latestPage = latest && pages.find((p) => p.id === latest.page_id);
 
   add(root,
-    pageHead('Courses', general ? 'Notes, simulations, videos and quick checks. Every class is open to you' : 'Notes, simulations, videos and quick checks for your class'),
+    pageHead('Courses', 'Notes, simulations, videos and quick checks. Every level is open to you'),
     latestCourse && latestPage ? h('a', { class: 'resume-card', href: P.page(latestPage.id) },
       h('div', { class: 'resume-icon', style: coverStyle(latestCourse.color) }, latestCourse.icon),
       h('div', { class: 'resume-text' },
@@ -62,6 +61,6 @@ export default async function courses(root, { session }) {
         h('h2', 'No courses yet'),
         h('p', { class: 'muted' }, P.preview
           ? 'Publish a course for a level to see it here.'
-          : general ? 'New courses appear here as soon as they are published.' : 'Your teacher has not opened a course for your class yet. Check back soon!')));
+          : 'New courses appear here as soon as they are published.')));
   if (levels.length > 1) drawLevel();
 }

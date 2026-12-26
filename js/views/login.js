@@ -19,33 +19,11 @@ const FORMULAS = [
   ['p = mv', '6%', '46%'], ['Q = mcΔθ', '84%', '48%'], ['E = hf', '28%', '6%'], ['P = W/t', '62%', '92%'],
 ];
 
-// "I am a: Student | Teacher". Only changes the words and the sign-up form:
-// what an account can do is decided by the database, not by this choice.
-const WHO = 'pp-who';
-export function wantsTeacher() {
-  const q = (location.hash.split('?')[1] || '').match(/\bas=(\w+)/);
-  if (q) return q[1] === 'teacher';
-  try { return localStorage.getItem(WHO) === 'teacher'; } catch (_) { return false; }
-}
-export function whoTabs(as, onPick) {
-  return h('div', { class: 'who-tabs', role: 'tablist', 'aria-label': 'I am a' },
-    [['student', '🎒', 'Student'], ['teacher', '🧑‍🏫', 'Teacher']].map(([k, icon, label]) => h('button', {
-      type: 'button', role: 'tab', 'aria-selected': String(as === k), class: `who-tab ${as === k ? 'on' : ''}`,
-      onclick: () => {
-        if (as === k) return;
-        try { localStorage.setItem(WHO, k); } catch (_) { /* private mode */ }
-        if (/\bas=/.test(location.hash)) history.replaceState(null, '', location.hash.split('?')[0]);
-        onPick(k);
-      },
-    }, h('span', { 'aria-hidden': 'true' }, icon), label)));
-}
-
 export function renderLogin(root, message, opts = {}) {
-  const teacher = opts.as ? opts.as === 'teacher' : wantsTeacher();
   const err = h('div', { class: 'form-error', role: 'alert' }, message || '');
   const id = h('input', { name: 'id', autocomplete: 'username', required: true, placeholder: 'Email or username', autocapitalize: 'none', spellcheck: 'false' });
   const pw = h('input', { name: 'pw', type: 'password', autocomplete: 'current-password', required: true, placeholder: 'Password' });
-  const btn = h('button', { class: 'btn block', type: 'submit' }, `Log in as ${teacher ? 'teacher' : 'student'}`);
+  const btn = h('button', { class: 'btn block', type: 'submit' }, 'Log in');
   const idle = btn.textContent;
   const form = h('form', { class: 'login-form', onsubmit: async (e) => {
     e.preventDefault();
@@ -57,12 +35,11 @@ export function renderLogin(root, message, opts = {}) {
       btn.disabled = false; btn.textContent = idle;
     }
   } },
-  whoTabs(teacher ? 'teacher' : 'student', (k) => renderLogin(root, '', { as: k })),
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Email or username'), id),
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Password'), pw),
   err, btn,
   h('p', { class: 'small center' }, h('button', { type: 'button', class: 'link', onclick: () => showForgot(id.value) }, 'Forgot password?')),
-  TURNSTILE_SITE_KEY ? h('p', { class: 'small center signup-link' }, 'New here? ', h('a', { href: teacher ? '#/signup?as=teacher' : '#/signup' }, teacher ? 'Create a teacher account' : 'Create a student account')) : null);
+  TURNSTILE_SITE_KEY ? h('p', { class: 'small center signup-link' }, 'New here? ', h('a', { href: '#/signup' }, 'Create a free account')) : null);
 
   const panel = h('div', form);
   function showForgot(prefill, note) {

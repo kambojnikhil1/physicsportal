@@ -3,9 +3,7 @@ import { h, clear, card, pageHead, table, debounce, add, cohortBadge } from '../
 
 export default async function students(root) {
   const [people, links, batches] = await Promise.all([
-    // Not the people who signed up as teachers (kind: SQL 0023).
-    sb.from('profiles').select('id, full_name, student_code, username, is_active, kind').eq('role', 'student').order('full_name')
-      .then((r) => (r.error ? q(sb.from('profiles').select('id, full_name, student_code, username, is_active').eq('role', 'student').order('full_name')) : r.data.filter((p) => p.kind !== 'teacher'))).then(addEmails),
+    q(sb.from('profiles').select('id, full_name, student_code, username, is_active').eq('role', 'student').order('full_name')).then(addEmails),
     q(sb.from('batch_students').select('batch_id, student_id')),
     q(sb.from('batches').select('*').eq('archived', false)),
   ]);

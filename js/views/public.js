@@ -1,7 +1,10 @@
 // Free pages for visitors without an account, with the homepage's top bar:
 //   #/sims, #/sims/<id>   every simulator (missions tick for this visit, no points)
 //   #/practice            past paper practice, nothing saved (SQL 0019 guest_* functions)
-//   #/worksheet           worksheet maker (questions only; answer keys need a teacher login)
+//   #/dashboard           everything on one page
+//   #/worksheet           question paper maker (no answers without an account, SQL 0024)
+// The notes, guides, simulator and paper pages with their own addresses are
+// plain HTML made by tools/build-site.mjs; LINKS is the menu.
 import { h, clear, errorToast } from '../ui.js';
 import { PORTAL_NAME, TURNSTILE_SITE_KEY } from '../config.js';
 import { toggleButton } from '../theme.js';
@@ -10,7 +13,8 @@ let destroy = null;
 let token = 0;
 let styled = false;
 
-const LINKS = [['#/sims', '🧪 Simulators'], ['#/practice', '🎯 Practice'], ['#/', '🏠 Home']];
+export const LINKS = [['#/', 'Home'], ['#/dashboard', 'Dashboard'], ['#/sims', 'Simulators'], ['#/practice', 'Practice'], ['#/worksheet', 'Question papers'], ['notes/', 'Notes'], ['guide/', 'Exam guide']];
+export const FREE_NOTE = 'Free to use. Nothing you do here is saved unless you log in.';
 
 export function publicBar(active) {
   return h('header', { class: 'hp-topbar pub-topbar' },
@@ -26,8 +30,8 @@ export function publicFooter() {
     h('span', h('span', { class: 'logo' }, '⚛'), ` ${PORTAL_NAME}`),
     h('span', { class: 'pub-footer-links' },
       h('a', { href: '#/sims' }, 'Simulators'), h('a', { href: '#/practice' }, 'Practice'),
-      h('a', { href: '#/worksheet', class: 'muted' }, 'Worksheet generator (for teachers)')),
-    h('span', { class: 'muted' }, 'Free to use. Nothing you do here is saved unless you log in.'));
+      h('a', { href: '#/worksheet' }, 'Question papers'), h('a', { href: 'notes/' }, 'Notes'), h('a', { href: 'guide/' }, 'Exam guide'), h('a', { href: 'papers/' }, 'Past papers')),
+    h('span', { class: 'muted' }, FREE_NOTE));
 }
 
 export async function renderPublic(app, hash) {
@@ -45,7 +49,8 @@ export async function renderPublic(app, hash) {
     if (!styled) { styled = true; (await import('../course/style.js')).applyStyle(); }
     const mod = parts[0] === 'sims' ? await import('./sims.js')
       : parts[0] === 'practice' ? await import('./guest-practice.js')
-        : await import('./worksheet.js');
+        : parts[0] === 'dashboard' ? await import('./dashboard.js')
+          : await import('./paper.js');
     if (my !== token) return;
     const view = h('div', { class: 'view' });
     clear(main).append(view);

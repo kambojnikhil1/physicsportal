@@ -6,6 +6,7 @@ import { h, clear, toast, errorToast } from '../ui.js';
 import { PORTAL_NAME, TURNSTILE_SITE_KEY } from '../config.js';
 import { toggleButton, current as themePrefs } from '../theme.js';
 import { SIMS } from '../../sims/catalog.js';
+import { LINKS } from './public.js';
 
 // ---------- Editable content -------------------------------------------
 // Change the words here; the layout picks them up automatically.
@@ -55,9 +56,9 @@ const PUZZLES = [
 ];
 
 const STEPS = [
-  ['🔑', 'Get your login', 'Sign up free as a student or a teacher. Brainworks students get a login from their teacher, or add their class code.'],
-  ['🧭', 'Log in and look around', 'Your home page has your courses, practice and progress. In a Brainworks class it also shows your tests and what is due.'],
-  ['📚', 'Learn from the notes', 'Open the courses to read notes, watch videos and play with simulations. General accounts can open every class.'],
+  ['🔑', 'Get your login', 'Sign up free: one account for everyone, learner or teacher. In a Brainworks class? Add your class code.'],
+  ['🧭', 'Log in and look around', 'Your dashboard has your courses, practice and progress. In a Brainworks class it also shows your tests and what is due.'],
+  ['📚', 'Learn from the notes', 'Open the courses to read notes, watch videos and play with simulations. Every level is open to everyone.'],
   ['📝', 'Take tests and practice', 'Multiple choice answers are marked instantly. Written answers come with a mark scheme.'],
   ['🔍', 'Review your mistakes', 'Open any finished attempt to see the correct answers, comments and where you lost marks.'],
   ['💬', 'Ask for help', 'Use Requests to ask for a retest, a re-mark or help with a question. You will get a reply in the portal.'],
@@ -65,15 +66,15 @@ const STEPS = [
 
 const FAQ = [
   ['I forgot my password. What do I do?', `Ask your teacher to reset it. If you signed up on your own, write to ${PHONE} with your username.`],
-  ['I don\'t have an account yet.', `You can use the simulators and practice questions without one. For your own account, press Sign up and choose Student or Teacher. It is free.`],
-  ['I am a teacher. What can I do here?', 'Sign up as a teacher. You get every course as notes or full-screen slides, all simulators, and a question paper maker: your school\'s name, logo, header and footer, past paper questions or your own, answers and mark schemes, then print, PDF or Word. Your account is your own: it is not linked to any students.'],
-  ['Can I use the portal without an account?', 'Yes. Every simulator and the past paper practice are free to use with no sign-up. Nothing is saved, so your score is gone when you close the tab. Log in to keep scores, streaks and mission points.'],
+  ['I don\'t have an account yet.', `You can use the simulators and practice questions without one. For your own account, press Sign up. It is free.`],
+  ['I am a teacher. What can I do here?', 'Everything, with the same free account as everyone else: every course as notes or full-screen slides, all simulators, and a question paper maker: your school\'s name, logo, header and footer, past paper questions or your own, answers and mark schemes, then print, PDF or Word.'],
+  ['Can I use the portal without an account?', 'Yes. Every simulator, the notes, the past paper practice and the question paper maker are free to use with no sign-up. Nothing is saved, so your score is gone when you close the tab. Log in to keep scores, streaks and mission points.'],
   ['Who can see my marks?', 'Only you, and your teacher if you are in a Brainworks class. Other people can never see your results.'],
   ['Can I use the portal on my phone?', 'Yes. It works in any modern browser on phones, tablets and computers. Nothing to install.'],
   ['I think a question was marked wrong.', 'Open the attempt and raise a request (Score review). Your teacher will look at it and reply.'],
   ['Can I retake a test?', 'You can request a retest from the Requests page. Your teacher decides if it is allowed.'],
   ['How do I change the colours or make the text bigger?', 'Tap the sun / galaxy button for light or space mode. Under My account you can also choose an accent colour and text size.'],
-  ['Where do I find notes and videos?', 'After you log in, open Courses. Chapters appear there as they are published.'],
+  ['Where do I find notes and videos?', 'Open Notes at the top of the page. With an account, Courses also has videos, quick checks and your progress.'],
 ];
 
 // ---------- Small building blocks ---------------------------------------
@@ -225,8 +226,8 @@ function feedbackForm(session) {
 // ---------- Page ----------------------------------------------------------
 function page({ session, embedded }) {
   const isStudent = session?.profile?.role === 'student';
-  const portalHome = session ? (isStudent ? '#/me' : '#/staff') : '#/login';
-  const ctaLabel = session ? 'Go to my dashboard' : 'Log in';
+  const portalHome = session ? (isStudent ? '#/me' : '#/staff') : '#/dashboard';
+  const ctaLabel = session ? 'Go to my dashboard' : 'Open the dashboard';
 
   const hero = h('section', { class: 'hp-hero' },
     h('div', { class: 'hp-hero-text' },
@@ -235,14 +236,13 @@ function page({ session, embedded }) {
       h('p', { class: 'hp-lead' }, 'Learn the rules, test yourself, and see how they explain everything from a falling apple to an exploding star.'),
       h('div', { class: 'hp-row' },
         h('a', { class: 'btn', href: portalHome }, ctaLabel),
-        !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup?as=student' }, 'Sign up as a student') : null,
-        !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup?as=teacher' }, 'Sign up as a teacher') : null,
+        !session && TURNSTILE_SITE_KEY ? h('a', { class: 'btn ghost', href: '#/signup' }, 'Create a free account') : null,
         h('a', { class: 'btn ghost', href: '#hp-free', 'data-scroll': '' }, 'Try it free ↓'))),
     h('div', { class: 'hp-hero-art' }, atom(),
       ['F = ma', 'E = mc²', 'v = fλ', 'V = IR'].map((f, n) => h('span', { class: `hp-float f${n}` }, f))));
 
   const free = section('free', '00 · Free for everyone', 'Jump straight in, no account needed',
-    h('p', { class: 'hp-lead' }, 'Play with the simulators and practise real past paper questions right now. Nothing is saved until you log in.'),
+    h('p', { class: 'hp-lead' }, 'Play with the simulators, read the notes and practise real past paper questions right now. Nothing is saved until you log in.'),
     h('div', { class: 'hp-free' },
       h('a', { class: 'hp-card hp-free-card', href: '#/sims' },
         h('div', { class: 'hp-free-icon' }, '🧪'), h('h3', 'Simulators'),
@@ -253,7 +253,15 @@ function page({ session, embedded }) {
         h('div', { class: 'hp-free-icon' }, '🎯'), h('h3', 'Practice'),
         h('p', 'Past paper questions by topic or by year. Multiple choice answers are checked instantly; written questions show the mark scheme.'),
         h('div', { class: 'hp-free-tags' }, ['By topic', 'By year & paper', 'Easy · Medium · Hard', 'Mark schemes'].map((t) => h('span', t))),
-        h('span', { class: 'hp-free-go' }, 'Start practising →'))));
+        h('span', { class: 'hp-free-go' }, 'Start practising →')),
+      h('a', { class: 'hp-card hp-free-card', href: 'notes/' },
+        h('div', { class: 'hp-free-icon' }, '📚'), h('h3', 'Notes'),
+        h('p', 'IGCSE, AS and A Level notes with interactive diagrams, worked examples, flip cards and quick checks.'),
+        h('span', { class: 'hp-free-go' }, 'Read the notes →')),
+      h('a', { class: 'hp-card hp-free-card', href: 'guide/' },
+        h('div', { class: 'hp-free-icon' }, '🧭'), h('h3', 'Cambridge exam guide'),
+        h('p', 'How the papers work, what command words really ask for, how mark schemes give marks, and how to score more.'),
+        h('span', { class: 'hp-free-go' }, 'Read the guide →'))));
 
   const what = section('what', '01 · The big idea', 'What is physics?',
     h('p', { class: 'hp-lead' }, 'Physics is the study of matter, energy and how they interact, from the smallest particles to the whole Universe. Physicists ask “why?” and “how much?”, then test their answers with experiments and maths.'),
@@ -288,7 +296,7 @@ function page({ session, embedded }) {
     h('div', { class: 'hp-grid-2 hp-feedback-wrap' },
       h('div',
         h('p', { class: 'hp-lead' }, 'Found a mistake in a question? Have an idea for a feature? Something you loved? Tell us. You can send this without logging in.'),
-        isStudent && session.profile.cohort !== 'general' ? h('p', { class: 'muted' }, 'Need help with a specific test or mark? Use ', h('a', { href: '#/me/requests' }, 'Requests'), ' instead, so your teacher can reply to you in the portal.') : null),
+        isStudent && session.profile.cohort === 'bw' ? h('p', { class: 'muted' }, 'Need help with a specific test or mark? Use ', h('a', { href: '#/me/requests' }, 'Requests'), ' instead, so your teacher can reply to you in the portal.') : null),
       h('div', { class: 'hp-card' }, feedbackForm(session))));
 
   const contact = section('contact', '07 · Contact', 'Get in touch',
@@ -302,8 +310,7 @@ function page({ session, embedded }) {
 
   const footer = h('footer', { class: 'hp-footer' },
     h('span', h('span', { class: 'logo' }, '⚛'), ` ${PORTAL_NAME}`),
-    h('span', { class: 'pub-footer-links' }, h('a', { href: '#/sims' }, 'Simulators'), h('a', { href: '#/practice' }, 'Practice'),
-      h('a', { href: '#/worksheet', class: 'muted' }, 'Worksheet generator (for teachers)')),
+    h('span', { class: 'pub-footer-links' }, LINKS.slice(2).map(([href, label]) => h('a', { href }, label)), h('a', { href: 'papers/' }, 'Past papers')),
     h('span', { class: 'muted' }, `Made with curiosity by ${TEACHER.name}`));
 
   const body = h('div', { class: `hp ${embedded ? 'embedded' : ''}` }, hero, free, what, about, curious, how, faq, feedback, contact, footer);
@@ -327,9 +334,7 @@ function page({ session, embedded }) {
 
 // Logged-out landing page with its own top bar.
 export function renderLanding(root) {
-  const links = [['about', 'About'], ['how', 'How it works'], ['faq', 'FAQ'], ['contact', 'Contact']];
-  const nav = h('nav', { class: 'hp-nav' }, h('a', { href: '#/sims', class: 'hp-nav-free' }, '🧪 Simulators'), h('a', { href: '#/practice', class: 'hp-nav-free' }, '🎯 Practice'),
-    links.map(([id, label]) => h('a', { href: `#hp-${id}` }, label)));
+  const nav = h('nav', { class: 'hp-nav pub-nav' }, LINKS.map(([href, label]) => h('a', { href, class: href === '#/' ? 'on' : '' }, label)), h('a', { href: '#hp-about' }, 'About'));
   const bar = h('header', { class: 'hp-topbar' },
     h('a', { class: 'brand', href: '#/' }, h('span', { class: 'logo' }, '⚛'), PORTAL_NAME),
     nav,

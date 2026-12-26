@@ -95,3 +95,9 @@
   .katex { font-size: 1.05em; }
 }
 .rp-staff > summary { cursor: pointer; margin-bottom: 0; } .rp-staff[open] > summary { margin-bottom: 1rem; }
+
+/* Brainworks reports (js/views/staff/brainworks.js) */
+.bw-print { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 10pt; }
+.bw-print th, .bw-print td { border: 1px solid #c7cad1; padding: 5px 8px; text-align: left; }
+.bw-print th { background: #f1f4fa; } .bw-print tr { break-inside: avoid; }
+.bw-comment { height: 110px; border: 1px solid #c7cad1; border-radius: 6px; }

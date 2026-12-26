@@ -137,9 +137,9 @@ export function fmtNum(n) { return n === null || n === undefined ? '—' : Strin
 
 export function badge(text, kind = '') { return h('span', { class: `badge ${kind}` }, text); }
 
-// Class groups: BW (school) and General (people who signed up themselves).
-export const COHORTS = [{ value: 'bw', label: 'BW' }, { value: 'general', label: 'General' }];
-export const cohortLabel = (c) => COHORTS.find((x) => x.value === c)?.label || 'BW';
+// Class groups: Brainworks (the admin adds learners) and General (old classes; no new ones).
+export const COHORTS = [{ value: 'bw', label: 'Brainworks' }, { value: 'general', label: 'General' }];
+export const cohortLabel = (c) => COHORTS.find((x) => x.value === c)?.label || 'Brainworks';
 export function cohortBadge(c) { return h('span', { class: `badge cohort cohort-${c || 'bw'}` }, cohortLabel(c)); }
 
 export const STATUS_KIND = {

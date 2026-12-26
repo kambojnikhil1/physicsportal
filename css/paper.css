@@ -112,10 +112,7 @@
 @media (max-width: 1050px) { .pm { grid-template-columns: minmax(0, 1fr); } .pm-side { position: static; max-height: none; } }
 
 /* Sign-up / log in: student or teacher */
-.who-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; padding: .3rem; border: 1px solid var(--line); border-radius: 14px; }
-.who-tab { border: 0; border-radius: 10px; padding: .55rem; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; display: flex; gap: .4rem; justify-content: center; }
-.who-tab.on { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
-.who-note { margin: 0; } .who-tabs { margin-bottom: .6rem; } .who-note { margin-bottom: .8rem; } .who-more summary { cursor: pointer; font-size: .9rem; color: var(--muted); padding: .2rem 0 .5rem; }
+.who-note { margin: 0; } .who-note { margin-bottom: .8rem; } .who-more summary { cursor: pointer; font-size: .9rem; color: var(--muted); padding: .2rem 0 .5rem; }
 
 /* ---------- Slides (js/present.js) ---------- */
 body.presenting { overflow: hidden; }

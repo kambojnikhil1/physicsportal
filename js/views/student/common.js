@@ -31,7 +31,7 @@ export async function myAssignments(userId) {
   });
 }
 
-// ---------- Classes and join codes (BW / General) ----------
+// ---------- Classes and join codes (Brainworks) ----------
 // My classes and my join requests. Works (empty) before migration 0017.
 export async function myClassStatus(uid) {
   const [links, reqs] = await Promise.all([

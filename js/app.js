@@ -18,6 +18,7 @@ const STAFF = ['admin', 'teacher'];
 const routes = [
   { path: '/staff', view: () => import('./views/staff/dashboard.js'), roles: STAFF },
   { path: '/staff/users', view: () => import('./views/staff/users.js'), roles: ['admin'] },
+  { path: '/staff/brainworks', view: () => import('./views/staff/brainworks.js'), roles: ['admin'] },
   { path: '/staff/students', view: () => import('./views/staff/students.js'), roles: STAFF },
   { path: '/staff/students/:id', view: () => import('./views/staff/student-detail.js'), roles: STAFF },
   { path: '/staff/batches', view: () => import('./views/staff/batches.js'), roles: STAFF },
@@ -49,7 +50,7 @@ const routes = [
   { path: '/staff/sims/:id', view: () => import('./views/sims.js'), roles: STAFF },
   { path: '/staff/practice', view: () => import('./views/practice.js'), roles: STAFF },
   { path: '/staff/signups', view: () => import('./views/staff/signups.js'), roles: STAFF },
-  { path: '/worksheet', view: () => import('./views/worksheet.js'), roles: ['admin', 'teacher', 'student'] },
+  { path: '/worksheet', view: () => import('./views/paper.js'), roles: ['admin', 'teacher', 'student'] },
   { path: '/staff/feedback', view: () => import('./views/staff/feedback.js'), roles: ['admin'] },
   { path: '/welcome', view: () => import('./views/home.js'), roles: ['admin', 'teacher', 'student'] },
 
@@ -73,7 +74,7 @@ const routes = [
 
 const NAV = {
   admin: [
-    ['#/staff', 'Dashboard'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
+    ['#/staff', 'Dashboard'], ['#/staff/brainworks', 'Brainworks'], ['#/staff/users', 'Users'], ['#/staff/batches', 'Classes'],
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/papers', 'Papers'], ['#/staff/tests', 'Tests'],
     ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'], ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Question papers'], ['#/staff/signups', 'Sign-ups'], ['#/staff/feedback', 'Feedback'], ['#/staff/import', 'Import'],
     ['#/welcome', 'About & help'],
@@ -83,25 +84,18 @@ const NAV = {
     ['#/staff/courses', 'Courses'], ['#/staff/sims', 'Simulators'], ['#/staff/practice', 'Practice'], ['#/staff/questions', 'Question bank'], ['#/staff/tests', 'Tests'], ['#/staff/written', 'Written work'], ['#/staff/results', 'Results'],
     ['#/staff/notices', 'Notices'], ['#/staff/flags', 'Flagged Qs'], ['#/staff/requests', 'Requests'], ['#/worksheet', 'Question papers'], ['#/staff/signups', 'Join requests'], ['#/welcome', 'About & help'],
   ],
-  general_teacher: [
-    ['#/me', 'Home'], ['#/me/courses', 'Courses'], ['#/worksheet', 'Question papers'], ['#/me/sims', 'Simulators'], ['#/me/practice', 'Practice'], ['#/me/profile', 'Profile'],
-    ['#/welcome', 'About & help'],
-  ],
   student: [
-    ['#/me', 'Home'], ['#/me/practice', 'Practice'], ['#/me/notices', 'Notices'], ['#/me/courses', 'Courses'], ['#/me/sims', 'Simulators'], ['#/me/history', 'My results'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
+    ['#/me', 'Dashboard'], ['#/me/practice', 'Practice'], ['#/me/sims', 'Simulators'], ['#/me/courses', 'Courses'], ['#/worksheet', 'Question papers'], ['#/me/history', 'My results'], ['#/me/notices', 'Notices'], ['#/me/requests', 'Requests'], ['#/me/profile', 'Profile'],
     ['#/welcome', 'About & help'],
   ],
 };
 
-// General students (signed up themselves) get courses, simulators, practice,
-// notices and profile, but no tests, results or requests: nobody teaches them here.
+// Everyone who signs up is a "learner" (database role 'student') and gets everything.
+// Tests, results and requests show only for learners the admin put in a Brainworks class.
 const BW_ONLY = ['#/me/history', '#/me/requests'];
-const BW_ONLY_ROUTES = /^\/me\/(history|attempts|take|requests)\b/;
-export const isGeneralStudent = () => session.profile?.role === 'student' && session.profile.cohort === 'general';
-// Signed up as a teacher: an independent user, not staff. The database role is
-// 'student' (SQL 0023), so the routes are the student ones with a teacher menu.
-export const isGeneralTeacher = () => session.profile?.role === 'student' && session.profile.kind === 'teacher';
-const navFor = () => (isGeneralTeacher() ? NAV.general_teacher : NAV[session.profile.role].filter(([href]) => !(isGeneralStudent() && BW_ONLY.includes(href))));
+const inBrainworks = () => session.profile?.cohort === 'bw';
+export const roleLabel = (r) => (r === 'student' ? 'learner' : r);
+const navFor = () => NAV[session.profile.role].filter(([href]) => session.profile.role !== 'student' || inBrainworks() || !BW_ONLY.includes(href));
 
 function match(path) {
   for (const r of routes) {
@@ -133,15 +127,15 @@ function shell() {
   const userMenu = h('div', { class: 'user-chip' },
     h('a', { href: role === 'student' ? '#/me/account' : '#/staff/account', class: 'user-name', title: 'Account' },
       session.profile.full_name || session.user.email,
-      h('span', { class: `role-tag ${isGeneralTeacher() ? 'teacher' : role}` }, isGeneralTeacher() ? 'teacher' : role)),
+      h('span', { class: `role-tag ${role}` }, roleLabel(role))),
     role === 'student' ? null : flags.bell(),
     theme.toggleButton(),
     h('button', { class: 'btn ghost small', onclick: logout }, 'Log out'));
   const header = h('header', { class: 'topbar' },
     menuBtn, h('a', { class: 'brand', href: home() }, h('span', { class: 'logo' }, h('span', '⚛')), PORTAL_NAME), userMenu);
   const main = h('main', { class: 'main', id: 'main' });
-  clear(app).append(header, role === 'student' && !isGeneralTeacher() ? notices.tickerSlot() : null, h('div', { class: 'layout' }, nav, main));
-  if (role !== 'student') flags.startStaff(); else if (!isGeneralTeacher()) notices.startStudent(session.user.id);
+  clear(app).append(header, role === 'student' ? notices.tickerSlot() : null, h('div', { class: 'layout' }, nav, main));
+  if (role !== 'student') flags.startStaff(); else notices.startStudent(session.user.id);
   nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') nav.classList.remove('open'); });
 }
 
@@ -174,8 +168,8 @@ function maths() {
 let renderToken = 0;
 // Logged out: the site root shows the public homepage. Any portal link
 // (#/login, or a bookmarked #/me/...) shows the login card instead.
-// Free pages anyone can open without an account: simulators, practice, worksheets.
-const PUBLIC = /^#\/(sims|practice|worksheet)(\/|\?|$)/;
+// Free pages anyone can open without an account.
+const PUBLIC = /^#\/(dashboard|sims|practice|worksheet)(\/|\?|$)/;
 function showPublic(message) {
   const hash = location.hash;
   if (!message && PUBLIC.test(hash)) { Promise.all([import('./views/public.js'), /^#\/sims/.test(hash) ? null : maths()]).then(([m]) => m.renderPublic(app, hash)).catch(errorToast); return; }
@@ -189,12 +183,12 @@ async function router() {
   // token from the address bar must not replace it with the homepage.)
   if (!session.profile) { if (!session.user && configured && !recovery.pending) showPublic(); return; }
   const path = (location.hash.slice(1) || '').split('?')[0] || home().slice(1);
-  // Public links (#/sims, #/practice) open the logged-in version.
+  // Public links (#/dashboard, #/sims, #/practice) open the logged-in version.
+  if (path === '/dashboard') { location.replace(home()); return; }
   const pub = path.match(/^\/(sims|practice)(\/.*)?$/);
-  if (pub) { location.replace(`${session.profile.role === 'student' ? '#/me' : '#/staff'}/${pub[1]}${pub[1] === 'sims' ? pub[2] || '' : ''}`); return; }
+  if (pub) { location.replace(`${session.profile.role === 'student' ? '#/me' : '#/staff'}/${pub[1]}${pub[1] === 'sims' ? pub[2] || '' : ''}${location.hash.includes('?') ? `?${location.hash.split('?')[1]}` : ''}`); return; }
   const m = match(path);
-  if (!m || !m.route.roles.includes(session.profile.role)
-      || (isGeneralStudent() && BW_ONLY_ROUTES.test(path))) { location.replace(home()); return; }
+  if (!m || !m.route.roles.includes(session.profile.role)) { location.replace(home()); return; }
   if (!document.getElementById('main')) shell();
   document.querySelectorAll('.modal-back').forEach((m) => m.remove());  // a dialog never outlives its page
   highlightNav(path);
@@ -230,15 +224,11 @@ async function loadProfile(user) {
   if (!profile.is_active) throw new Error('Your account is disabled. Please speak to your teacher.');
   profile.email = user.email;  // own login email (profiles.email is not readable from the site)
   if (profile.role === 'student') {
-    // BW if in any BW class; General if in General classes or signed up themselves.
-    const { data: links } = await sb.from('batch_students').select('batch:batches(*)').eq('student_id', user.id);
-    const groups = (links || []).map((l) => l.batch?.cohort).filter(Boolean);
+    // 'bw' = in a Brainworks class (only the admin puts people there); everyone else 'general'.
+    const { data: links } = await sb.from('batch_students').select('batch:batches(cohort)').eq('student_id', user.id);
+    profile.cohort = (links || []).some((l) => l.batch?.cohort === 'bw') ? 'bw' : 'general';
     const { data: me } = await sb.from('profiles').select('self_signup').eq('id', user.id).maybeSingle();
     profile.self_signup = !!me?.self_signup;
-    // (separate query: the column arrives with SQL 0023)
-    const { data: k } = await sb.from('profiles').select('kind').eq('id', user.id).maybeSingle();
-    profile.kind = k?.kind === 'teacher' ? 'teacher' : 'student';
-    profile.cohort = profile.kind === 'teacher' ? 'general' : groups.includes('bw') ? 'bw' : (groups.includes('general') || profile.self_signup) ? 'general' : 'bw';
   }
   return profile;
 }

@@ -28,7 +28,7 @@ export default async function signups(root, { session }) {
       h('div', { class: 'muted small' }, r.student?.username || ''));
     const cls = (r) => h('div', r.batch?.name || '—', ' ', cohortBadge(r.batch?.cohort), h('div', { class: 'muted small' }, levelLabel(r.batch?.level)));
     clear(reqBox).append(table([
-      { label: 'Student', render: who },
+      { label: 'Learner', render: who },
       { label: 'Wants to join', render: cls },
       { label: 'Asked', render: (r) => fmtDate(r.created_at) },
       { label: '', class: 'right', render: (r) => (!admin && r.batch?.cohort !== 'general' ? h('span', { class: 'muted small' }, 'The admin decides') : h('div', { class: 'row-actions' },
@@ -36,7 +36,7 @@ export default async function signups(root, { session }) {
         h('button', { class: 'btn ghost small danger-text', onclick: () => decide(r, false) }, 'Decline'))) },
     ], pending, { empty: 'No one is waiting. Requests appear here when a student types a class join code.' }));
     clear(doneBox).append(table([
-      { label: 'Student', render: who },
+      { label: 'Learner', render: who },
       { label: 'Class', render: cls },
       { label: 'Decision', render: (r) => badge(r.status === 'approved' ? 'Approved' : 'Declined', r.status === 'approved' ? 'good' : 'bad') },
       { label: 'When', render: (r) => fmtDate(r.decided_at) },
@@ -55,8 +55,7 @@ export default async function signups(root, { session }) {
     const [setting, stats, recent, links, batches] = await Promise.all([
       q(sb.from('portal_settings').select('value').eq('key', 'signup').maybeSingle()),
       rpc('signup_stats').catch(() => null),
-      sb.from('profiles').select('id, full_name, username, created_at, is_active, kind').eq('self_signup', true).order('created_at', { ascending: false }).limit(25)
-        .then((r) => (r.error ? q(sb.from('profiles').select('id, full_name, username, created_at, is_active').eq('self_signup', true).order('created_at', { ascending: false }).limit(25)) : r.data)),
+      q(sb.from('profiles').select('id, full_name, username, created_at, is_active').eq('self_signup', true).order('created_at', { ascending: false }).limit(25)),
       q(sb.from('batch_students').select('batch_id, student_id')),
       q(sb.from('batches').select('id, name, cohort')),
     ]);
@@ -83,15 +82,15 @@ export default async function signups(root, { session }) {
       card('Latest self sign-ups', table([
         { label: 'Name', render: (p) => h('a', { href: `#/staff/students/${p.id}` }, p.full_name || '(no name)', p.is_active ? null : badge('Disabled', 'bad')) },
         { label: 'Username', key: 'username' },
-        { label: 'Class', render: (p) => { if (p.kind === 'teacher') return badge('Teacher'); const c = classOf(p.id); return c.length ? h('span', c.map((b) => [b.name, ' ', cohortBadge(b.cohort), ' '])) : h('span', { class: 'muted' }, 'All classes'); } },
+        { label: 'Class', render: (p) => { const c = classOf(p.id); return c.length ? h('span', c.map((b) => [b.name, ' ', cohortBadge(b.cohort), ' '])) : h('span', { class: 'muted' }, '—'); } },
         { label: 'Joined', render: (p) => fmtDate(p.created_at) },
       ], recent, { empty: 'No one has signed up yet.' })));
   }
 
   add(root,
     pageHead(admin ? 'Sign-ups' : 'Join requests',
-      admin ? 'People can sign up as a student or a teacher and use the portal on their own. Brainworks students add their class code, and only you can approve them here.'
-        : 'Students who typed the join code of one of your classes. The admin approves Brainworks students.'),
+      admin ? 'Anyone can make a free learner account. Learners who type a Brainworks class code wait here until you approve them.'
+        : 'Students who typed the join code of one of your classes. The admin approves them.'),
     card('Waiting for approval', reqBox),
     admin ? adminBox : null,
     card('Recently decided', doneBox));

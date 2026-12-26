@@ -1,4 +1,4 @@
-// Practice: past paper questions for every student (BW and General). Needs SQL 0018.
+// Practice: past paper questions for every learner. Needs SQL 0018.
 //
 //   MCQs     : by topic, year/paper, level, difficulty. One at a time, instant feedback.
 //   Written  : type & draw, photos of paper, or "did it on paper"; then the mark
@@ -442,6 +442,12 @@ export default async function practice(root, { session, query }) {
 
   // Start straight away from a link, e.g. #/me/practice?go=quick or ?chapter=P3
   const goQ = query?.get('go'); const chQ = query?.get('chapter');
+  const paperQ = query?.get('paper');   // links from the past paper pages
+  if (paperQ) {
+    if (st.levels.length) { st.levels = []; cat = await rpc('practice_catalog', { p_levels: [] }).catch(() => cat); }
+    const p = (cat.papers || []).find((x) => x.code === paperQ);
+    Object.assign(st, { by: 'paper', papers: [paperQ], years: [], diff: '', filter: 'all', kind: p && !p.mcq ? 'written' : 'mcq', order: 'paper', count: 40 });
+  }
   if (chQ) { st.by = 'topic'; st.chapters = chQ.split(','); st.kind = 'mcq'; }
   setup();
   if (goQ === 'quick') ui.querySelector('.px-quick-btn')?.click();
@@ -449,7 +455,7 @@ export default async function practice(root, { session, query }) {
   else if (goQ === 'new') ui.querySelectorAll('.px-quick-btn')[2]?.click();
   else if (goQ === 'written') ui.querySelectorAll('.px-quick-btn')[3]?.click();
   else if (goQ === 'tests') ui.querySelector('.px-tests .btn:not([disabled])')?.click();
-  else if (chQ) run({ ...st });
+  else if (chQ || paperQ) run({ ...st });
 }
 
 // "In Unit test 3: 0/1" on questions that came from a graded test.

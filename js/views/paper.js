@@ -1,4 +1,5 @@
-// Question paper maker (#/worksheet for teachers and the admin).
+// Question paper maker (#/worksheet), for everyone. Visitors without an account
+// get 20 questions at a time and no answers (SQL 0024).
 // Left: choose questions, arrange, header and footer, format, save.
 // Right: the real pages. Print / PDF, Word file, class slides.
 // Papers and school formats stay in this browser (js/paper/model.js); the
@@ -36,8 +37,9 @@ async function shrink(file, max, type = 'image/png') {
 }
 
 export default async function paperMaker(root, { session, query }) {
-  const staff = session.profile.role !== 'student';
-  const db = store(session.user.id);
+  const guest = !session?.user;
+  const staff = !guest && session.profile.role !== 'student';
+  const db = store(guest ? 'guest' : session.user.id);
   const f = { kind: 'mix', levels: [], chapters: [], years: [], diff: '', search: '', count: 10, order: 'random' };
   let cat; let old = false; let hits = null; let tab = query?.get('tab') === 'save' ? 'save' : 'find'; let part = 'paper'; let left = null;
 
@@ -50,7 +52,7 @@ export default async function paperMaker(root, { session, query }) {
   }
   try { await loadCat(); } catch (e) {
     add(root, h('div', { class: 'card empty-state' }, h('div', { class: 'empty-emoji' }, '🛠️'), h('h2', 'The question paper maker is almost ready'),
-      h('p', { class: 'muted' }, missingFn(e) ? 'It switches on once the site owner runs the latest database update (SQL 0023).' : e.message)));
+      h('p', { class: 'muted' }, missingFn(e) ? 'It switches on once the site owner runs the latest database update (SQL 0024).' : e.message)));
     return;
   }
   async function fetchQs(o = {}) {
@@ -67,6 +69,7 @@ export default async function paperMaker(root, { session, query }) {
   const side = h('section', { class: 'card pm-side' }); const bar = h('div', { class: 'pm-bar' }); const view = h('div', { class: 'pm-view' }); const note = h('div');
   add(root, h('div', { class: 'page-head' }, h('div', h('h1', '📄 Question paper maker'),
     h('p', { class: 'muted' }, 'Pick past paper questions or write your own, set your school’s header and footer, then print or save as PDF or Word.'))),
+  guest ? h('div', { class: 'px-guest-nudge' }, h('span', '🔓 Free to use. Your paper stays in this browser only. A free account adds the answers and mark schemes, and more questions a day.'), h('a', { class: 'btn small', href: '#/signup' }, 'Create a free account')) : null,
   h('div', { class: 'pm' }, side, h('div', bar, note, view)));
 
   // ---------- Pages ----------
@@ -190,7 +193,7 @@ export default async function paperMaker(root, { session, query }) {
       h('div', { class: 'pm-4' },
         field('Year', select([{ value: '', label: 'Any' }, ...(cat.years || []).map((y) => ({ value: y, label: String(y) }))], f.years[0] || '', { onchange: (e) => { f.years = e.target.value ? [Number(e.target.value)] : []; } })),
         field('Difficulty', select([{ value: '', label: 'Any' }, { value: 1, label: 'Easy' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Hard' }], f.diff, { onchange: (e) => { f.diff = e.target.value; } })),
-        field('How many', select([1, 5, 10, 15, 20, 30, 40, 60].map((n) => ({ value: n, label: String(n) })), f.count, { onchange: (e) => { f.count = Number(e.target.value); } })),
+        field('How many', select([1, 5, 10, 15, 20, 30, 40, 60].filter((n) => n <= (cat.per_call || 60)).map((n) => ({ value: n, label: String(n) })), f.count, { onchange: (e) => { f.count = Number(e.target.value); } })),
         field('Order', select([{ value: 'random', label: 'Mixed' }, { value: 'paper', label: 'By paper' }], f.order, { onchange: (e) => { f.order = e.target.value; } }))),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', onclick: () => go(true) }, '✨ Add for me'), h('button', { type: 'button', class: 'btn ghost', onclick: () => go(false) }, '🔍 Show and choose')),
       found,

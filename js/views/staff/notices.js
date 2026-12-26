@@ -48,9 +48,9 @@ export default async function notices(root, { session }) {
   const batchName = (id) => data.batches.find((b) => b.id === id)?.name || 'a class';
   const studentName = (id) => data.students.find((s) => s.id === id)?.full_name || 'a student';
   function audienceText(n) {
-    if (n.audience === 'everyone') return 'Everyone (BW + General)';
-    if (n.audience === 'bw') return 'All BW students';
-    if (n.audience === 'general') return 'All General students';
+    if (n.audience === 'everyone') return 'Everyone';
+    if (n.audience === 'bw') return 'All Brainworks learners';
+    if (n.audience === 'general') return 'Learners outside Brainworks';
     const t = data.targets.filter((x) => x.announcement_id === n.id);
     const names = [...t.filter((x) => x.batch_id).map((x) => batchName(x.batch_id)), ...t.filter((x) => x.student_id).map((x) => studentName(x.student_id))];
     return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ') || '—';
@@ -121,8 +121,8 @@ export default async function notices(root, { session }) {
     const priority = select(PRIORITIES, n?.priority || 'normal');
     const display = select(DISPLAYS, n?.display || 'ticker');
     const GROUPS = ['bw', 'general', 'everyone'];
-    const audOpts = [...(admin ? [{ value: 'bw', label: 'All BW students' }, { value: 'general', label: 'All General students' },
-      { value: 'everyone', label: 'Everyone (BW + General)' }] : []),
+    const audOpts = [...(admin ? [{ value: 'bw', label: 'All Brainworks learners' }, { value: 'general', label: 'Learners outside Brainworks' },
+      { value: 'everyone', label: 'Everyone' }] : []),
       { value: 'batches', label: admin ? 'Chosen classes' : 'My classes (choose)' }, { value: 'students', label: 'Chosen students' }];
     const startAud = GROUPS.includes(n?.audience) ? n.audience : chosenS.size && !chosenB.size ? 'students' : 'batches';
     const audience = select(audOpts, startAud);

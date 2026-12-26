@@ -286,9 +286,11 @@ export default async function guestPractice(root, { query }) {
   }
 
   const chQ = query?.get('chapter'); const goQ = query?.get('go');
+  const paperQ = query?.get('paper');   // links from the past paper pages
+  if (paperQ) { const p = (cat.papers || []).find((x) => x.code === paperQ); Object.assign(st, { by: 'paper', papers: [paperQ], kind: p && !p.mcq ? 'written' : 'mcq', order: 'paper', count: perCall }); }
   if (chQ) { st.by = 'topic'; st.chapters = chQ.split(',').slice(0, 30); }
   setup();
   if (goQ === 'quick') run({ ...st, count: 10 }, 'Quick 10');
   else if (goQ === 'written') run({ ...st, kind: 'written', count: 5 }, 'Written practice');
-  else if (chQ) run({ ...st });
+  else if (chQ || paperQ) run({ ...st });
 }
